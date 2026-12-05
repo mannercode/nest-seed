@@ -20,9 +20,9 @@
         "lint:shell": "bash -O globstar -O dotglob -o pipefail -c \"git ls-files -z -- '*.sh' '.husky/*' | xargs -0 shellcheck --severity=warning -ax && shellcheck --shell=bash --severity=warning apps/api/api-docs/**/*.spec apps/api/api-docs/run.cfg\""
     },
     "devDependencies": {
-        "@aws-sdk/client-s3": "3.1178.0",
-        "@aws-sdk/s3-presigned-post": "3.1178.0",
-        "@aws-sdk/s3-request-presigner": "3.1178.0",
+        "@aws-sdk/client-s3": "3.1183.0",
+        "@aws-sdk/s3-presigned-post": "3.1183.0",
+        "@aws-sdk/s3-request-presigner": "3.1183.0",
         "@commitlint/cli": "21.2.4",
         "@commitlint/config-conventional": "21.2.4",
         "@mannercode/tools": "workspace:*",
