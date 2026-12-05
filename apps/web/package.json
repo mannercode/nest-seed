@@ -17,7 +17,7 @@
     },
     "devDependencies": {
         "@mannercode/tools": "workspace:*",
-        "@playwright/test": "1.65.1",
+        "@playwright/test": "1.65.2",
         "@tailwindcss/postcss": "4.3.5",
         "@types/node": "26.6.11",
         "@types/react": "19.3.3",
