@@ -16,7 +16,7 @@
     },
     "devDependencies": {
         "@mannercode/testing": "workspace:*",
-        "@restatedev/restate-sdk": "1.18.4",
-        "@restatedev/restate-sdk-clients": "1.18.4"
+        "@restatedev/restate-sdk": "1.19.0",
+        "@restatedev/restate-sdk-clients": "1.19.0"
     }
 }
