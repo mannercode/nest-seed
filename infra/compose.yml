@@ -11,7 +11,7 @@ services:
     # 모든 setup 서비스가 성공한 뒤 종료되는 기준 컨테이너다.
     infra-setup:
         extends: { file: ./compose.common.yml, service: common-options }
-        image: alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+        image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
         depends_on:
             mongo-setup: { condition: service_completed_successfully }
             redis-setup: { condition: service_completed_successfully }
