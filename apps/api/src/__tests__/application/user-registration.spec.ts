@@ -17,6 +17,12 @@ import {
     type AppTestContext
 } from '#test-helpers'
 
+async function downloadStatus(url: string) {
+    const response = await fetch(url)
+    await response.body?.cancel()
+    return response.status
+}
+
 describe('UserRegistrationService', () => {
     let fix: AppTestContext
     let applicant: CreateUserDto
@@ -62,7 +68,7 @@ describe('UserRegistrationService', () => {
             const failure = new Error('photo delete failed')
             vi.spyOn(storage, 'deleteObject').mockRejectedValueOnce(failure)
             await expect(assets.deleteMany([assetId])).rejects.toBe(failure)
-            expect((await fetch(download.url)).status).toBe(200)
+            expect(await downloadStatus(download.url)).toBe(200)
         })
         it('404를 반환하고 계정을 만들지 않는다', async () => {
             await fix.httpClient
@@ -161,11 +167,11 @@ describe('UserRegistrationService', () => {
                     .headers(headers)
                     .ok({ schema: WebHomeViewSchema })
                 photoUrl = ensure(body.photoUrl)
-                expect((await fetch(photoUrl)).status).toBe(200)
+                expect(await downloadStatus(photoUrl)).toBe(200)
             })
             it('업로드한 사진을 삭제한다', async () => {
                 await fix.httpClient.delete('/users/me').headers(headers).noContent()
-                expect((await fetch(photoUrl)).status).toBe(404)
+                expect(await downloadStatus(photoUrl)).toBe(404)
             })
         })
         it('같은 사진으로 동시에 가입하면 한 계정만 사진을 소유한다', async () => {
@@ -315,7 +321,7 @@ describe('UserRegistrationService', () => {
                     .headers(headers)
                     .ok({ schema: WebHomeViewSchema })
                 const photoUrl = ensure(home.photoUrl)
-                expect((await fetch(photoUrl)).status).toBe(200)
+                expect(await downloadStatus(photoUrl)).toBe(200)
                 await fix.httpClient.delete('/users/me').headers(headers).noContent()
                 await fix.httpClient
                     .post('/users/login')
@@ -328,43 +334,47 @@ describe('UserRegistrationService', () => {
                     .ok({ schema: UserSchema })
                 expect(other.email).toBe('other@mail.com')
                 expect(await fix.module.get(AssetsService).findOwner(assetId)).toBeUndefined()
-                expect((await fetch(photoUrl)).status).toBe(404)
+                expect(await downloadStatus(photoUrl)).toBe(404)
             })
         })
-    })
-    describe('만료된 임시 사진을 정리하면', () => {
-        let assetId: string
-        beforeEach(async () => {
-            const upload = await requestRegistrationPhotoUpload(fix)
-            assetId = upload.assetId
-            advancePastUploadDeadline(fix)
-        })
-        it('소유자 없는 사진을 삭제한다', async () => {
-            await fix.module.get(UserRegistrationService).cleanupExpiredPhotos()
-            expect(await fix.module.get(AssetsService).findOwner(assetId)).toBeUndefined()
-        })
-
-        it('작업 도중 앱을 종료해도 사진을 삭제한다', async () => {
-            const assets = fix.module.get(AssetsService)
-            const job = fix.module
-                .get(SchedulerRegistry)
-                .getCronJob('registration.cleanupExpiredPhotos')
-            const stopping = Promise.withResolvers<void>()
-            const stop = job.stop.bind(job)
-            vi.spyOn(job, 'stop').mockImplementationOnce(() => {
-                const completion = stop()
-                stopping.resolve()
-                return completion
+        describe('소유권이 확정되기 전에 유효기간이 지난 경우', () => {
+            let photoUrl: string
+            beforeEach(async () => {
+                const assets = fix.module.get(AssetsService)
+                const { download } = ensure((await assets.getMany([assetId]))[0])
+                photoUrl = download.url
+                expect(await downloadStatus(photoUrl)).toBe(200)
+                advancePastUploadDeadline(fix)
             })
-            const cleanup = assets.cleanupExpiredUploads.bind(assets)
-            // 예약이 중단된 뒤 Redis 락을 얻도록 종료와 정리를 겹친다.
-            vi.spyOn(assets, 'cleanupExpiredUploads').mockImplementationOnce(() =>
-                stopping.promise.then(cleanup)
-            )
-            await Promise.all([job.fireOnTick(), fix.teardown()])
+            it('만료 정리를 실행하면 사진 파일과 자산 기록을 삭제한다', async () => {
+                await fix.module.get(UserRegistrationService).cleanupExpiredPhotos()
+                expect(await fix.module.get(AssetsService).findOwner(assetId)).toBeUndefined()
+                expect(await downloadStatus(photoUrl)).toBe(404)
+            })
 
-            fix = await createAppTestContext()
-            expect(await fix.module.get(AssetsService).findOwner(assetId)).toBeUndefined()
+            it('정리 도중 앱을 종료해도 사진 파일과 자산 기록을 삭제한다', async () => {
+                const assets = fix.module.get(AssetsService)
+                const job = fix.module
+                    .get(SchedulerRegistry)
+                    .getCronJob('registration.cleanupExpiredPhotos')
+                const stopping = Promise.withResolvers<void>()
+                const stop = job.stop.bind(job)
+                vi.spyOn(job, 'stop').mockImplementationOnce(() => {
+                    const completion = stop()
+                    stopping.resolve()
+                    return completion
+                })
+                const cleanup = assets.cleanupExpiredUploads.bind(assets)
+                // 예약이 중단된 뒤 Redis 락을 얻도록 종료와 정리를 겹친다.
+                vi.spyOn(assets, 'cleanupExpiredUploads').mockImplementationOnce(() =>
+                    stopping.promise.then(cleanup)
+                )
+                await Promise.all([job.fireOnTick(), fix.teardown()])
+
+                fix = await createAppTestContext()
+                expect(await fix.module.get(AssetsService).findOwner(assetId)).toBeUndefined()
+                expect(await downloadStatus(photoUrl)).toBe(404)
+            })
         })
     })
 })

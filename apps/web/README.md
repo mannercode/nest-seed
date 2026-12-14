@@ -2,6 +2,8 @@
 
 브라우저는 같은 출처의 Next.js 서버로 요청한다. 웹 서버가 API 인증 쿠키를 관리하고 Docker 네트워크 안의 S3로 사진을 전송한다.
 
+웹 서버의 [`/api` 프록시](src/app/api/%5B...path%5D/route.ts)는 요청 본문이 1 MiB를 넘으면 413을 반환한다. API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 이 제한은 그대로다. 브라우저는 별도의 `/storage` 경로로 사진을 주고받는다.
+
 ## 인증 쿠키와 토큰 갱신
 
 화면에서 아래 코드를 호출하면 웹 클라이언트가 `POST /api/users/login`을 보낸다. 웹 서버는 API에서 받은 토큰을 HttpOnly 쿠키에 넣고 204를 반환한다. [로그인 화면](src/app/login/page.tsx) · [인증 프록시](src/app/api/%5B...path%5D/route.ts)
@@ -20,4 +22,4 @@ await postNoContent('/users/login', { email, password })
 
 ## 사진 프록시
 
-브라우저는 `/storage`를 통해 사진을 보내고 받는다. 웹 서버에는 API와 같은 `S3_ENDPOINT`와 `S3_BUCKET`을 지정한다. S3 서명에는 호스트·경로·쿼리가 포함되므로 웹 서버가 허용된 버킷인지 확인한 뒤 발급된 URL을 그대로 사용한다. 버킷이 호스트명에 들어가면 웹 서버에서도 그 이름으로 접속할 수 있어야 한다. [사진 프록시](src/app/storage/route.ts) · [S3 설정](../../infra/compose.s3.yml)
+웹 서버에는 API와 같은 `S3_ENDPOINT`와 `S3_BUCKET`을 지정한다. S3 서명에는 호스트·경로·쿼리가 포함되므로 웹 서버가 허용된 버킷인지 확인한 뒤 발급된 URL을 그대로 사용한다. 버킷이 호스트명에 들어가면 웹 서버에서도 그 이름으로 접속할 수 있어야 한다. [사진 프록시](src/app/storage/route.ts) · [S3 설정](../../infra/compose.s3.yml) · [사진 업로드와 다운로드 테스트](tests/e2e/user-photo.spec.ts)

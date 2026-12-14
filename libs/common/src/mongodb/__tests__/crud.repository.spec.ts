@@ -1212,8 +1212,8 @@ describe('CrudRepository', () => {
                 await firstMayFinish
                 throw new Error('abort first')
             })
-            const firstRejected = expect(first).rejects.toThrow('abort first')
-            await firstWrote
+            // 첫 쓰기가 실패하면 준비 신호를 기다리지 않고 원래 오류를 전달한다.
+            await Promise.race([firstWrote, first])
 
             try {
                 const committed = await fix.hard.withTransaction(async (transaction) =>
@@ -1224,7 +1224,7 @@ describe('CrudRepository', () => {
                 })
             } finally {
                 releaseFirst()
-                await firstRejected
+                await expect(first).rejects.toThrow('abort first')
             }
 
             if (!rolledBackId) throw new Error('first transaction should create a draft id')

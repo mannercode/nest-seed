@@ -40,11 +40,6 @@ TEST "이메일과 비밀번호로 로그인한다" \
 
 USER_REFRESH_TOKEN=$(RESPONSE_BODY refreshToken)
 
-TEST "잘못된 비밀번호로 로그인하면 401을 반환한다" \
-	401 POST /users/login \
-	-H 'Content-Type: application/json' \
-	-d '{ "email": "'${USER_EMAIL}'", "password": "incorrect password" }'
-
 TEST "리프레시 토큰으로 새 액세스 토큰과 리프레시 토큰을 발급받는다" \
 	200 POST /users/refresh \
 	-H 'Content-Type: application/json' \
@@ -78,6 +73,12 @@ TEST "로그아웃한 세션의 리프레시 토큰으로 갱신하면 401을 �
 	-d '{ "refreshToken": "'"${USER_REFRESH_TOKEN}"'" }'
 
 USER_ACCESS_TOKEN=$(login_user)
+
+# IP별 실패 한도가 1회여도 다음 로그인에 영향을 주지 않도록 마지막에 실패를 확인한다.
+TEST "잘못된 비밀번호로 로그인하면 401을 반환한다" \
+	401 POST /users/login \
+	-H 'Content-Type: application/json' \
+	-d '{ "email": "'${USER_EMAIL}'", "password": "incorrect password" }'
 
 TEST "회원 탈퇴를 요청한다" \
 	204 DELETE /users/me \

@@ -14,6 +14,7 @@ flowchart TB
     Gateway -->|본인 정보 조회| Core
     Gateway -->|사진 첨부 가입| Application
     Gateway -->|홈 화면 조회| View
+    Gateway -->|이벤트 발행·작업 제출| Infrastructure
     Application --> Core
     Application --> Infrastructure
     View --> Core
@@ -30,7 +31,9 @@ Gateway 컨트롤러는 `AppModule`에 등록한다. 예를 들어 사용자 컨
 
 ### 데이터와 서비스 계약
 
-각 모듈이 자신의 컬렉션을 읽고 쓴다. 쿼리·인덱스와 고유 키 충돌 처리는 Repository에 두고, 다른 모듈에는 서비스를 공개한다. 조회 메서드에서 `find`는 대상이 없으면 `null`, `findMany`는 찾은 대상만 반환한다. `get`과 `getMany`는 요청한 대상 중 하나라도 없으면 `NotFoundException`을 던진다. [사용자 저장소](src/services/core/users/users.repository.ts) · [공유 저장소의 트랜잭션 계약](../../libs/README.md#저장소와-트랜잭션)
+각 모듈이 자신의 컬렉션을 읽고 쓴다. 쿼리·인덱스와 고유 키 충돌 처리는 Repository에 두고, 다른 모듈에는 서비스를 공개한다. 저장소의 `find`는 대상이 없으면 `null`, `findMany`는 찾은 대상만 반환한다. `get`과 `getMany`는 요청한 대상 중 하나라도 없으면 `NotFoundException`을 던진다. [사용자 저장소](src/services/core/users/users.repository.ts) · [공유 저장소의 트랜잭션 계약](../../libs/README.md#저장소와-트랜잭션)
+
+[`AssetsService.findOwner()`](src/services/infrastructure/assets/assets.service.ts)는 조회할 자산이 없으면 `undefined`, 자산은 있지만 소유권이 확정되지 않았으면 `null`을 반환한다. 소유권이 확정되면 소유 서비스와 엔티티 ID를 반환한다.
 
 HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추론한다. 수정 요청에서 생략한 필드는 보존하고 `null`은 스키마가 허용할 때만 받는다. [사용자 수정 DTO](src/services/core/users/dtos/update-user.dto.ts)
 
@@ -46,7 +49,9 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 ## 테스트
 
-API 동작은 `src/__tests__/`의 Vitest 통합 테스트에 작성한다. `#test-helpers`의 `createAppTestContext()`로 실제 Nest 앱과 인프라를 연결하고 `afterEach`에서 `fix.teardown()`으로 닫는다. DB와 버킷은 worker별로, `PROJECT_ID`는 테스트별로 할당되므로 자원 이름은 주입된 설정에서 얻는다. [테스트 앱](src/__tests__/helpers/create-app-test-context.ts) · [테스트 작성 규칙과 예제](../../AGENTS.md#테스트는-한-행동의-결과를-검증한다)
+API 동작은 `src/__tests__/`의 Vitest 통합 테스트에 작성한다. `#test-helpers`의 `createAppTestContext()`로 실제 Nest 앱과 인프라를 연결하고 `afterEach`에서 `fix.teardown()`으로 닫는다. [테스트 앱](src/__tests__/helpers/create-app-test-context.ts) · [테스트 작성 규칙과 예제](../../AGENTS.md#테스트는-한-행동의-결과를-검증한다)
+
+[Vitest 초기화](vitest.setup.ts)에서 앱 모듈을 불러오기 전에 워커별 DB와 버킷을 지정하고, 각 테스트를 시작할 때 `PROJECT_ID`를 지정한다. 자원 이름은 주입된 설정에서 얻는다. [Compose](../../infra/compose.s3.yml)에 워커별 DNS 별칭이 없으므로 Vitest에서는 S3 주소의 경로에 버킷 이름을 넣는다.
 
 가입한 비밀번호로 로그인할 수 있는지는 두 HTTP 요청으로 검증한다. [사용자 통합 테스트](src/__tests__/core/users.spec.ts)
 
@@ -58,3 +63,5 @@ await fix.httpClient.post('/users/login').body({ email: createDto.email, passwor
 ### 실행 가능한 API 문서
 
 개발 API가 실행 중이면 저장소 루트에서 `bash apps/api/api-docs/run.sh`를 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.
+
+실행기의 오류 처리만 확인하려면 `pnpm -C apps/api run test:api-docs --runner-only`를 실행한다. [임시 HTTP 서버](tests/api-docs-server.js)로 연결 중단, HTTP 상태 불일치와 준비 실패를 검증하고 성공하면 종료 코드 0을 반환한다. 옵션을 빼면 이어서 [개발 데이터를 초기화](../../README.md#실행과-검증)하고 실제 API와 인프라에서 모든 예제를 실행한다.

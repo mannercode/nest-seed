@@ -190,12 +190,12 @@ describe('HttpExceptionLoggerFilter', () => {
         })
         afterEach(() => solo.teardown())
 
-        it('오류 로그에 경과 시간을 남긴다', async () => {
+        it('오류 로그에 경과 시간을 0ms로 기록한다', async () => {
             await solo.httpClient.get('/exception').notFound()
 
             expect(solo.spyWarn).toHaveBeenCalledWith(
                 'fail',
-                expect.objectContaining({ duration: expect.stringMatching(/^\d+ms$/) })
+                expect.objectContaining({ duration: '0ms' })
             )
         })
     })

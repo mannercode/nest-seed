@@ -15,8 +15,7 @@ const apiDependencyOptions = {
     ignore: [
         '^\\.',
         `^(?:node:)?(?:${nodeBuiltinModules.join('|')})(?:/.*)?$`,
-        `^#(?:${[...layers, 'config'].join('|')})$`,
-        '^@mannercode/'
+        `^#(?:${[...layers, 'config'].join('|')})$`
     ]
 }
 const integrationImports = [
@@ -53,12 +52,6 @@ const integrationImportRestrictions = [
         message: '문서 ID는 문자열로 사용하고 ObjectId 변환은 common Repository에 맡기세요.'
     }
 ]
-const internalImportRestrictions = [
-    {
-        regex: '(?:^|/)(?:event-demo/internal|job-demo/worker)(?:[/.]|$)',
-        message: '예제 모듈의 내부 구현입니다. 외부 운영 코드는 #infrastructure를 사용하세요.'
-    }
-]
 
 function testImportRestrictions(allowedHelperIndexes: string[] = []) {
     return {
@@ -90,14 +83,16 @@ export default defineConfig({
     settings: {
         // 루트에서 검사할 때 src/services 패턴은 apps/api/src/services를 가리켜야 한다.
         'boundaries/root-path': apiDir,
-        'boundaries/include': ['src/services/**/*.ts'],
+        'boundaries/include': ['src/**/*.ts'],
         'boundaries/ignore': ['**/__tests__/**'],
         'boundaries/flag-as-external': { unresolvableAlias: false },
         'boundaries/additional-dependency-nodes': [
             { selector: 'TSImportType > Literal', kind: 'type', name: 'import' },
             { selector: 'TSExternalModuleReference > Literal', kind: 'value', name: 'require' }
         ],
+        'boundaries/files': [{ category: 'app', pattern: ['src/*.ts', 'src/modules/**/*.ts'] }],
         'boundaries/elements': [
+            { type: 'config', pattern: 'src/config' },
             { type: 'gateway', pattern: 'src/services/gateway' },
             { type: 'view', pattern: 'src/services/view/*/*', capture: ['client', 'domain'] },
             ...domainLayers.map((layer) => ({
@@ -123,8 +118,6 @@ export default defineConfig({
         },
         {
             files: ['apps/api/src/**/__tests__/**/*.ts', 'apps/api/vitest.setup.ts'],
-            // 루트에서 켜면 correctness 분류의 다른 Vitest 규칙까지 활성화된다.
-            plugins: ['typescript', 'unicorn', 'oxc', 'vitest'],
             rules: {
                 'allowed-dependencies/dependencies': [
                     'error',
@@ -137,24 +130,44 @@ export default defineConfig({
                             '^#api/(app\\.module|bootstrap|main|development)$'
                         ]
                     }
-                ],
-                'vitest/no-focused-tests': 'error',
-                'vitest/no-disabled-tests': 'error',
-                'vitest/valid-expect': 'error',
-                'vitest/no-identical-title': 'error'
+                ]
             }
         },
         {
-            files: ['apps/api/src/services/**/*.ts'],
+            files: ['apps/api/src/**/*.ts'],
             excludeFiles: ['apps/api/src/**/__tests__/**/*.ts'],
             rules: {
                 'boundaries/no-unknown-files': 'error',
                 'boundaries/no-unknown-dependencies': 'error',
+                'no-restricted-imports': ['error', { patterns: integrationImportRestrictions }],
                 'boundaries/dependencies': [
                     'error',
                     {
                         default: 'disallow',
                         policies: [
+                            {
+                                from: { file: { categories: 'app' } },
+                                allow: { to: { file: { categories: 'app' } } }
+                            },
+                            {
+                                from: { file: { categories: 'app' } },
+                                allow: {
+                                    to: {
+                                        element: {
+                                            type: ['config', ...layers.flatMap(layerTypes)],
+                                            fileInternalPath: 'index.ts'
+                                        }
+                                    }
+                                }
+                            },
+                            {
+                                from: { element: { type: layers.flatMap(layerTypes) } },
+                                allow: {
+                                    to: {
+                                        element: { type: 'config', fileInternalPath: 'index.ts' }
+                                    }
+                                }
+                            },
                             ...layers
                                 .slice(0, -1)
                                 .map((layer, index) => ({
@@ -184,16 +197,6 @@ export default defineConfig({
             }
         },
         {
-            files: ['apps/api/src/**/*.ts'],
-            excludeFiles: ['apps/api/src/**/__tests__/**/*.ts'],
-            rules: {
-                'no-restricted-imports': [
-                    'error',
-                    { patterns: [...internalImportRestrictions, ...integrationImportRestrictions] }
-                ]
-            }
-        },
-        {
             files: ['apps/api/src/services/**/*.ts'],
             excludeFiles: ['apps/api/src/**/__tests__/**/*.ts', '**/*.repository.ts'],
             rules: {
@@ -201,7 +204,6 @@ export default defineConfig({
                     'error',
                     {
                         patterns: [
-                            ...internalImportRestrictions,
                             ...integrationImportRestrictions,
                             {
                                 group: ['@mannercode/common'],
@@ -224,7 +226,15 @@ export default defineConfig({
                 'apps/api/vitest.setup.ts',
                 'libs/*/src/**/__tests__/**/*.ts'
             ],
-            rules: { 'no-restricted-imports': ['error', testImportRestrictions()] }
+            // 루트에서 켜면 correctness 분류의 다른 Vitest 규칙까지 활성화된다.
+            plugins: ['typescript', 'unicorn', 'oxc', 'vitest'],
+            rules: {
+                'no-restricted-imports': ['error', testImportRestrictions()],
+                'vitest/no-focused-tests': 'error',
+                'vitest/no-disabled-tests': 'error',
+                'vitest/valid-expect': 'error',
+                'vitest/no-identical-title': 'error'
+            }
         },
         {
             files: ['apps/api/src/__tests__/helpers/**/*.ts'],

@@ -4,14 +4,20 @@ import { jetstreamManager } from '@nats-io/jetstream'
 import { connect } from '@nats-io/transport-node'
 import { Cluster } from 'ioredis'
 import { MongoClient } from 'mongodb'
-import { cleanup, ownsEventStream, testConfig } from './src/__tests__/helpers/resources.js'
+import {
+    cleanup,
+    ownsEventStream,
+    testConfig,
+    workerBucket
+} from './src/__tests__/helpers/resources.js'
 
 export default function setup() {
     const config = testConfig()
     const teardown = createGlobalTeardown({
         ...cleanup,
         connectMongo: () => MongoClient.connect(config.mongo.uri),
-        createS3Client: () => new S3Client(config.s3),
+        createS3Client: () =>
+            new S3Client({ ...config.s3, forcePathStyle: workerBucket.forcePathStyle }),
         connectRedis: () => new Cluster(config.redis.nodes)
     })
 

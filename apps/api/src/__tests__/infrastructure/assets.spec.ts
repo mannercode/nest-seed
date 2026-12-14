@@ -1,4 +1,4 @@
-import { SchedulerRegistry } from '@nestjs/schedule'
+import { HeadObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import {
     CacheService,
     Checksum,
@@ -10,7 +10,10 @@ import {
     sleep
 } from '@mannercode/common'
 import { nullObjectId } from '@mannercode/testing'
+import { getVitestWorkerId } from '@mannercode/tools/vitest-helpers'
 import { HttpStatus } from '@nestjs/common'
+import { SchedulerRegistry } from '@nestjs/schedule'
+import { AppConfigService } from '#config'
 import { type AssetDto, type AssetPresignedUploadDto, AssetsService } from '#infrastructure'
 import {
     advancePastUploadDeadline,
@@ -27,6 +30,8 @@ import {
     uploadAndFinalizeAsset,
     uploadAsset,
     uploadFile,
+    workerBucket,
+    workerDatabase,
     type AppTestContext,
     createAppTestContext
 } from '#test-helpers'
@@ -345,6 +350,29 @@ describe('AssetsService', () => {
                 await expect(assetsService.findOwner(upload.assetId)).resolves.toBeNull()
                 expect(await assets().countDocuments()).toBe(before + 1)
             })
+        })
+        it('발급받은 주소로 사진을 올리면 현재 워커의 DB에서 자산을, 버킷에서 파일을 조회할 수 있다', async () => {
+            const workerId = getVitestWorkerId()
+            const bucket = workerBucket.name(workerId)
+            const { mongo, s3 } = fix.module.get(AppConfigService)
+            expect(mongo.dbName).toBe(workerDatabase.name(workerId))
+            expect(fix.module.get(MongoConnection).db.databaseName).toBe(mongo.dbName)
+            expect(s3.bucket).toBe(bucket)
+            expect(s3.forcePathStyle).toBe(workerBucket.forcePathStyle)
+
+            const upload = await requestRegistrationPhotoUpload(fix)
+            expect((await uploadAsset(testAssets.image.path, upload)).ok).toBe(true)
+            await expect(assetsService.findOwner(upload.assetId)).resolves.toBeNull()
+
+            const client = new S3Client(s3)
+            try {
+                const stored = await client.send(
+                    new HeadObjectCommand({ Bucket: bucket, Key: ensure(upload.fields.key) })
+                )
+                expect(stored.ContentLength).toBe(testAssets.image.size)
+            } finally {
+                client.destroy()
+            }
         })
         describe.each([
             { condition: '이미지가 아니면', metadata: { mimeType: 'text/plain' } },

@@ -18,32 +18,29 @@ import {
 process.env.LOG_CONSOLE_LEVEL = 'silent'
 process.env.RESTATE_SERVICE_PORT = '0'
 
-// 테스트 파일을 읽기 전에 worker의 초기값을 설정하고, 테스트마다 PROJECT_ID를 바꾼다.
-process.env.TEST_ID = `startup-w${getVitestWorkerId()}`
+// AppModule을 import할 때 Nest가 환경 변수를 검증해 저장하므로 beforeAll보다 먼저 지정한다.
+const workerId = getVitestWorkerId()
+process.env.MONGO_DATABASE = workerDatabase.name(workerId)
+process.env.S3_BUCKET = workerBucket.name(workerId)
+process.env.S3_FORCE_PATH_STYLE = String(workerBucket.forcePathStyle)
+process.env.TEST_ID = `startup-w${workerId}`
 process.env.PROJECT_ID = projectId(process.env.TEST_ID)
 const config = testConfig()
 
 setupVitestLifecycle({
-    connectMongo: async (workerId) => {
-        const dbName = workerDatabase.name(workerId)
-        process.env.MONGO_DATABASE = dbName
-
-        const client = new MongoClient(
-            config.mongo.uri,
+    connectMongo: async () => {
+        const { uri, dbName } = config.mongo
+        const client = await MongoClient.connect(
+            uri,
             createMongoDriverOptions({
                 appName: `nest-seed-test-w${workerId}-p${process.pid}-shared`
             })
         )
-        await client.connect()
         return { client, dbName }
     },
     afterMongoConnect: attachSharedTestMongoConnection,
     createS3Client: () => new S3Client(config.s3),
-    bucketName: (workerId) => {
-        const bucket = workerBucket.name(workerId)
-        process.env.S3_BUCKET = bucket
-        return bucket
-    },
+    bucketName: () => config.s3.bucket,
     onBeforeEach: (testId) => {
         process.env.PROJECT_ID = projectId(testId)
     }

@@ -14,7 +14,8 @@ function workerResource(prefix: string) {
     }
 }
 
-export const workerBucket = workerResource('s3bucket-api-w')
+// Compose에는 앱 버킷의 DNS 별칭만 있으므로 워커 버킷은 경로로 지정한다.
+export const workerBucket = { ...workerResource('s3bucket-api-w'), forcePathStyle: true }
 export const workerDatabase = workerResource('mongo-api-w')
 export const cleanup = {
     bucketPattern: workerBucket.pattern,

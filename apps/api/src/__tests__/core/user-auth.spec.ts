@@ -327,16 +327,17 @@ describe('UserAuthentication', () => {
                     .ok()
             })
             it('같은 IP에서 틀린 비밀번호로 두 번 더 시도하면 차례로 401과 429를 반환한다', async () => {
+                const wrongPassword = { ...credentials, password: 'incorrect password' }
                 await fix.httpClient
                     .post('/users/login')
                     .headers({ 'X-Forwarded-For': ip })
-                    .body({ email: 'unknown-next@mail.com', password: 'incorrect password' })
+                    .body(wrongPassword)
                     .unauthorized({ expected: expectedErrors.unauthorized })
 
                 await fix.httpClient
                     .post('/users/login')
                     .headers({ 'X-Forwarded-For': ip })
-                    .body({ email: 'unknown-blocked@mail.com', password: 'incorrect password' })
+                    .body(wrongPassword)
                     .send(HttpStatus.TOO_MANY_REQUESTS, { expected: LOGIN_RATE_LIMITED_ERROR })
             })
         })

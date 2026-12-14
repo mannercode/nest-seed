@@ -52,8 +52,8 @@ updates:
           actions-minor-patch:
               patterns: ['*']
               update-types: ['minor', 'patch']
-    # Dev Container와 앱들의 Node 이미지는 patch·배포판·digest까지 동일하게 고정한다.
-    # dependency-name 기준 cross-directory grouping으로 tag+digest 갱신도 한 PR에서 수행한다.
+    # Dev Container와 두 앱은 같은 Node major.minor-slim 태그를 사용한다.
+    # 같은 이미지의 태그 변경을 디렉터리별로 나누지 않고 한 PR에서 갱신한다.
     - package-ecosystem: docker
       directories:
           - '/.devcontainer'
