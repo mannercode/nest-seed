@@ -13,7 +13,10 @@ run_examples() {
     trap 'rm -r -- "$docs_dir" || exit 1' EXIT
 
     # 실패 시나리오는 상태 조회 예제만 복사해 원본과 분리한다.
-    cp apps/api/api-docs/{run.sh,common.fixture,health.spec} "${docs_dir}/"
+    local specs_dir="${docs_dir}/specs"
+    mkdir "$specs_dir"
+    cp apps/api/api-docs/{run.sh,common.fixture} "${docs_dir}/"
+    cp apps/api/api-docs/specs/health.spec "${specs_dir}/"
     output=$(bash "${docs_dir}/run.sh" "$api_address" 2>&1) || status=$?
     if (( status != 1 )) || [[ $output != *'curl 종료 코드'* ]]; then
         printf '%s\n' "$output" >&2
@@ -25,7 +28,7 @@ run_examples() {
     env -u API_PORT bash apps/api/api-docs/run.sh "http://${api_address}/"
 
     # 첫 예제의 상태가 달라도 다음 파일의 상태 조회까지 실행하는지 확인한다.
-    printf '%s\n' 'TEST "없는 경로를 조회한다" 200 GET "/missing-route/abc?key=value"' >"${docs_dir}/00-mismatch.spec"
+    printf '%s\n' 'TEST "없는 경로를 조회한다" 200 GET "/missing-route/abc?key=value"' >"${specs_dir}/00-mismatch.spec"
     status=0
     output=$(bash "${docs_dir}/run.sh" "$api_address" 2>&1) || status=$?
     local failed='[FAIL] GET    /missing-route/abc → 기대 200, 실제 404'
