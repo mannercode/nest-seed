@@ -2,15 +2,17 @@
 # shellcheck source-path=SCRIPTDIR
 set -Eeuo pipefail
 trap 'echo "[ERR] ${BASH_SOURCE[0]}:${LINENO} (종료 코드: $?)" >&2' ERR
-if (( $# )); then
-    echo 'bash run.sh는 인자 없이 실행하세요.' >&2
+
+if (( $# == 0 )); then
+    base_url="http://localhost:${API_PORT:?서버 주소를 인자로 넘기거나 API_PORT를 설정하세요.}"
+else
+    base_url="${1%/}"
+fi
+if (( $# > 1 )) || [[ -z $base_url || $base_url == -* ]]; then
+    echo '사용법: bash run.sh [서버 주소]' >&2
     exit 2
 fi
 cd -- "$(dirname -- "$0")"
-
-# SERVER_URL=https://api.example.com bash run.sh
-SERVER_URL="${SERVER_URL:-http://localhost:${API_PORT:?}}"
-SERVER_URL="${SERVER_URL%/}"
 
 PASS='[PASS]'
 FAIL='[FAIL]'
@@ -28,8 +30,8 @@ CURL() {
     response=$(curl -sX "$method" -w '%{http_code}' "$url" "$@") || curl_exit=$?
     if (( curl_exit != 0 )); then
         local path=:external
-        if [[ $url == "$SERVER_URL/"* ]]; then
-            path=${url#"$SERVER_URL"}
+        if [[ $url == "$base_url/"* ]]; then
+            path=${url#"$base_url"}
         fi
         printf '%s %-6s %s (curl 종료 코드 %d)\n' "$FAIL" "$method" "${path%%\?*}" "$curl_exit" >&2
         exit 1
@@ -56,7 +58,7 @@ TEST() {
     local result
     shift 4
 
-    CURL "$method" "${SERVER_URL}${endpoint}" "$@"
+    CURL "$method" "${base_url}${endpoint}" "$@"
 
     if [[ $STATUS -eq $expected_status ]]; then
         PASSED_TESTS=$((PASSED_TESTS + 1))
@@ -74,7 +76,7 @@ SETUP() {
     local expected_status=$1 method=$2 endpoint=$3
     shift 3
 
-    CURL "$method" "${SERVER_URL}${endpoint}" "$@"
+    CURL "$method" "${base_url}${endpoint}" "$@"
 
     if [[ $STATUS -ne $expected_status ]]; then
         printf '%s SETUP %-6s %s → 기대 %s, 실제 %s\n' "$FAIL" "$method" "${endpoint%%\?*}" \

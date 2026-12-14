@@ -15,13 +15,13 @@ TEST "메시지가 빈 문자열이면 400을 반환한다" \
     -H 'Content-Type: application/json' -d '{ "message": "" }'
 
 # 두 터미널에서 같은 API의 SSE 수신을 확인한다.
-# 두 터미널 모두 SERVER_URL에 대상 API 주소를, USER_ACCESS_TOKEN에 같은 사용자의 accessToken을 넣는다.
+# 두 터미널에서 예시 주소를 실제 서버 주소로 바꾸고 USER_ACCESS_TOKEN에 같은 사용자의 accessToken을 넣는다.
 #
 # 첫 번째 터미널에서 SSE 연결을 열어 둔다.
-# curl -N "${SERVER_URL}/event-demo/event-stream" \
+# curl -N https://api.example.com/event-demo/event-stream \
 #     -H "Authorization: Bearer ${USER_ACCESS_TOKEN}"
 #
 # 두 번째 터미널에서 메시지를 보내면 첫 번째 터미널에 "hello event"가 표시된다.
-# curl -X POST "${SERVER_URL}/event-demo/messages" \
+# curl -X POST https://api.example.com/event-demo/messages \
 #     -H "Authorization: Bearer ${USER_ACCESS_TOKEN}" \
 #     -H 'Content-Type: application/json' -d '{ "message": "hello event" }'
