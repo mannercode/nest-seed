@@ -7,7 +7,7 @@ import {
 } from '@mannercode/common'
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common'
 import { AppConfigService, REDIS_CONNECTION_NAME } from '#config'
-import { AuthErrors } from './guards/index.js'
+import { AuthErrors } from './errors.js'
 
 @Injectable()
 export class LoginRateLimiterService {

@@ -1,15 +1,10 @@
 import { expect, request, test, type BrowserContext, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
 import { mock } from 'node:test'
 import { NextRequest } from 'next/server.js'
 
-import {
-    API_BASE_URL,
-    S3_BUCKET,
-    S3_ENDPOINT,
-    WEB_BASE_URL,
-    WORKSPACE_ROOT
-} from '../playwright.config'
+import { API_BASE_URL, S3_BUCKET, S3_ENDPOINT, WEB_BASE_URL } from '../playwright.config'
 import { photoUrl } from '@/lib/photos'
 import { GET } from '@/app/api/[...path]/route'
 import { GET as downloadPhoto } from '@/app/storage/route'
@@ -505,6 +500,7 @@ test.describe('로그인 후', () => {
 })
 
 test.describe('가입 양식에 사진을 첨부한 뒤', () => {
+    const imagePath = join(import.meta.dirname, '../fixtures/image.png')
     let email: string
     test.beforeEach(async ({ page }) => {
         email = `photo-${randomUUID()}@example.com`
@@ -512,9 +508,7 @@ test.describe('가입 양식에 사진을 첨부한 뒤', () => {
         await page.getByRole('textbox', { name: '이름' }).fill('Photo User')
         await page.getByRole('textbox', { name: '이메일' }).fill(email)
         await page.getByLabel('비밀번호').fill(PASSWORD)
-        await page
-            .getByLabel('사진 (선택)')
-            .setInputFiles(`${WORKSPACE_ROOT}/apps/api/api-docs/assets/image.png`)
+        await page.getByLabel('사진 (선택)').setInputFiles(imagePath)
     })
     test('가입하고 로그인하면 본인 정보와 업로드한 사진을 표시한다', async ({ page }) => {
         await page.getByRole('button', { name: '회원가입' }).click()

@@ -29,7 +29,8 @@ import {
     type CreateRegistrationPhotoDto
 } from '#application'
 import type { UserAuthRequest } from './types.js'
-import { AuthErrors, UserAuthGuard } from './guards/index.js'
+import { AuthErrors } from './errors.js'
+import { UserAuthGuard } from './guards/index.js'
 import { LoginRateLimiterService } from './login-rate-limiter.service.js'
 
 // 가입·로그인은 공개하고 본인 정보 경로에는 사용자 인증을 적용한다.

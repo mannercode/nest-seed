@@ -57,15 +57,4 @@ await fix.httpClient.post('/users/login').body({ email: createDto.email, passwor
 
 ### 실행 가능한 API 문서
 
-개발 API가 실행 중이면 저장소 루트에서 `bash apps/api/api-docs/run.sh`를 실행한다. 서버 주소를 생략하면 `http://localhost:${API_PORT}`에 요청한다. [실행기](api-docs/run.sh)는 [specs/](api-docs/specs/) 바로 아래의 `.spec` 파일을 순서대로 실행하고 예제 설명, 기대한 HTTP 상태와 실제 상태, 성공·실패 건수를 콘솔에 출력한다.
-
-각 `.spec`은 독립된 시나리오다. HTTP 상태가 예상과 다르거나 다음 요청에 필요한 응답 값을 읽지 못하면 해당 파일의 나머지 요청을 건너뛰고 다음 파일을 실행한다. 예를 들어 [작업 제출](api-docs/specs/job-demo.spec)이 실패하면 작업 ID로 조회하지 않는다. 검증(`TEST`)만 실패하면 종료 코드 3을, 준비(`SETUP`이나 응답 값 추출)가 한 번이라도 실패하면 2를 반환한다. curl이 요청을 완료하지 못하면 즉시 종료 코드 1을 반환한다.
-
-인증이 필요한 요청에는 `Authorization` 헤더를 직접 적는다. [작업 예제](api-docs/specs/job-demo.spec)에서 작업을 제출한 사용자와 다른 사용자의 토큰으로 같은 작업을 조회할 때의 차이를 확인할 수 있다.
-
-다른 개발팀에는 [api-docs/](api-docs/) 폴더를 그대로 전달한다. 받은 사람은 Bash·curl·jq가 설치된 Linux에서 해당 폴더로 이동해 대상 서버 주소를 첫 번째 인자로 넘긴다. [회원가입 예제](api-docs/specs/users.spec)는 API가 발급한 S3 주소에도 접근할 수 있어야 한다.
-
-```bash
-bash run.sh localhost:3000
-bash run.sh https://api.example.com
-```
+개발 API가 실행 중이면 저장소 루트에서 `bash apps/api/api-docs/run.sh`를 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.

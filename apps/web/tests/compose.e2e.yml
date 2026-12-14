@@ -14,5 +14,4 @@ services:
             WEB_BASE_URL: http://web.localhost:${WEB_PORT:?}
             S3_ENDPOINT: ${S3_ENDPOINT:?}
             S3_BUCKET: ${S3_BUCKET:?}
-            WORKSPACE_ROOT: ${WORKSPACE_ROOT:?}
         entrypoint: ['${WORKSPACE_ROOT:?}/apps/web/node_modules/.bin/playwright', 'test']

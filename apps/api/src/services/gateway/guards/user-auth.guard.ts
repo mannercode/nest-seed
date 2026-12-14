@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { AppConfigService } from '#config'
 import { UserAuthPayloadSchema } from '#core'
-import { AuthErrors } from './errors.js'
+import { AuthErrors } from '../errors.js'
 
 @Injectable()
 export class UserAuthGuard extends AuthGuard {
