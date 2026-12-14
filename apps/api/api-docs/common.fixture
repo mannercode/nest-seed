@@ -59,8 +59,7 @@ upload_presigned_post() {
 	CURL "${METHOD}" "${URL}" "${formArgs[@]}"
 
 	if [[ "${STATUS}" -ge 300 ]]; then
-		LOG_LINE "# 업로드 실패"
-		LOG_LINE "실제=${STATUS}"
+		printf '[FAIL] 사진 업로드 실패 (HTTP %s)\n' "${STATUS}" >&2
 		exit 2
 	fi
 }

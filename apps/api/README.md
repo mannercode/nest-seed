@@ -57,9 +57,9 @@ await fix.httpClient.post('/users/login').body({ email: createDto.email, passwor
 
 ### 실행 가능한 API 문서
 
-`api-docs/`의 curl 예제는 전체 묶음으로 요청 순서와 HTTP 상태를 검증한다. 개발 API가 실행 중이면 저장소 루트에서 `bash apps/api/api-docs/run.sh`를 실행한다. 요청별 기대·실제 상태는 `apps/api/api-docs/_output/docs/summary.md`에 기록된다.
+개발 API가 실행 중이면 저장소 루트에서 `bash apps/api/api-docs/run.sh`를 실행한다. 모든 `.spec`의 curl 요청을 순서대로 보내고 예제 설명, 기대한 HTTP 상태와 실제 상태, 성공·실패 건수를 콘솔에 출력한다. 상태가 달라도 다음 예제를 실행한 뒤 종료 코드 3을 반환한다.
 
-예제를 전달할 때는 루트에서 `bash apps/api/pack-api-docs.sh > /tmp/api-docs.tar.gz`로 묶는다. 받은 사람은 Bash·curl·jq가 설치된 Linux에서 압축을 풀고 그 폴더에서 실행한다. 사진 예제는 API가 발급한 S3 주소에도 접근할 수 있어야 한다. [회원가입 예제](api-docs/users.spec)
+다른 개발팀에는 [api-docs/](api-docs/) 폴더를 그대로 전달한다. 받은 사람은 Bash·curl·jq가 설치된 Linux에서 해당 폴더로 이동해 실행한다. [회원가입 예제](api-docs/users.spec)는 API가 발급한 S3 주소에도 접근할 수 있어야 한다.
 
 ```bash
 SERVER_URL=https://api.example.com bash run.sh
