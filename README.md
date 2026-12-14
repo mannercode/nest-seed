@@ -18,6 +18,8 @@ pnpm dev
 
 ### 환경 설정
 
+[Codex CLI](.devcontainer/devcontainer.json)는 Dev Container를 새로 만들 때 한 번 설치한다. 컨테이너를 다시 만들어도 설정과 인증 정보, 스킬을 유지하도록 Docker 호스트의 `~/.codex`에서 연결한다.
+
 API와 인프라의 주소·포트와 이미지 버전은 [인프라 환경 변수](apps/api/infra/.env.infra)에서, 인증·로그 설정은 [API 환경 변수](apps/api/infra/.env.api)에서, 웹 포트는 [웹 환경 변수](apps/web/.env.web)에서 바꾼다. Dev Container가 세 파일을 직접 읽으므로 값은 따옴표나 변수 참조 없이 적고, 수정 후 VS Code에서 `Rebuild Container`를 실행한다. 웹 개발 서버는 [Next.js 설정](apps/web/.env)에서 API 포트로 접속 주소를 만든다.
 
 API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/api/tests/replicas/nginx.conf)는 요청 본문을 1 MiB로 제한한다. [웹 API 프록시의 제한](apps/web/README.md)도 별도로 적용된다.

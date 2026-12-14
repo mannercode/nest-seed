@@ -44,10 +44,35 @@
             "project-network",
             "${localEnv:USER}-${localWorkspaceFolderBasename}"
         ],
-        "codex": "mkdir -p \"${localEnv:HOME}/.codex/${localWorkspaceFolderBasename}\" \"${localEnv:HOME}/.codex/skills\"",
+        "codex": [
+            "mkdir",
+            "-p",
+            "${localEnv:HOME}/.codex/${localWorkspaceFolderBasename}",
+            "${localEnv:HOME}/.codex/skills"
+        ],
         "github": "mkdir -p ${localEnv:HOME}/.config/gh"
     },
-    "postCreateCommand": "for entry in config.toml auth.json skills; do ln -sfn \"/home/node/.codex-shared/$entry\" \"/home/node/.codex/$entry\" || exit; done",
+    // 두 명령은 병렬로 실행된다. CLI가 호스트에 저장되지 않도록 설치할 때만 CODEX_HOME을 지정한다.
+    "postCreateCommand": {
+        "codex-config": [
+            "ln",
+            "-sfn",
+            "/home/node/.codex-shared/config.toml",
+            "/home/node/.codex-shared/auth.json",
+            "/home/node/.codex-shared/skills",
+            "/home/node/.codex/"
+        ],
+        "codex": [
+            "env",
+            "CODEX_HOME=/home/node/.local/share/codex",
+            "CODEX_NON_INTERACTIVE=1",
+            "bash",
+            "-o",
+            "pipefail",
+            "-c",
+            "curl -fsSL https://chatgpt.com/codex/install.sh | sh"
+        ]
+    },
     "postStartCommand": "pnpm install --frozen-lockfile",
     "waitFor": "postStartCommand",
     "customizations": {
@@ -58,10 +83,7 @@
                 "mutantdino.resourcemonitor",
                 "mkhl.shfmt"
             ],
-            "settings": {
-                "dotfiles.repository": "hunjuly/dotfiles",
-                "remote.autoForwardPorts": false
-            }
+            "settings": { "remote.autoForwardPorts": false }
         }
     }
 }
