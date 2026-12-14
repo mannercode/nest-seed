@@ -1,0 +1,4 @@
+# 테스트 네트워크는 해당 Compose 프로젝트가 생성하고 종료 시점에 회수한다.
+networks:
+    default:
+        external: false

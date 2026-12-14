@@ -3,8 +3,8 @@ set -Eeuo pipefail
 cd -- "$(dirname -- "$0")"
 
 # API 테스트 스택 기동, 단일 race 시나리오 실행과 정리를 한 번에 수행한다.
-# 사용: pnpm -C infra run race <scenario-name>
-#  예) pnpm -C infra run race sse-fanout-race
+# 사용: pnpm -C apps/api run race <scenario-name>
+#  예) pnpm -C apps/api run race sse-fanout-race
 
 list_scenarios() {
     echo "Scenarios:"
@@ -16,7 +16,7 @@ list_scenarios() {
 
 TEST_NAME="${1:-}"
 if [ -z "${TEST_NAME}" ]; then
-    echo "Usage: pnpm -C infra run race <scenario>"
+    echo "Usage: pnpm -C apps/api run race <scenario>"
     list_scenarios
     exit 0
 fi
@@ -92,7 +92,7 @@ run_scenario() {
     fi
     echo ""
     echo "=== ${TEST_NAME} ==="
-    if SERVER_URL="${SERVER_URL}" node --test --test-reporter=spec "${TEST_SCRIPT}"; then
+    if SERVER_URL="${SERVER_URL}" run_in_test_network node --test --test-reporter=spec "${TEST_SCRIPT}"; then
         echo "[PASS] ${TEST_NAME}"
         return 0
     fi
@@ -105,5 +105,6 @@ run_scenario() {
 if [[ $TEST_NAME == sse-fanout-race ]]; then
     pnpm --filter @mannercode/testing run build
 fi
-source "${WORKSPACE_ROOT:?}/infra/compose.sh"
+source "${WORKSPACE_ROOT:?}/apps/api/infra/compose.sh"
+COMPOSE_FILE+=":${WORKSPACE_ROOT}/apps/api/tests/replicas/compose.yml"
 with_test_stack -- run_scenario

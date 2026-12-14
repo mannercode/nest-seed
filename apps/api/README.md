@@ -45,13 +45,21 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 이벤트 발행의 202는 JetStream이 메시지를 접수했다는 뜻이다. 발행한 사용자가 SSE에서 같은 이벤트 ID를 다시 받을 수 있다. 작업 제출의 202는 Restate가 작업을 접수했다는 뜻이며, 제출한 사용자는 `GET /job-demo/jobs/{jobId}`에서 진행 상태와 결과를 조회한다. [이벤트 수신 테스트](src/__tests__/infrastructure/event-demo.spec.ts) · [작업 제출·조회 예제](api-docs/specs/job-demo.spec)
 
-`RESTATE_DEPLOYMENT_URI`에는 Restate가 접근할 workflow 주소를 지정한다. 같은 버전의 API 복제본은 주소 하나를 공유한다. 새 버전을 별도 주소에 등록하고 기존 작업이 끝날 때까지 이전 주소에서 이전 코드를 실행해야 진행 중인 작업을 복구할 수 있다. [복제본 설정](../../infra/compose.yml) · [재시작 후 복구 검증](../../infra/tests/restate-journal-recovery.test.js)
+`RESTATE_DEPLOYMENT_URI`에는 Restate가 접근할 workflow 주소를 지정한다. 같은 버전의 API 복제본은 주소 하나를 공유한다. 새 버전을 별도 주소에 등록하고 기존 작업이 끝날 때까지 이전 주소에서 이전 코드를 실행해야 진행 중인 작업을 복구할 수 있다. [복제본 설정](tests/replicas/compose.yml) · [재시작 후 복구 검증](infra/tests/restate-journal-recovery.test.js)
+
+## 실행 환경
+
+[API 인프라](infra/compose.yml)에는 MongoDB 복제 세트, Redis 클러스터, S3, NATS, Restate와 API 컨테이너를 정의한다. 개발 명령은 인프라가 준비되면 Dev Container에서 Nest를 감시 모드로 실행한다. 코드 변경으로 Nest가 다시 시작될 때도 인프라는 유지된다. 빌드한 API를 실행하는 `pnpm start`는 환경 변수로 지정한 서비스에 연결한다. [실행 명령](../../README.md#시작하기)
 
 ## 테스트
 
+[테스트 실행기](infra/compose.sh)는 실행마다 Compose 프로젝트와 네트워크를 만든다. 개발 서비스와 이름이 같아도 테스트용 서비스에만 연결되도록 같은 Dev Container 이미지로 테스트 명령을 그 네트워크 안에서 실행한다. Vitest는 인프라만 띄우고 테스트 안에서 앱을 만든다. Restate 복구 검사는 Restate만 시작한다.
+
+[복제본 검증](tests/replicas/compose.yml)은 API 설정을 재사용하고 Nginx를 통해 여러 복제본에 요청을 보낸다. `race`는 동시 요청과 장애 복구를 확인하고 `benchmark`는 k6로 사용자 API의 처리량과 지연 시간을 측정한다. [실행과 검증](../../README.md#실행과-검증)
+
 API 동작은 `src/__tests__/`의 Vitest 통합 테스트에 작성한다. `#test-helpers`의 `createAppTestContext()`로 실제 Nest 앱과 인프라를 연결하고 `afterEach`에서 `fix.teardown()`으로 닫는다. [테스트 앱](src/__tests__/helpers/create-app-test-context.ts) · [테스트 작성 규칙과 예제](../../AGENTS.md#테스트는-한-행동의-결과를-검증한다)
 
-[Vitest 초기화](vitest.setup.ts)에서 앱 모듈을 불러오기 전에 워커별 DB와 버킷을 지정하고, 각 테스트를 시작할 때 `PROJECT_ID`를 지정한다. 자원 이름은 주입된 설정에서 얻는다. [Compose](../../infra/compose.s3.yml)에 워커별 DNS 별칭이 없으므로 Vitest에서는 S3 주소의 경로에 버킷 이름을 넣는다.
+[Vitest 초기화](vitest.setup.ts)에서 앱 모듈을 불러오기 전에 워커별 DB와 버킷을 지정하고, 각 테스트를 시작할 때 `PROJECT_ID`를 지정한다. 자원 이름은 주입된 설정에서 얻는다. [Compose](infra/compose.s3.yml)에 워커별 DNS 별칭이 없으므로 Vitest에서는 S3 주소의 경로에 버킷 이름을 넣는다.
 
 가입한 비밀번호로 로그인할 수 있는지는 두 HTTP 요청으로 검증한다. [사용자 통합 테스트](src/__tests__/core/users.spec.ts)
 
@@ -64,4 +72,4 @@ await fix.httpClient.post('/users/login').body({ email: createDto.email, passwor
 
 개발 API가 실행 중이면 저장소 루트에서 `bash apps/api/api-docs/run.sh`를 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.
 
-실행기의 오류 처리만 확인하려면 `pnpm -C apps/api run test:api-docs --runner-only`를 실행한다. [임시 HTTP 서버](tests/api-docs-server.js)로 연결 중단, HTTP 상태 불일치와 준비 실패를 검증하고 성공하면 종료 코드 0을 반환한다. 옵션을 빼면 이어서 [개발 데이터를 초기화](../../README.md#실행과-검증)하고 실제 API와 인프라에서 모든 예제를 실행한다.
+실행기의 오류 처리만 확인하려면 `pnpm -C apps/api run test:api-docs --runner-only`를 실행한다. [임시 HTTP 서버](tests/api-docs-server.js)로 연결 중단, HTTP 상태 불일치와 준비 실패를 검증하고 성공하면 종료 코드 0을 반환한다. 옵션을 빼면 이어서 테스트 전용 API와 인프라를 띄우고 모든 예제를 실행한다.

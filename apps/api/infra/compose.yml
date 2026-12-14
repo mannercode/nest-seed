@@ -1,0 +1,51 @@
+name: ${COMPOSE_PROJECT_NAME:?}
+
+include:
+    - ./compose.mongo.yml
+    - ./compose.s3.yml
+    - ./compose.redis.yml
+    - ./compose.nats.yml
+    - ./compose.restate.yml
+
+services:
+    # 모든 setup 서비스가 성공한 뒤 종료되는 기준 컨테이너다.
+    infra-setup:
+        extends: { file: ./compose.common.yml, service: common-options }
+        image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+        depends_on:
+            mongo-setup: { condition: service_completed_successfully }
+            redis-setup: { condition: service_completed_successfully }
+            s3-setup: { condition: service_completed_successfully }
+            restate: { condition: service_healthy }
+            nats: { condition: service_healthy }
+        command: ['true']
+
+    api:
+        depends_on:
+            infra-setup: { condition: service_completed_successfully }
+        build:
+            context: ${WORKSPACE_ROOT:?}
+            dockerfile: apps/api/Dockerfile
+        env_file:
+            - path: ${WORKSPACE_ROOT:?}/apps/api/infra/.env.infra
+              format: raw
+            - path: ${WORKSPACE_ROOT:?}/apps/api/infra/.env.api
+              format: raw
+        environment:
+            NODE_ENV: production
+            PROJECT_ID: ${PROJECT_ID:?}
+            S3_ENDPOINT: ${S3_ENDPOINT:?}
+            RESTATE_DEPLOYMENT_URI: http://api:${RESTATE_SERVICE_PORT:?}
+        logging: { driver: json-file, options: { max-size: '10m', max-file: '3' } }
+        healthcheck:
+            test: 'curl -fsS http://localhost:$${API_PORT:?}/health'
+            interval: 10s
+            timeout: 5s
+            retries: 5
+            start_period: 10s
+
+# 개발은 Dev Container의 네트워크를, 테스트는 실행기가 만든 전용 네트워크를 사용한다.
+networks:
+    default:
+        name: ${COMPOSE_PROJECT_NAME:?}
+        external: true

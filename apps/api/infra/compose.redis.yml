@@ -49,10 +49,44 @@ services:
             - sh
             - -euc
             - |
-                redis-cli --cluster create "$$@" --cluster-replicas 0 --cluster-yes
+                cluster() {
+                    endpoint=$$1
+                    shift
+                    redis-cli -e -h "$${endpoint%:*}" -p "$${endpoint##*:}" cluster "$$@"
+                }
+
+                # 세 노드 모두 슬롯이 비어 있을 때만 새 클러스터를 만든다.
+                fresh=true
+                for node do
+                    info=$$(cluster "$$node" info)
+                    if ! printf '%s\n' "$$info" | grep -qx 'cluster_slots_assigned:0[[:space:]]*'; then
+                        fresh=false
+                    fi
+                done
+                if [ "$$fresh" = true ]; then
+                    redis-cli --cluster create "$$@" --cluster-replicas 0 --cluster-yes
+                else
+                    # 재시작 후 nodes.conf의 IP가 달라질 수 있다. 슬롯과 노드 ID를 유지한 채 서로의 새 IP를 알려 준다.
+                    for peer do
+                        address=$$(getent hosts "$${peer%:*}")
+                        ip=$${address%%[[:space:]]*}
+                        for node do
+                            if [ "$$node" != "$$peer" ]; then
+                                cluster "$$node" meet "$$ip" "$${peer##*:}"
+                            fi
+                        done
+                    done
+                fi
+
+                # cluster-require-full-coverage가 꺼져 있어 전체 슬롯도 별도로 확인한다.
+                ready() {
+                    info=$$(cluster "$$1" info) || return 1
+                    printf '%s\n' "$$info" | grep -qx 'cluster_state:ok[[:space:]]*' &&
+                        printf '%s\n' "$$info" | grep -qx 'cluster_slots_ok:16384[[:space:]]*'
+                }
                 deadline=$$(( $$(date +%s) + 60 ))
                 for node do
-                    until redis-cli -e -h "$${node%:*}" -p "$${node##*:}" cluster info | grep -qx 'cluster_state:ok[[:space:]]*'; do
+                    until ready "$$node"; do
                         if [ "$$(date +%s)" -ge "$$deadline" ]; then
                             echo "Redis cluster did not become ready on $$node" >&2
                             exit 1

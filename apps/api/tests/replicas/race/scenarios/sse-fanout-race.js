@@ -12,7 +12,7 @@ import {
     request,
     waitForAll,
     waitUntil
-} from '#race-common'
+} from '../race-common.js'
 
 const SSE_HANDSHAKE_TIMEOUT_MS = readPositiveInt('SSE_HANDSHAKE_TIMEOUT_MS', 30_000)
 const SSE_CLIENT_COUNT = readPositiveInt('SSE_CLIENT_COUNT', 100, 2)

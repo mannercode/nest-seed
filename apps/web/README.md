@@ -22,4 +22,8 @@ await postNoContent('/users/login', { email, password })
 
 ## 사진 프록시
 
-웹 서버에는 API와 같은 `S3_ENDPOINT`와 `S3_BUCKET`을 지정한다. S3 서명에는 호스트·경로·쿼리가 포함되므로 웹 서버가 허용된 버킷인지 확인한 뒤 발급된 URL을 그대로 사용한다. 버킷이 호스트명에 들어가면 웹 서버에서도 그 이름으로 접속할 수 있어야 한다. [사진 프록시](src/app/storage/route.ts) · [S3 설정](../../infra/compose.s3.yml) · [사진 업로드와 다운로드 테스트](tests/e2e/user-photo.spec.ts)
+웹 서버에는 API와 같은 `S3_ENDPOINT`와 `S3_BUCKET`을 지정한다. S3 서명에는 호스트·경로·쿼리가 포함되므로 웹 서버가 허용된 버킷인지 확인한 뒤 발급된 URL을 그대로 사용한다. 버킷이 호스트명에 들어가면 웹 서버에서도 그 이름으로 접속할 수 있어야 한다. [사진 프록시](src/app/storage/route.ts) · [S3 설정](../api/infra/compose.s3.yml) · [사진 업로드와 다운로드 테스트](tests/e2e/user-photo.spec.ts)
+
+## 브라우저 E2E
+
+[테스트 실행기](tests/run-e2e.sh)는 API의 Compose 구성에 [웹 서버](compose.yml)와 [Playwright](tests/compose.e2e.yml)를 추가한다. 개발 중인 API와 데이터를 공유하지 않도록 [API 인프라 실행기](../api/infra/compose.sh)가 테스트 전용 프로젝트와 네트워크를 만들고 테스트가 끝나면 정리한다.

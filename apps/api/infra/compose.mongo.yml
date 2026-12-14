@@ -38,16 +38,19 @@ services:
                 seed="mongodb://mongo1:27017"
                 url="$$seed/?directConnection=true"
 
+                # 재시작한 노드는 PRIMARY 선출 전에도 기존 Replica Set의 이름을 반환한다.
                 mongosh "$$url" --eval "
-                    rs.initiate({
-                    _id: \"mongo\",
-                    members: [
-                        { _id: 0, host: \"mongo1:27017\" },
-                        { _id: 1, host: \"mongo2:27017\" },
-                        { _id: 2, host: \"mongo3:27017\" }
-                        ]
-                    })
-                    "
+                    if (!db.hello().setName) {
+                        rs.initiate({
+                            _id: \"mongo\",
+                            members: [
+                                { _id: 0, host: \"mongo1:27017\" },
+                                { _id: 1, host: \"mongo2:27017\" },
+                                { _id: 2, host: \"mongo3:27017\" }
+                            ]
+                        })
+                    }
+                "
 
                 # `rs.initiate`를 mongo1에 보냈어도 첫 선출은 mongo2/3가 이길 수 있다.
                 # PRIMARY 하나만 생긴 시점에는 나머지가 STARTUP/RECOVERING이라 곧바로 시작한 majority write가 타임아웃 날 수 있다.

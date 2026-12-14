@@ -450,18 +450,6 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
-  infra:
-    devDependencies:
-      '@mannercode/testing':
-        specifier: workspace:*
-        version: link:../libs/testing
-      '@restatedev/restate-sdk':
-        specifier: 1.19.0
-        version: 1.19.0
-      '@restatedev/restate-sdk-clients':
-        specifier: 1.19.0
-        version: 1.19.0
-
   libs/common:
     dependencies:
       '@aws-sdk/s3-presigned-post':

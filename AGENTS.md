@@ -36,7 +36,7 @@
 - 자원을 만든 쪽이 종료와 정리까지 책임진다. 정리 대상은 자신이 만든 자원으로 한정한다.
 
     > ```sh
-    > docker compose run --rm --no-deps --use-aliases --user "$(id -u):$(id -g)" e2e "$@"
+    > docker compose run --rm --name "$COMPOSE_PROJECT_NAME" --no-deps --use-aliases --user "$(id -u):$(id -g)" e2e "$@"
     > ```
     >
     > `--rm`은 컨테이너가 종료되면 삭제한다. 테스트 중단 시에는 웹 E2E 실행기가 자신이 띄운 컨테이너를 멈춰야 한다. [웹 E2E 실행](apps/web/tests/run-e2e.sh)
@@ -87,20 +87,20 @@
     > deploymentUrl = await registerEndpoint(definition.name, endpoint.uri)
     > ```
     >
-    > [임시 서버 주소와 Restate 등록](infra/tests/restate-journal-recovery.test.js)
+    > [임시 서버 주소와 Restate 등록](apps/api/infra/tests/restate-journal-recovery.test.js)
 
 - 설정은 실행 코드에 연결한다. 함께 바뀌어야 하는 기본값·환경 변수·버전은 한 곳에서 정한다. 의존성은 쓰는 패키지에 선언한다. 모듈은 필요한 기능만 공개하고 반환값은 타입·스키마와 맞춘다.
 - `libs/`는 앱이 쓰지 않는 기능도 결함을 고치고 지원하던 입력과 동작을 보존한다. `apps/`·데모·개발 환경은 예제 동작과 테스트 신뢰성을 지키면서 다른 프로젝트가 가져다 고치기 쉽게 만든다.
 - 라이브러리에서는 객체·유니온에 `type`, 클래스가 구현할 계약과 선언 병합에는 `interface`를 쓴다. 파일 경로 변수는 `Path`, 디렉터리 경로 변수는 `Dir`로 끝낸다.
 
-| 필요한 파일이나 기능                                            | 경로 선택 기준                                   | 코드 예제                                                   |
-| --------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
-| 하위 스크립트·테스트 설정에서 찾는 루트나 다른 workspace의 파일 | Dev Container의 `${WORKSPACE_ROOT}`를 우선 쓴다. | `base_compose_file="${WORKSPACE_ROOT:?}/infra/compose.yml"` |
-| 다른 패키지                                                     | 패키지 이름                                      | `import { ensure } from '@mannercode/common'`               |
-| 같은 앱·라이브러리의 다른 모듈                                  | 공개 진입점을 가리키는 별칭                      | `import { AssetsService } from '#infrastructure'`           |
-| 같은 모듈의 이웃 파일                                           | 상대 경로 사용 가능                              | `import { RegistrationErrors } from './errors.js'`          |
+| 필요한 파일이나 기능                                            | 경로 선택 기준                                   | 코드 예제                                          |
+| --------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------- |
+| 하위 스크립트·테스트 설정에서 찾는 루트나 다른 workspace의 파일 | Dev Container의 `${WORKSPACE_ROOT}`를 우선 쓴다. | `infra_dir="${WORKSPACE_ROOT:?}/apps/api/infra"`   |
+| 다른 패키지                                                     | 패키지 이름                                      | `import { ensure } from '@mannercode/common'`      |
+| 같은 앱·라이브러리의 다른 모듈                                  | 공개 진입점을 가리키는 별칭                      | `import { AssetsService } from '#infrastructure'`  |
+| 같은 모듈의 이웃 파일                                           | 상대 경로 사용 가능                              | `import { RegistrationErrors } from './errors.js'` |
 
-[Compose 파일 경로](infra/compose.sh) · [가입 서비스의 import](apps/api/src/services/application/user-registration/user-registration.service.ts)
+[Compose 파일 경로](apps/api/infra/compose.sh) · [가입 서비스의 import](apps/api/src/services/application/user-registration/user-registration.service.ts)
 
 ## 테스트는 한 행동의 결과를 검증한다
 
@@ -240,6 +240,6 @@
 ## 변경 검증과 커밋
 
 - 동작이나 보장이 바뀌면 해당 테스트를 고친다. 경로·의존성 변경은 기존 호출자의 디렉터리·옵션·입력으로 검증한다. import 별칭은 타입 검사·테스트·빌드한 배포본에서 모두 확인한다.
-- 개발자와 CI의 전체 검사는 루트 package script에, 앱 컨테이너 관리·인프라 초기화·복제본 검증은 `infra`에 둔다. 각 workspace의 `dev`, `build`, `test`, `lint`는 같은 뜻으로 쓴다.
-- API와 common의 전체 테스트는 커버리지 100%를 유지한다. 컨테이너 검사는 환경 전환 명령으로 한 번에 하나씩 실행한다. [검사 명령](README.md#실행과-검증)
+- 전체 개발·검사 명령은 루트 package script에, 앱별 실행 명령과 Compose 설정은 해당 앱에 둔다. API 인프라와 초기화는 `apps/api/infra/`에, API 복제본 검증은 `apps/api/tests/replicas/`에 둔다. 각 workspace의 `dev`, `build`, `test`, `lint`는 같은 뜻으로 쓴다.
+- API와 common의 전체 테스트는 커버리지 100%를 유지한다. 컨테이너 검사는 각 앱의 실행 명령으로 한 번에 하나씩 실행한다. 테스트용 프로젝트와 네트워크를 분리하고 개발 데이터는 명시적인 초기화 명령으로만 삭제한다. [검사 명령](README.md#실행과-검증)
 - 변경에 맞는 검사 결과와 실행하지 못한 검사의 이유를 알린다. 검증 후 이번 변경만 로컬에 커밋하고, 원격 푸시는 요청받았을 때 한다.

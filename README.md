@@ -4,35 +4,44 @@ NestJS 백엔드 프로젝트를 시작하기 위한 템플릿이다. Next.js �
 
 ## 시작하기
 
-> **개발 데이터 삭제 주의** — Dev Container를 시작할 때마다 `pnpm -C infra run reset`이 실행된다. 이 명령은 현재 Compose 프로젝트의 컨테이너와 볼륨을 삭제한 뒤 빈 개발 인프라를 만든다. 보관할 데이터가 있으면 시작 전에 백업한다. [시작 설정](.devcontainer/devcontainer.json) · [환경 전환 스크립트](infra/compose.sh)
+Docker 호스트의 저장소를 VS Code Remote SSH로 열고 `Reopen in Container`를 실행한다. [Dev Container](.devcontainer/devcontainer.json)가 의존성을 설치하면 저장소 루트에서 다음 명령으로 API와 웹을 함께 시작한다.
 
-Docker 호스트의 저장소를 VS Code Remote SSH로 열고 `Reopen in Container`를 실행한다. 의존성 설치와 개발 인프라 준비가 끝나면 컨테이너의 저장소 루트에서 터미널 두 개를 열어 각각 실행한다.
+```bash
+pnpm dev
+```
 
-| 앱  | 실행                       | 확인                                                                                         |
-| --- | -------------------------- | -------------------------------------------------------------------------------------------- |
-| API | `pnpm -C apps/api run dev` | `curl -fsS "http://localhost:${API_PORT:?}/health"`가 HTTP 200과 `"status":"ok"`를 반환한다. |
-| 웹  | `pnpm -C apps/web run dev` | `echo "$WEB_PORT"`로 확인한 포트를 VS Code 포트 패널에서 전달해 브라우저로 연다.             |
+다른 터미널에서 `curl -fsS "http://localhost:${API_PORT:?}/health"`를 실행해 HTTP 200과 `"status":"ok"`를 확인한다. `echo "$WEB_PORT"`로 확인한 포트를 VS Code 포트 패널에서 전달해 브라우저로 연다.
+
+따로 실행하려면 터미널 두 개에서 각각 `pnpm -C apps/api dev`와 `pnpm -C apps/web dev`를 실행한다. API 개발 명령이 필요한 인프라를 준비한다. Ctrl+C로 종료하면 이번에 시작한 서비스만 중지하고 개발 데이터는 유지한다. 웹만 종료해도 별도로 실행한 API는 계속 동작한다.
 
 외부 기기에서 사진 업로드를 확인하려면 두 서버를 켠 채 `pnpm exec tunnel`을 실행하고 출력된 HTTPS 주소를 연다.
 
 ### 환경 설정
 
-앱이 인프라에 접속할 주소·포트는 `infra/.env.infra`에서, API 인증·로그 설정은 `infra/.env.api`에서 바꾼다. 값은 따옴표나 변수 참조 없이 적고, 수정 후 VS Code에서 `Rebuild Container`를 실행한다. [인프라 환경 변수](infra/.env.infra) · [API 환경 변수](infra/.env.api)
+API와 인프라의 주소·포트와 이미지 버전은 [인프라 환경 변수](apps/api/infra/.env.infra)에서, 인증·로그 설정은 [API 환경 변수](apps/api/infra/.env.api)에서, 웹 포트는 [웹 환경 변수](apps/web/.env.web)에서 바꾼다. Dev Container가 세 파일을 직접 읽으므로 값은 따옴표나 변수 참조 없이 적고, 수정 후 VS Code에서 `Rebuild Container`를 실행한다. 웹 개발 서버는 [Next.js 설정](apps/web/.env)에서 API 포트로 접속 주소를 만든다.
 
-API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](infra/nginx.conf)는 요청 본문을 1 MiB로 제한한다. [웹 API 프록시의 제한](apps/web/README.md)도 별도로 적용된다.
+API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/api/tests/replicas/nginx.conf)는 요청 본문을 1 MiB로 제한한다. [웹 API 프록시의 제한](apps/web/README.md)도 별도로 적용된다.
+
+빌드한 앱을 컨테이너에서 실행하려면 개발 서버를 종료한 뒤 `pnpm run apps:up`을 실행한다. API만 띄우려면 `pnpm run apps:up api`를, 중지하려면 `pnpm run apps:down`을 실행한다.
+
+기존 개발 컨테이너와 인프라 설정이 다르면 `dev`와 `apps:up`은 해당 서비스 이름을 출력하고 중단한다. 예를 들어 Redis 포트를 바꾸려면 컨테이너를 다시 만들어야 하고, 이때 기존 세션이 삭제된다. 데이터를 유지하려면 이전 설정으로 복원한다.
+
+> **개발 데이터 삭제 주의** — 새 설정으로 초기화하려면 필요한 데이터를 백업하고 `pnpm -C apps/api run infra:reset`을 실행한다. 이 명령은 현재 개발 프로젝트의 컨테이너와 볼륨을 삭제한 뒤 새 인프라를 초기화하고 중지한다. [API 인프라 실행기](apps/api/infra/compose.sh)
 
 ## 실행과 검증
 
-Dev Container의 저장소 루트에서 실행한다. **아래 표의 테스트와 `apps:up`, `apps:down`, `race`, `benchmark`도 [시작할 때와 같이](#시작하기) 개발 데이터를 삭제한다.** 한 번에 하나씩 실행한다. 테스트가 끝나면 개발 인프라를 새로 만들며 이전 데이터는 복구되지 않는다. `pnpm run lint`만 실행할 때는 인프라를 유지한다.
+Dev Container의 저장소 루트에서 한 번에 하나씩 실행한다. API와 웹 테스트는 개발 환경과 분리된 프로젝트와 네트워크를 사용한다. 테스트가 끝나면 실행기가 해당 프로젝트의 컨테이너와 볼륨을 삭제한다.
 
-| 대상                        | 명령                                           |
-| --------------------------- | ---------------------------------------------- |
-| 전체 lint와 테스트 (CI)     | `pnpm run lint && pnpm test`                   |
-| API 통합 테스트와 문서 예제 | `pnpm run build:libs && pnpm -C apps/api test` |
-| API 문서의 전체 curl 예제   | `pnpm -C apps/api run test:api-docs`           |
-| 웹 브라우저 E2E             | `pnpm -C apps/web test`                        |
+| 대상                                   | 명령                                           |
+| -------------------------------------- | ---------------------------------------------- |
+| 전체 lint와 테스트 (CI)                | `pnpm run lint && pnpm test`                   |
+| API 통합 테스트·문서 예제·Restate 복구 | `pnpm run build:libs && pnpm -C apps/api test` |
+| API 문서의 전체 curl 예제              | `pnpm -C apps/api run test:api-docs`           |
+| 웹 브라우저 E2E                        | `pnpm -C apps/web test`                        |
+| 복제본 동시 가입 검증                  | `pnpm -C apps/api run race user-signup-race`   |
+| 사용자 API 벤치마크                    | `pnpm -C apps/api run benchmark`               |
 
-`pnpm -C infra run apps:up`은 API와 웹을 컨테이너로 띄운다. API만 띄우려면 `pnpm -C infra run apps:up api`를, 개발 인프라로 돌아가려면 `pnpm -C infra run apps:down`을 실행한다. [복제본 검증과 벤치마크](infra/package.json)는 Compose 네트워크 안에서 `http://nginx`로 요청하며 호스트 포트를 열지 않는다.
+`pnpm -C apps/api run race`로 실행 가능한 시나리오를 확인한다. [복제본 테스트와 벤치마크](apps/api/tests/replicas/)는 Compose 네트워크 안에서 `http://nginx`로 요청하며 호스트 포트를 열지 않는다.
 
 ## 프로젝트 구조
 

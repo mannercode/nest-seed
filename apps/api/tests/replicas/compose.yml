@@ -1,0 +1,37 @@
+services:
+    replica-api:
+        extends: { file: '${WORKSPACE_ROOT:?}/apps/api/infra/compose.yml', service: api }
+        environment:
+            PROJECT_ID: ${PROJECT_ID:?}-replicas
+            RESTATE_DEPLOYMENT_URI: http://replica-nginx:${NGINX_RESTATE_PORT:?}
+            # 비밀번호 해싱과 파일 작업이 같은 작업 스레드를 사용하므로 동시 요청을 위해 16개로 늘린다.
+            UV_THREADPOOL_SIZE: '16'
+        deploy: { replicas: 4 }
+
+    nginx:
+        hostname: replica-nginx
+        image: nginx:1.31.10-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+        environment:
+            API_PORT: ${API_PORT:?}
+            RESTATE_SERVICE_PORT: ${RESTATE_SERVICE_PORT:?}
+            NGINX_RESTATE_PORT: ${NGINX_RESTATE_PORT:?}
+            NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
+            NGINX_ENVSUBST_FILTER: '^(API_PORT|RESTATE_SERVICE_PORT|NGINX_RESTATE_PORT)$$'
+        volumes:
+            - '${WORKSPACE_ROOT:?}/apps/api/tests/replicas/nginx.conf:/etc/nginx/templates/nginx.conf.template:ro'
+        depends_on:
+            replica-api: { condition: service_started }
+        logging: { driver: json-file, options: { max-size: '10m', max-file: '3' } }
+        healthcheck:
+            # NGINX는 IPv4를 수신하고 Alpine의 localhost는 ::1로 먼저 해석된다.
+            test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1/health >/dev/null']
+            interval: 5s
+            timeout: 3s
+        restart: unless-stopped
+
+    k6:
+        image: grafana/k6:2.4.0@sha256:d41bb79cd8de5a7ad619b53570e3712633e8bff0937010a5c6c57a4747e7a276
+        working_dir: ${WORKSPACE_ROOT:?}
+        environment:
+            WORKSPACE_ROOT: ${WORKSPACE_ROOT:?}
+        volumes: ['${WORKSPACE_ROOT:?}:${WORKSPACE_ROOT:?}']

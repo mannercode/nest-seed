@@ -7,11 +7,16 @@
         "start": "node --enable-source-maps _output/dist/index.js",
         "lint": "tsc --noEmit",
         "build": "nest build -b rspack --rspackPath rspack.config.cjs",
-        "predev": "pnpm --filter-prod 'api^...' --fail-if-no-match run build",
-        "dev": "nest start --watch",
-        "test": "bash \"${WORKSPACE_ROOT:?}/infra/compose.sh\" test -- run-s test:**",
-        "test:vitest": "bash \"${WORKSPACE_ROOT:?}/infra/compose.sh\" test infra-setup vitest run --coverage",
-        "test:api-docs": "bash tests/test-api-docs.sh"
+        "dev": "bash infra/compose.sh dev pnpm run dev:server",
+        "predev:server": "pnpm --filter-prod 'api^...' --fail-if-no-match run build",
+        "dev:server": "nest start --watch",
+        "test": "run-s test:**",
+        "test:vitest": "bash infra/compose.sh test infra-setup pnpm exec vitest run --coverage",
+        "test:api-docs": "bash tests/test-api-docs.sh",
+        "test:restate": "bash infra/compose.sh test restate node --test --test-concurrency=1 --test-reporter=spec infra/tests/restate-journal-recovery.test.js",
+        "infra:reset": "bash infra/compose.sh reset",
+        "race": "bash tests/replicas/race/runner.sh",
+        "benchmark": "bash tests/replicas/benchmark/run.sh"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "3.1187.0",

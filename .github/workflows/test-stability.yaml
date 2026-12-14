@@ -16,18 +16,16 @@ jobs:
                 include:
                     - name: libs
                       repeat: 38
-                      group: bash infra/compose.sh test --
                       command: pnpm --recursive --filter "./libs/**" --fail-if-no-match run test --coverage.enabled=false
                     - name: api
                       repeat: 30
-                      group: bash infra/compose.sh test --
                       setup: pnpm run pretest
                       command: |
                           pnpm --dir apps/api run test:vitest --coverage.enabled=false
                           pnpm --dir apps/api run test:api-docs
                     - name: infra-reset
                       repeat: 25
-                      command: pnpm -C infra run reset
+                      command: pnpm -C apps/api run infra:reset
         runs-on: ubuntu-26.04-arm
         steps:
             - uses: actions/checkout@v7.0.1
@@ -38,9 +36,7 @@ jobs:
                   runCmd: |
                       set -e
                       ${{ matrix.setup }}
-                      ${{ matrix.group }} bash -ec '
-                          for ((run = 1; run <= ${{ matrix.repeat }}; run++)); do
-                              echo "[Run ${run}/${{ matrix.repeat }}]"
-                              ${{ matrix.command }}
-                          done
-                      '
+                      for ((run = 1; run <= ${{ matrix.repeat }}; run++)); do
+                          echo "[Run ${run}/${{ matrix.repeat }}]"
+                          ${{ matrix.command }}
+                      done

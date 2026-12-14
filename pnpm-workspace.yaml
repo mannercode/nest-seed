@@ -1,7 +1,6 @@
 packages:
     - 'apps/*'
     - 'libs/*'
-    - 'infra'
     - 'tools'
 
 saveExact: true
