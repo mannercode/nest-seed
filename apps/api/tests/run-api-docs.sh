@@ -13,7 +13,7 @@ run_examples() {
     trap 'rm -r -- "$docs_dir" || exit 1' EXIT
 
     # 실패 시나리오는 상태 조회 예제만 복사해 원본과 분리한다.
-    cp apps/api/api-docs/{run.sh,run.cfg,common.fixture,health.spec} "${docs_dir}/"
+    cp apps/api/api-docs/{run.sh,common.fixture,health.spec} "${docs_dir}/"
     output=$(bash "${docs_dir}/run.sh" 2>&1) || status=$?
     if (( status != 1 )) || [[ $output != *'curl 종료 코드'* ]]; then
         printf '%s\n' "$output" >&2
@@ -22,13 +22,13 @@ run_examples() {
     fi
 
     start_services api
-    SERVER_URL="${SERVER_URL}/" bash apps/api/api-docs/run.sh
+    env -u API_PORT SERVER_URL="${SERVER_URL}/" bash apps/api/api-docs/run.sh
 
     # 첫 예제의 상태가 달라도 다음 파일의 상태 조회까지 실행하는지 확인한다.
-    printf '%s\n' 'TEST "없는 경로를 조회한다" 200 GET /missing-route' >"${docs_dir}/00-mismatch.spec"
+    printf '%s\n' 'TEST "없는 경로를 조회한다" 200 GET "/missing-route/abc?key=value"' >"${docs_dir}/00-mismatch.spec"
     status=0
     output=$(bash "${docs_dir}/run.sh" 2>&1) || status=$?
-    local failed='[FAIL] GET    /missing-route → 기대 200, 실제 404'
+    local failed='[FAIL] GET    /missing-route/abc → 기대 200, 실제 404'
     local passed='[PASS] GET    /health → 기대 200, 실제 200'
     if (( status != 3 )) || [[ $output != *"$failed"*"$passed"*'성공 1건, 실패 1건'* ]]; then
         printf '%s\n' "$output" >&2

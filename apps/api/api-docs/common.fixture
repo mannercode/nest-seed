@@ -4,10 +4,6 @@ random_email() {
 	printf "test.%s.%s@example.com\n" "$(date +%s%N)" "${RANDOM}"
 }
 
-RESPONSE_BODY() {
-	jq -er --arg path "$1" 'getpath($path | split("."))' <<<"${BODY}"
-}
-
 USER_NAME="사용자 이름"
 USER_BIRTHDATE="1990-01-01"
 USER_PASSWORD="Example password 1!"
@@ -30,16 +26,12 @@ login_user() {
 		-H 'Content-Type: application/json' \
 		-d '{ "email": "'"${USER_EMAIL}"'", "password": "'"${USER_PASSWORD}"'" }'
 
-	CURRENT_AUTH_TOKEN=$(RESPONSE_BODY accessToken)
+	RESPONSE_BODY accessToken
 }
 
 create_and_login_user() {
 	create_user
 	login_user
-}
-
-as_guest() {
-	unset CURRENT_AUTH_TOKEN
 }
 
 upload_presigned_post() {
@@ -59,9 +51,7 @@ upload_presigned_post() {
 	CURL "${METHOD}" "${URL}" "${formArgs[@]}"
 
 	if [[ "${STATUS}" -ge 300 ]]; then
-		printf '[FAIL] 사진 업로드 실패 (HTTP %s)\n' "${STATUS}" >&2
+		printf '%s 사진 업로드 실패 (HTTP %s)\n' "$FAIL" "${STATUS}" >&2
 		exit 2
 	fi
 }
-
-as_guest

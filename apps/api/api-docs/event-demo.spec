@@ -2,14 +2,16 @@ TEST "인증 없이 이벤트를 발행하면 401을 반환한다" \
     401 POST /event-demo/messages \
     -H 'Content-Type: application/json' -d '{ "message": "hello event" }'
 
-create_and_login_user
+USER_ACCESS_TOKEN=$(create_and_login_user)
 
 TEST "메시지를 발행하면 202를 반환한다" \
     202 POST /event-demo/messages \
+    -H "Authorization: Bearer ${USER_ACCESS_TOKEN}" \
     -H 'Content-Type: application/json' -d '{ "message": "hello event" }'
 
 TEST "메시지가 빈 문자열이면 400을 반환한다" \
     400 POST /event-demo/messages \
+    -H "Authorization: Bearer ${USER_ACCESS_TOKEN}" \
     -H 'Content-Type: application/json' -d '{ "message": "" }'
 
 # 두 터미널에서 같은 API의 SSE 수신을 확인한다.
