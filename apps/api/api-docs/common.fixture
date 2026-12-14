@@ -38,9 +38,12 @@ upload_presigned_post() {
 	local filePath=$1
 	local uploadInfo=$2
 	local URL METHOD fields
-	URL=$(jq -er '.url' <<<"${uploadInfo}")
-	METHOD=$(jq -er '.method' <<<"${uploadInfo}")
-	fields=$(jq -er '.fields | to_entries[] | [.key, .value] | @tsv' <<<"${uploadInfo}")
+	if ! URL=$(jq -er '.url' <<<"${uploadInfo}") ||
+		! METHOD=$(jq -er '.method' <<<"${uploadInfo}") ||
+		! fields=$(jq -er '.fields | to_entries[] | [.key, .value] | @tsv' <<<"${uploadInfo}"); then
+		printf '%s SETUP 사진 업로드 조건을 읽을 수 없습니다.\n' "$FAIL" >&2
+		exit 2
+	fi
 
 	local -a formArgs=()
 	while IFS=$'\t' read -r key value; do

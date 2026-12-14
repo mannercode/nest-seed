@@ -1,7 +1,7 @@
 #!/bin/bash
 # shellcheck source-path=SCRIPTDIR
-set -Eeuo pipefail
-trap 'echo "[ERR] ${BASH_SOURCE[0]}:${LINENO} (종료 코드: $?)" >&2' ERR
+set -euo pipefail
+shopt -s inherit_errexit
 
 if (( $# == 0 )); then
     base_url="http://localhost:${API_PORT:?서버 주소를 인자로 넘기거나 API_PORT를 설정하세요.}"
@@ -42,7 +42,10 @@ CURL() {
 }
 
 RESPONSE_BODY() {
-    jq -er --arg path "$1" 'getpath($path | split("."))' <<<"$BODY"
+    if ! jq -er --arg path "$1" 'getpath($path | split("."))' <<<"$BODY"; then
+        printf '%s SETUP 응답에서 %s 값을 읽을 수 없습니다.\n' "$FAIL" "$1" >&2
+        exit 2
+    fi
 }
 
 format_response() {
@@ -55,21 +58,21 @@ format_response() {
 
 TEST() {
     local description=$1 expected_status=$2 method=$3 endpoint=$4
-    local result
+    local result=$PASS status=0
     shift 4
 
     CURL "$method" "${base_url}${endpoint}" "$@"
 
     if [[ $STATUS -eq $expected_status ]]; then
-        PASSED_TESTS=$((PASSED_TESTS + 1))
-        result=$PASS
+        spec_passed=$((spec_passed + 1))
     else
-        FAILED_TESTS=$((FAILED_TESTS + 1))
         result=$FAIL
+        status=3
     fi
 
     printf '%s %-6s %s → 기대 %s, 실제 %s  %s\n' "$result" "$method" "${endpoint%%\?*}" \
         "$expected_status" "$(format_response)" "$description"
+    return "$status"
 }
 
 SETUP() {
@@ -101,21 +104,43 @@ done
 . ./common.fixture
 PASSED_TESTS=0
 FAILED_TESTS=0
+FAILED_SETUPS=0
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
 for spec in "${specs[@]}"; do
-    count_before=$((PASSED_TESTS + FAILED_TESTS))
     printf '\n%s\n' "$spec"
-    # shellcheck disable=SC1090 # spec 파일을 목록에서 받아 동적으로 source한다
-    . "./$spec"
-    if (( PASSED_TESTS + FAILED_TESTS == count_before )); then
-        echo "검증을 한 건도 실행하지 않은 예제 파일: $spec" >&2
-        exit 1
-    fi
-done
+    # 명령 치환을 || 로 감싸면 파일 안에서도 errexit가 꺼지므로 부모에서만 종료 코드를 받는다.
+    set +e
+    passed=$(
+        set -e
+        # 예제 출력은 원래 표준 출력(3)으로 보내고, 중간에 실패해도 성공 건수는 반환한다.
+        spec_passed=0
+        trap 'printf "%d" "$spec_passed"' EXIT
+        # shellcheck disable=SC1090 # spec 파일을 목록에서 받아 동적으로 source한다
+        . "./$spec" >&3
+    )
+    status=$?
+    set -e
+    PASSED_TESTS=$((PASSED_TESTS + passed))
+    case $status in
+        0)
+            if (( passed == 0 )); then
+                echo "검증을 한 건도 실행하지 않은 예제 파일: $spec" >&2
+                exit 1
+            fi
+            ;;
+        2) FAILED_SETUPS=$((FAILED_SETUPS + 1)) ;;
+        3) FAILED_TESTS=$((FAILED_TESTS + 1)) ;;
+        *) exit "$status" ;;
+    esac
+done 3>&1
 
 printf '\n성공 %d건, 실패 %d건\n' "$PASSED_TESTS" "$FAILED_TESTS"
+if (( FAILED_SETUPS > 0 )); then
+    printf '준비 실패 %d건\n' "$FAILED_SETUPS"
+    exit 2
+fi
 if (( FAILED_TESTS > 0 )); then
     exit 3
 fi
