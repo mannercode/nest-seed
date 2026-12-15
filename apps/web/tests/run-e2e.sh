@@ -5,12 +5,6 @@ cd -- "$(dirname -- "$0")"
 
 PLAYWRIGHT_VERSION=$(node -p "require('@playwright/test/package.json').version")
 export PLAYWRIGHT_VERSION
-source "${WORKSPACE_ROOT:?}/tools/compose.sh"
-include_web
-COMPOSE_FILE+=":${PWD}/compose.e2e.yml"
-
-run_e2e() {
-    docker compose run --rm --name "$COMPOSE_PROJECT_NAME" --no-deps --use-aliases --user "$(id -u):$(id -g)" e2e "$@"
-}
-
-with_test_stack web run_e2e "$@"
+source "${WORKSPACE_ROOT:?}/tools/apps.sh"
+load_apps_env web/compose.yml web/tests/compose.e2e.yml
+exec pnpm -C "$WORKSPACE_ROOT" run apps:check --use-aliases e2e "$@"

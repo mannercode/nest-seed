@@ -15,21 +15,6 @@ list_scenarios() {
     done
 }
 
-TEST_NAME="${1:-}"
-if [[ -z $TEST_NAME ]]; then
-    echo "Usage: pnpm -C apps/api run race <scenario>"
-    list_scenarios
-    exit 0
-fi
-TEST_SCRIPT="scenarios/${TEST_NAME}.js"
-
-if [[ "$TEST_NAME" == */* || ! -f "$TEST_SCRIPT" ]]; then
-    echo "Error: no test script at ${TEST_SCRIPT}"
-    list_scenarios
-    exit 1
-fi
-
-SERVER_URL="http://nginx"
 dump_diagnostics() {
     local service cid cname
 
@@ -86,26 +71,47 @@ dump_diagnostics() {
     done
 }
 
-run_scenario() {
-    if ! start_services nginx; then
-        dump_diagnostics
-        return 1
+if [[ ${1-} != --run ]]; then
+    TEST_NAME="${1:-}"
+    if [[ -z $TEST_NAME ]]; then
+        echo "Usage: pnpm -C apps/api run race <scenario>"
+        list_scenarios
+        exit 0
     fi
-    echo ""
-    echo "=== ${TEST_NAME} ==="
-    if SERVER_URL="${SERVER_URL}" run_in_test_network node --test --test-reporter=spec "${TEST_SCRIPT}"; then
-        echo "[PASS] ${TEST_NAME}"
-        return 0
+    TEST_SCRIPT="scenarios/${TEST_NAME}.js"
+
+    if [[ "$TEST_NAME" == */* || ! -f "$TEST_SCRIPT" ]]; then
+        echo "Error: no test script at ${TEST_SCRIPT}"
+        list_scenarios
+        exit 1
     fi
 
-    echo "[FAIL] ${TEST_NAME}"
-    dump_diagnostics
-    return 1
-}
-
-if [[ $TEST_NAME == sse-fanout-race ]]; then
-    pnpm --filter @mannercode/testing run build
+    if [[ $TEST_NAME == sse-fanout-race ]]; then
+        pnpm --filter @mannercode/testing run build
+    fi
+    source "${WORKSPACE_ROOT:?}/tools/apps.sh"
+    load_client_env
+    COMPOSE_FILE+=":$WORKSPACE_ROOT/apps/api/tests/replicas/compose.yml"
+    exec pnpm -C "$WORKSPACE_ROOT/apps/api" exec run-s -c 'race:run {@}' replicas:cleanup -- "$TEST_NAME"
 fi
-source "${WORKSPACE_ROOT:?}/tools/compose.sh"
-COMPOSE_FILE+=":${WORKSPACE_ROOT}/apps/api/tests/replicas/compose.yml"
-with_test_stack -- run_scenario
+
+TEST_NAME=${2:?}
+group=$(id -g)
+args=()
+for key in "${!RACE_@}" "${!CHAOS_@}" "${!SSE_@}"; do
+    args+=(-e "$key")
+done
+if [[ $TEST_NAME == replica-chaos ]]; then
+    group=$(stat -Lc %g /var/run/docker.sock)
+    args+=(-v /var/run/docker.sock:/var/run/docker.sock
+        -e WORKSPACE_ROOT -e COMPOSE_FILE -e COMPOSE_ENV_FILES -e COMPOSE_PROJECT_NAME -e CLIENT_IMAGE)
+fi
+
+echo "=== $TEST_NAME ==="
+if docker compose -p "${APPS_PROJECT:?}" run --rm --build -T --user "$(id -u):$group" "${args[@]}" race "scenarios/$TEST_NAME.js"; then
+    echo "[PASS] $TEST_NAME"
+else
+    echo "[FAIL] $TEST_NAME"
+    dump_diagnostics
+    exit 1
+fi

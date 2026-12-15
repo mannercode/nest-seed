@@ -10,13 +10,13 @@ Docker 호스트의 저장소를 VS Code Remote SSH로 열고 `Reopen in Contain
 pnpm dev
 ```
 
-기본 설정에서는 다른 터미널에서 `curl -fsS http://localhost:3000/health`를 실행해 HTTP 200과 `"status":"ok"`를 확인한다. VS Code 포트 패널에서 웹 포트 `3200`을 전달해 브라우저로 연다. 포트를 변경했다면 [환경 설정](#환경-설정)의 `API_PORT`와 `WEB_PORT`를 사용한다.
+기본 설정에서는 다른 터미널에서 `curl -fsS http://localhost:3000/health`를 실행해 HTTP 200과 `"status":"ok"`를 확인한다. VS Code 포트 패널에서 웹 포트 `3200`을 전달해 브라우저로 연다.
 
 `pnpm dev`로 함께 시작하면 한 서버가 종료될 때 다른 서버도 종료된다. 따로 실행하려면 터미널 두 개에서 각각 `pnpm -C apps/api dev`와 `pnpm -C apps/web dev`를 실행한다. 이때는 웹만 종료해도 API가 계속 동작한다. 어느 경우든 개발 서버를 종료해도 인프라와 데이터는 유지된다.
 
 ### 환경 설정
 
-[Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJECT_NAME`에 `<호스트 계정>-<저장소 폴더>`를 설정한다. [공통 Compose 실행기](tools/compose.sh)는 API 실행 위치에 따라 두 프로젝트를 사용한다. 두 환경은 독립적으로 실행할 수 있다. 같은 계정으로 여러 복사본을 열 때는 두 프로젝트 이름이 다른 복사본과 겹치지 않게 폴더 이름을 정한다.
+[Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJECT_NAME`에 `<호스트 계정>-<저장소 폴더>`를 설정한다. [빌드한 앱과 컨테이너 검사](tools/apps.sh)는 여기에 `-test`를 붙인다. 두 환경은 독립적으로 실행할 수 있다. 같은 계정으로 여러 복사본을 열 때는 두 프로젝트 이름이 다른 복사본과 겹치지 않게 폴더 이름을 정한다.
 
 | Compose 프로젝트               | 사용 명령                                               | 종료 시 동작                                                     |
 | ------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -25,11 +25,10 @@ pnpm dev
 
 [Codex CLI](.devcontainer/devcontainer.json)는 Dev Container를 새로 만들 때 한 번 설치한다. 컨테이너를 다시 만들어도 설정과 인증 정보, 스킬을 유지하도록 Docker 호스트의 `~/.codex`에서 연결한다.
 
-개발·테스트 명령이 시작될 때 필요한 환경 변수를 읽는다. Dev Container의 터미널에는 앱 설정을 미리 주입하지 않는다. 아래 파일에는 따옴표나 변수 참조 없이 `KEY=value`로 적고, 수정 후 해당 명령을 다시 실행한다.
+웹 서버와 웹 E2E는 [Dev Container에 설정한 `WEB_PORT`](.devcontainer/devcontainer.json)를 공유한다. API와 인프라 설정은 개발·테스트 명령이 시작될 때 읽는다. 아래 파일에는 따옴표나 변수 참조 없이 `KEY=value`로 적고, 수정 후 해당 명령을 다시 실행한다.
 
 - [API 인프라](apps/api/infra/.env.infra)에서 주소·포트와 이미지 버전을 지정한다. 웹은 `API_PORT`로 [API 접속 주소](apps/web/.env)를 만들고 `S3_ENDPOINT`와 `S3_BUCKET`으로 [사진 프록시](apps/web/README.md#사진-프록시)의 허용 대상을 확인한다.
 - [API 설정](apps/api/infra/.env.api)에서 인증과 로그 등을 설정한다.
-- [웹 설정](apps/web/.env.web)의 `WEB_PORT`는 웹 서버와 웹 E2E가 사용한다.
 
 API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/api/tests/replicas/nginx.conf)는 요청 본문을 1 MiB로 제한한다. [웹 API 프록시의 제한](apps/web/README.md)도 별도로 적용된다.
 
@@ -44,6 +43,8 @@ API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/a
 저장소 루트에서 `pnpm run apps:up`을 실행하면 Compose가 인프라, [API](apps/api/compose.yml), [웹](apps/web/compose.yml) 순서로 준비한다. `pnpm run apps:up api`는 웹 설정을 읽지 않고 인프라와 API만 실행한다. 컨테이너는 전용 네트워크에서 실행되고 준비 상태 확인이 끝나면 명령이 종료된다.
 
 > **컨테이너용 데이터 삭제 주의** — `apps:up`으로 실행한 앱과 컨테이너 검사는 같은 프로젝트를 쓴다. 앱을 실행 중이면 검사 전에 `pnpm run apps:down`으로 종료한다. 이 명령과 검사 종료 시 정리 작업은 모두 해당 프로젝트의 컨테이너·네트워크·볼륨을 삭제한다. 개발 인프라는 유지된다.
+
+컨테이너 준비나 검사가 실패해도 [정리 명령](package.json)을 실행한다. 검사와 정리 중 하나라도 실패하면 명령이 실패한다. 도중에 직접 중단했다면 `pnpm run apps:down`으로 정리한다.
 
 ## 실행과 검증
 

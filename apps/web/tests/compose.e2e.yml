@@ -7,6 +7,8 @@ services:
     e2e:
         image: mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION:?}-noble
         init: true
+        depends_on:
+            web: { condition: service_healthy }
         working_dir: ${WORKSPACE_ROOT:?}/apps/web/tests
         volumes: ['${WORKSPACE_ROOT:?}:${WORKSPACE_ROOT:?}']
         environment:

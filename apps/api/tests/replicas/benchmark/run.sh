@@ -41,7 +41,7 @@ run_benchmark() {
     [[ -n "${WARMUP_MS:-}" ]] && k6_arguments+=(--env "WARMUP_MS=${WARMUP_MS}")
     k6_arguments+=(crud.js)
 
-    docker compose run --rm --name "$COMPOSE_PROJECT_NAME" --no-deps --no-TTY \
+    docker compose run --rm --no-deps --no-TTY \
         --workdir "$PWD" --user "$(id -u):$(id -g)" \
         --env K6_WEB_DASHBOARD=true --env K6_WEB_DASHBOARD_PORT=-1 \
         --env K6_WEB_DASHBOARD_PERIOD=2s --env "K6_WEB_DASHBOARD_EXPORT=${HTML_REPORT}" \
@@ -51,6 +51,11 @@ run_benchmark() {
     echo "JSON: ${PWD}/${JSON_SUMMARY}"
 }
 
-source "${WORKSPACE_ROOT:?}/tools/compose.sh"
-COMPOSE_FILE+=":${WORKSPACE_ROOT}/apps/api/tests/replicas/compose.yml"
-with_test_stack nginx run_benchmark
+if [[ ${1-} != --run ]]; then
+    source "${WORKSPACE_ROOT:?}/tools/apps.sh"
+    load_apps_env api/tests/replicas/compose.yml
+    exec pnpm -C "$WORKSPACE_ROOT/apps/api" exec run-s -c benchmark:run replicas:cleanup
+fi
+
+docker compose -p "${APPS_PROJECT:?}" up -d --build --wait nginx
+run_benchmark

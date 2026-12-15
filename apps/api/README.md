@@ -49,7 +49,7 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 ## 실행 환경
 
-[공통 인프라](infra/compose.yml)는 MongoDB 복제 세트, Redis 클러스터, S3, NATS와 Restate로 구성한다. [공통 실행기](../../tools/compose.sh)는 빌드한 앱을 실행할 때만 [API 컨테이너와 전용 네트워크](compose.yml)를 추가한다. Restate가 API에 연결할 수 있도록 `RESTATE_DEPLOYMENT_URI`에는 [개발 환경](infra/compose.sh)에서 Dev Container 이름을, 컨테이너로 실행할 때는 Compose 서비스 이름을 사용한다.
+[공통 인프라](infra/compose.yml)는 MongoDB 복제 세트, Redis 클러스터, S3, NATS와 Restate로 구성한다. [빌드한 앱을 실행할 때](../../tools/apps.sh)만 [API 컨테이너와 전용 네트워크](compose.yml)를 추가한다. Restate가 API에 연결할 수 있도록 `RESTATE_DEPLOYMENT_URI`에는 [개발 환경](infra/compose.sh)에서 Dev Container 이름을, 컨테이너로 실행할 때는 Compose 서비스 이름을 사용한다.
 
 [Dev Container 시작 시 준비한 인프라](../../README.md#환경-설정)를 개발 서버와 Vitest, Restate 복구 검사가 함께 쓴다. `pnpm dev`는 API 설정을 읽고 Nest를 감시 모드로 실행한다. 코드 변경으로 Nest가 다시 시작되거나 종료되어도 인프라는 유지된다. 빌드한 API를 실행하는 `pnpm start`는 환경 변수로 지정한 서비스에 연결한다.
 
@@ -57,7 +57,7 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 Vitest는 Dev Container에서 테스트마다 Nest 앱을 만든다. Restate 복구 검사는 같은 네트워크에서 임시 workflow를 등록하고 [개발용 Restate를 재시작해 복구를 확인한다](infra/tests/restate-journal-recovery.test.js).
 
-API 문서 예제, 복제본 검증과 웹 E2E는 [빌드한 앱을 실행하는 프로젝트](../../README.md#빌드한-앱-실행)를 쓴다. 개발 서비스와 이름이 같아도 해당 API와 인프라에만 연결되도록 검사 명령도 같은 전용 네트워크에서 실행한다.
+[API 문서 예제와 복제본 검증](tests/compose.yml), 웹 E2E는 [빌드한 앱을 실행하는 프로젝트](../../README.md#빌드한-앱-실행)를 쓴다. 개발 서비스와 이름이 같아도 해당 API와 인프라에만 연결되도록 Compose가 서비스 준비 상태를 확인한 뒤 같은 전용 네트워크에서 검사 컨테이너를 실행한다.
 
 [복제본 검증](tests/replicas/compose.yml)은 API 설정을 재사용하고 Nginx를 통해 여러 복제본에 요청을 보낸다. `race`는 동시 요청과 장애 복구를 확인하고 `benchmark`는 k6로 사용자 API의 처리량과 지연 시간을 측정한다. [실행과 검증](../../README.md#실행과-검증)
 

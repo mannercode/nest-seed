@@ -17,7 +17,10 @@
         "infra:setup": "bash infra/compose.sh setup",
         "infra:reset": "bash infra/compose.sh reset",
         "race": "bash tests/replicas/race/runner.sh",
-        "benchmark": "bash tests/replicas/benchmark/run.sh"
+        "benchmark": "bash tests/replicas/benchmark/run.sh",
+        "race:run": "bash tests/replicas/race/runner.sh --run",
+        "benchmark:run": "bash tests/replicas/benchmark/run.sh --run",
+        "replicas:cleanup": "pnpm -C \"${WORKSPACE_ROOT:?}\" run apps:cleanup"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "3.1189.0",

@@ -1,0 +1,28 @@
+x-client: &client
+    image: ${CLIENT_IMAGE:?}
+    pull_policy: never
+    init: true
+    volumes: ['${WORKSPACE_ROOT:?}:${WORKSPACE_ROOT:?}']
+
+services:
+    api-docs:
+        <<: *client
+        working_dir: ${WORKSPACE_ROOT:?}
+        depends_on:
+            api: { condition: service_healthy }
+        entrypoint: ['bash', 'apps/api/api-docs/run.sh', 'http://api:${API_PORT:?}/']
+
+    race:
+        <<: *client
+        profiles: [race]
+        working_dir: ${WORKSPACE_ROOT:?}/apps/api/tests/replicas/race
+        depends_on:
+            nginx: { condition: service_healthy }
+            replica-api: { condition: service_healthy }
+        environment:
+            SERVER_URL: http://nginx
+            CI:
+            INNER_ITERATIONS:
+            HTTP_REQUEST_TIMEOUT_MS:
+            MESSAGES_PER_INNER:
+        entrypoint: ['node', '--test', '--test-reporter=spec']

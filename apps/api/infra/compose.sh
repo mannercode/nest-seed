@@ -1,7 +1,58 @@
 #!/bin/bash
 set -euo pipefail
 
-source "${WORKSPACE_ROOT:?}/tools/compose.sh"
+load_infra_env() {
+    infra_dir="${WORKSPACE_ROOT:?}/apps/api/infra"
+    dev_container=${COMPOSE_PROJECT_NAME:?}
+    export COMPOSE_FILE="$infra_dir/compose.yml"
+    export COMPOSE_ENV_FILES="$infra_dir/.env.infra,$infra_dir/.env.api"
+}
+
+# 기동에 실패하면 기존에 실행 중이던 서비스는 유지한다.
+start_and_keep_services() {
+    local previous running service status
+    local -a started=()
+    previous=$(docker compose ps --services --status running)
+    if "$@"; then return 0; else status=$?; fi
+    timeout 10s docker compose ps --all >&2 || :
+    timeout 30s docker compose logs --no-color --tail 50 >&2 || :
+    if [[ $COMPOSE_PROJECT_NAME != "$dev_container" && -z $previous ]]; then
+        docker compose down --volumes --remove-orphans --rmi local
+    else
+        running=$(docker compose ps --services --status running)
+        for service in $running; do
+            if ! grep -Fxq "$service" <<<"$previous"; then started+=("$service"); fi
+        done
+        if ((${#started[@]})); then docker compose stop "${started[@]}"; fi
+    fi
+    return "$status"
+}
+
+# Compose의 format: raw와 같이 = 뒤의 값을 셸에서 해석하지 않는다.
+# 명령에서 지정한 값이 우선하며, 키를 나열하면 해당 값만 가져온다.
+load_env_file() {
+    local file=$1 line key
+    shift
+    while IFS= read -r line || [[ -n $line ]]; do
+        line=${line%$'\r'}
+        if [[ $line =~ ^[[:space:]]*(#|$) ]]; then continue; fi
+        if [[ ! $line =~ ^[A-Z_][A-Z_0-9]*= ]]; then
+            echo "$file 환경 변수는 KEY=value 형식으로 작성하세요." >&2
+            return 1
+        fi
+        key=${line%%=*}
+        if (($#)) && [[ " $* " != *" $key "* ]]; then continue; fi
+        if [[ ! -v $key ]]; then export "$key=${line#*=}" || return 1; fi
+    done <"$file" || return 1
+    for key; do
+        if [[ -z ${!key-} ]]; then
+            echo "$key 값이 없습니다. $file 파일을 확인하세요." >&2
+            return 1
+        fi
+    done
+}
+
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return; fi
 
 load_api_env() {
     load_env_file "$infra_dir/.env.infra" || return 1
@@ -26,6 +77,7 @@ check_existing_services() {
     done <<<"$existing"
 }
 
+load_infra_env
 command=${1:?expected setup, reset, dev or exec}
 shift
 

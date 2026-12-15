@@ -37,10 +37,10 @@
 - 자원을 만든 쪽이 종료와 정리까지 책임진다. 정리 대상은 자신이 만든 자원으로 한정한다.
 
     > ```sh
-    > docker compose run --rm --name "$COMPOSE_PROJECT_NAME" --no-deps --use-aliases --user "$(id -u):$(id -g)" e2e "$@"
+    > exec pnpm -C "$WORKSPACE_ROOT" run apps:check --use-aliases e2e "$@"
     > ```
     >
-    > `--rm`은 컨테이너가 종료되면 삭제한다. 테스트 중단 시에는 웹 E2E 실행기가 자신이 띄운 컨테이너를 멈춰야 한다. [웹 E2E 실행](apps/web/tests/run-e2e.sh)
+    > [웹 E2E 실행기](apps/web/tests/run-e2e.sh)는 [`apps:check`](package.json)로 검사에 실패해도 컨테이너용 프로젝트를 정리한다.
     >
     > ```js
     > await using setup = new AsyncDisposableStack()
@@ -101,7 +101,7 @@
 | 같은 앱·라이브러리의 다른 모듈                                  | 공개 진입점을 가리키는 별칭                      | `import { AssetsService } from '#infrastructure'`  |
 | 같은 모듈의 이웃 파일                                           | 상대 경로 사용 가능                              | `import { RegistrationErrors } from './errors.js'` |
 
-[Compose 파일 경로](tools/compose.sh) · [가입 서비스의 import](apps/api/src/services/application/user-registration/user-registration.service.ts)
+[Compose 파일 경로](apps/api/infra/compose.sh) · [가입 서비스의 import](apps/api/src/services/application/user-registration/user-registration.service.ts)
 
 ## 테스트는 한 행동의 결과를 검증한다
 
@@ -241,6 +241,6 @@
 ## 변경 검증과 커밋
 
 - 동작이나 보장이 바뀌면 해당 테스트를 고친다. 경로·의존성 변경은 기존 호출자의 디렉터리·옵션·입력으로 검증한다. import 별칭은 타입 검사·테스트·빌드한 배포본에서 모두 확인한다.
-- 전체 개발·검사 명령은 루트 package script에, 앱별 실행 명령과 Compose 설정은 해당 앱에 둔다. 여러 앱의 Compose 설정은 [공통 실행기](tools/compose.sh)에서 조합한다. API 인프라와 초기화는 `apps/api/infra/`에, API 복제본 검증은 `apps/api/tests/replicas/`에 둔다. 각 workspace의 `dev`, `build`, `test`, `lint`는 같은 뜻으로 쓴다.
+- 전체 개발·검사 명령은 루트 package script에, 앱별 실행 명령과 Compose 설정은 해당 앱에 둔다. 여러 앱의 Compose 설정은 [앱 실행기](tools/apps.sh)에서 조합한다. API 인프라와 초기화는 `apps/api/infra/`에, API 복제본 검증은 `apps/api/tests/replicas/`에 둔다. 각 workspace의 `dev`, `build`, `test`, `lint`는 같은 뜻으로 쓴다.
 - API와 common의 전체 테스트는 커버리지 100%를 유지한다. 같은 환경을 쓰는 컨테이너 검사는 각 앱의 실행 명령으로 한 번에 하나씩 실행한다. 개발 서버·API Vitest·Restate 복구 검사는 인프라를 공유한다. API 컨테이너는 별도 프로젝트와 네트워크를 쓴다. 개발 데이터는 명시적인 초기화 명령으로만 삭제한다. [검사 명령](README.md#실행과-검증)
 - 변경에 맞는 검사 결과와 실행하지 못한 검사의 이유를 알린다. 검증 후 이번 변경만 로컬에 커밋하고, 원격 푸시는 요청받았을 때 한다.
