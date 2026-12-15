@@ -43,7 +43,6 @@
         ],
         "github": "mkdir -p ${localEnv:HOME}/.config/gh"
     },
-    // 두 명령은 병렬로 실행된다. CLI가 호스트에 저장되지 않도록 설치할 때만 CODEX_HOME을 지정한다.
     "postCreateCommand": {
         "codex-config": [
             "ln",
