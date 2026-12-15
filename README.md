@@ -14,8 +14,6 @@ pnpm dev
 
 `pnpm dev`로 함께 시작하면 한 서버가 종료될 때 다른 서버도 종료된다. 따로 실행하려면 터미널 두 개에서 각각 `pnpm -C apps/api dev`와 `pnpm -C apps/web dev`를 실행한다. 이때는 웹만 종료해도 API가 계속 동작한다. 어느 경우든 개발 서버를 종료해도 인프라와 데이터는 유지된다.
 
-외부 기기에서 사진 업로드를 확인하려면 두 서버를 켠 채 `pnpm exec tunnel`을 실행하고 출력된 HTTPS 주소를 연다.
-
 ### 환경 설정
 
 [Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJECT_NAME`에 `<호스트 계정>-<저장소 폴더>`를 설정한다. [공통 Compose 실행기](tools/compose.sh)는 API 실행 위치에 따라 두 프로젝트를 사용한다. 두 환경은 독립적으로 실행할 수 있다. 같은 계정으로 여러 복사본을 열 때는 두 프로젝트 이름이 다른 복사본과 겹치지 않게 폴더 이름을 정한다.
@@ -31,7 +29,7 @@ pnpm dev
 
 - [API 인프라](apps/api/infra/.env.infra)에서 주소·포트와 이미지 버전을 지정한다. 웹은 `API_PORT`로 [API 접속 주소](apps/web/.env)를 만들고 `S3_ENDPOINT`와 `S3_BUCKET`으로 [사진 프록시](apps/web/README.md#사진-프록시)의 허용 대상을 확인한다.
 - [API 설정](apps/api/infra/.env.api)에서 인증과 로그 등을 설정한다.
-- [웹 설정](apps/web/.env.web)의 `WEB_PORT`는 웹 서버와 터널, 웹 E2E가 사용한다.
+- [웹 설정](apps/web/.env.web)의 `WEB_PORT`는 웹 서버와 웹 E2E가 사용한다.
 
 API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/api/tests/replicas/nginx.conf)는 요청 본문을 1 MiB로 제한한다. [웹 API 프록시의 제한](apps/web/README.md)도 별도로 적용된다.
 

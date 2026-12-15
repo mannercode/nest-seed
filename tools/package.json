@@ -3,9 +3,6 @@
     "version": "0.0.1",
     "private": true,
     "type": "commonjs",
-    "bin": {
-        "tunnel": "./tunnel.sh"
-    },
     "exports": {
         "./tsconfig": "./tsconfig.base.json",
         "./vitest-config": "./vitest-config.mjs",
