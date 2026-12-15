@@ -2,9 +2,18 @@
 set -euo pipefail
 
 infra_dir="${WORKSPACE_ROOT:?}/apps/api/infra"
+source "$WORKSPACE_ROOT/tools/dev-env.sh"
+
 export COMPOSE_FILE="$infra_dir/compose.yml"
+export COMPOSE_ENV_FILES="$infra_dir/.env.infra,$infra_dir/.env.api"
 dev_container=${COMPOSE_PROJECT_NAME:?}
 command_pid=
+
+load_api_env() {
+    load_env_file "$infra_dir/.env.infra" || return 1
+    load_env_file "$infra_dir/.env.api" || return 1
+    export RESTATE_DEPLOYMENT_URI="http://${COMPOSE_PROJECT_NAME:?}:${RESTATE_SERVICE_PORT:?}"
+}
 
 start_services() {
     if [[ $# == 1 && $1 == infra-setup ]]; then
@@ -22,7 +31,8 @@ stack_diagnostics() {
 # 종료 신호를 명령과 그 자식에게 함께 보낸 뒤 인프라를 정리한다.
 run_command() {
     set -m
-    "$@" &
+    # 백그라운드 프로세스 그룹이 터미널을 읽으면 SIGTTIN으로 중지된다.
+    "$@" </dev/null &
     command_pid=$!
     wait "$command_pid"
     command_pid=
@@ -50,6 +60,7 @@ trap 'exit 129' HUP
 run_in_test_network() {
     local image key
     local -a args=()
+    load_api_env || return 1
     image=$(docker inspect --format '{{.Image}}' "$dev_container")
     for key in $(sed -n 's/^\([A-Z_][A-Z_0-9]*\)=.*/\1/p' "$infra_dir"/.env.{infra,api}); do
         args+=(-e "$key")
@@ -64,7 +75,7 @@ run_in_test_network() {
     docker run --rm --init --name "$COMPOSE_PROJECT_NAME" --network "$COMPOSE_PROJECT_NAME" \
         --user "$(id -u):$(id -g)" --workdir "$PWD" -v "$WORKSPACE_ROOT:$WORKSPACE_ROOT" \
         -e WORKSPACE_ROOT -e COMPOSE_FILE -e COMPOSE_PROJECT_NAME -e CI \
-        -e RESTATE_DEPLOYMENT_URI="http://${COMPOSE_PROJECT_NAME}:${RESTATE_SERVICE_PORT:?}" \
+        -e RESTATE_DEPLOYMENT_URI \
         -e SERVER_URL -e INNER_ITERATIONS -e HTTP_REQUEST_TIMEOUT_MS -e MESSAGES_PER_INNER \
         "${args[@]}" --entrypoint "$1" "$image" "${@:2}"
 }
@@ -92,7 +103,7 @@ with_test_stack() {
     COMPOSE_FILE+=":$infra_dir/compose.test.yml"
     docker compose config --quiet
     trap 'finish_stack "$?" remove_test_stack' EXIT
-    run_command run_test "$@" </dev/null
+    run_command run_test "$@"
     exit 0
 }
 
@@ -108,6 +119,8 @@ stop_started_services() {
 
 run_dev() {
     start_services infra-setup
+    # 함께 시작하는 웹에는 API 설정을 전달하지 않는다.
+    unset COMPOSE_FILE COMPOSE_ENV_FILES
     exec "$@"
 }
 
@@ -131,14 +144,20 @@ check_existing_services() {
 }
 
 if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return; fi
-command=${1:?expected dev, up, stop, reset or test}
+command=${1:?expected dev, serve, up, stop, reset or test}
 shift
+if [[ $command == serve ]]; then
+    : "${1:?development server required}"
+    load_api_env
+    exec "$@"
+fi
 if [[ $command == test ]]; then
     service=${1:?test service required}
     shift
     with_test_stack "$service" run_in_test_network "$@"
 fi
 if [[ $command == up || $command == stop ]]; then
+    load_web_port
     COMPOSE_FILE+=":${WORKSPACE_ROOT}/${1:?app compose file required}"
     shift
 fi

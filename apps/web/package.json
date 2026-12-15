@@ -4,9 +4,9 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "dev": "next dev -p ${WEB_PORT:?}",
+        "dev": "bash next.sh dev",
         "build": "next build",
-        "start": "next start -p ${WEB_PORT:?}",
+        "start": "bash next.sh start",
         "test": "bash tests/run-e2e.sh",
         "lint": "next typegen && tsc --noEmit"
     },

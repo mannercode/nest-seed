@@ -34,7 +34,9 @@ services:
         environment:
             NODE_ENV: production
             PROJECT_ID: ${PROJECT_ID:?}
+            API_PORT: ${API_PORT:?}
             S3_ENDPOINT: ${S3_ENDPOINT:?}
+            S3_BUCKET: ${S3_BUCKET:?}
             RESTATE_DEPLOYMENT_URI: http://api:${RESTATE_SERVICE_PORT:?}
         logging: { driver: json-file, options: { max-size: '10m', max-file: '3' } }
         healthcheck:

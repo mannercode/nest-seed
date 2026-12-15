@@ -2,7 +2,7 @@
 
 Bash·curl·jq가 설치된 Linux에서 이 폴더로 이동한다. 예제는 대상 서버에 사용자를 만들고 사진을 업로드하며 작업을 제출한다. 생성한 사용자와 작업이 남을 수 있으므로 테스트용 서버에서 실행한다. [회원가입 예제](specs/users.spec)를 실행하려면 API가 발급한 S3 주소에도 접근할 수 있어야 한다.
 
-서버 주소를 첫 번째 인자로 넘긴다. 주소를 생략하면 `http://localhost:${API_PORT}`에 요청한다.
+서버 주소를 첫 번째 인자로 넘긴다. 주소를 생략하려면 실행 전에 `API_PORT` 환경 변수를 지정한다. 이때는 `http://localhost:${API_PORT}`에 요청한다.
 
 ```bash
 bash run.sh localhost:3000

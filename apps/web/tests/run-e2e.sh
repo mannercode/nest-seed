@@ -5,6 +5,7 @@ cd -- "$(dirname -- "$0")"
 PLAYWRIGHT_VERSION=$(node -p "require('@playwright/test/package.json').version")
 export PLAYWRIGHT_VERSION
 source "${WORKSPACE_ROOT:?}/apps/api/infra/compose.sh"
+load_web_port
 COMPOSE_FILE+=":${WORKSPACE_ROOT}/apps/web/compose.yml:${PWD}/compose.e2e.yml"
 
 run_e2e() {

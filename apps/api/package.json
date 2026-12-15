@@ -9,7 +9,7 @@
         "build": "nest build -b rspack --rspackPath rspack.config.cjs",
         "dev": "bash infra/compose.sh dev pnpm run dev:server",
         "predev:server": "pnpm --filter-prod 'api^...' --fail-if-no-match run build",
-        "dev:server": "nest start --watch",
+        "dev:server": "bash infra/compose.sh serve nest start --watch",
         "test": "run-s test:**",
         "test:vitest": "bash infra/compose.sh test infra-setup pnpm exec vitest run --coverage",
         "test:api-docs": "bash tests/test-api-docs.sh",

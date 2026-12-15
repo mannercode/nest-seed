@@ -1,8 +1,22 @@
+const { readFileSync } = require('node:fs')
+const { join } = require('node:path')
+const { parseEnv } = require('node:util')
+
 const { GenericContainer, Wait } = require('testcontainers')
 const { MongoDBContainer } = require('@testcontainers/mongodb')
 const { NatsContainer } = require('@testcontainers/nats')
 
 module.exports = async function globalSetup() {
+    const rootDir = process.env.WORKSPACE_ROOT
+    if (!rootDir) throw new Error('WORKSPACE_ROOT is required')
+    const infraPath = join(rootDir, 'apps/api/infra/.env.infra')
+    const infra = parseEnv(readFileSync(infraPath, 'utf8'))
+    function image(name) {
+        const value = process.env[name] ?? infra[name]
+        if (!value) throw new Error(`${name} is required`)
+        return value
+    }
+
     const s3Port = 7070
     const storage = {
         ROOT_ACCESS_KEY_ID: 'admin',
@@ -15,24 +29,22 @@ module.exports = async function globalSetup() {
     }
     await using setup = new AsyncDisposableStack()
     const definitions = [
-        new MongoDBContainer(process.env.MONGO_IMAGE)
+        new MongoDBContainer(image('MONGO_IMAGE'))
             .withCommand(['--replSet', 'rs0', '--bind_ip_all', '--wiredTigerCacheSizeGB', '0.25'])
             .withResourcesQuota({ memory: 1 }),
 
-        new GenericContainer(process.env.REDIS_IMAGE)
+        new GenericContainer(image('REDIS_IMAGE'))
             .withExposedPorts(6379)
             .withResourcesQuota({ memory: 0.125 }),
 
-        new GenericContainer(process.env.S3_IMAGE)
+        new GenericContainer(image('S3_IMAGE'))
             .withExposedPorts(s3Port)
             .withEnvironment(storage)
             .withTmpFs({ '/data': 'rw' })
             .withWaitStrategy(Wait.forHttp(storage.VGW_HEALTH, s3Port))
             .withResourcesQuota({ memory: 0.5 }),
 
-        new NatsContainer(process.env.NATS_IMAGE)
-            .withJetStream()
-            .withResourcesQuota({ memory: 0.25 })
+        new NatsContainer(image('NATS_IMAGE')).withJetStream().withResourcesQuota({ memory: 0.25 })
     ]
     // 한 컨테이너가 실패해도 병렬로 시작한 나머지 컨테이너까지 회수한다.
     const results = await Promise.allSettled(

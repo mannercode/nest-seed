@@ -49,7 +49,9 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 ## 실행 환경
 
-[API 인프라](infra/compose.yml)에는 MongoDB 복제 세트, Redis 클러스터, S3, NATS, Restate와 API 컨테이너를 정의한다. 개발 명령은 인프라가 준비되면 Dev Container에서 Nest를 감시 모드로 실행한다. 코드 변경으로 Nest가 다시 시작될 때도 인프라는 유지된다. 빌드한 API를 실행하는 `pnpm start`는 환경 변수로 지정한 서비스에 연결한다. [실행 명령](../../README.md#시작하기)
+[API 인프라](infra/compose.yml)에는 MongoDB 복제 세트, Redis 클러스터, S3, NATS, Restate와 API 컨테이너를 정의한다. [실행기](infra/compose.sh)는 [개발 설정](../../README.md#환경-설정)을 읽고 Restate가 실행 중인 API에 연결할 수 있도록 각 환경의 컨테이너 이름과 서비스 포트로 `RESTATE_DEPLOYMENT_URI`를 만든다.
+
+개발 명령은 인프라가 준비되면 Dev Container에서 Nest를 감시 모드로 실행한다. 코드 변경으로 Nest가 다시 시작될 때도 인프라는 유지된다. 빌드한 API를 실행하는 `pnpm start`는 환경 변수로 지정한 서비스에 연결한다. [실행 명령](../../README.md#시작하기)
 
 ## 테스트
 
@@ -70,6 +72,6 @@ await fix.httpClient.post('/users/login').body({ email: createDto.email, passwor
 
 ### 실행 가능한 API 문서
 
-개발 API가 실행 중이면 저장소 루트에서 `bash apps/api/api-docs/run.sh`를 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.
+개발 API가 기본 포트에서 실행 중이면 저장소 루트에서 `bash apps/api/api-docs/run.sh http://localhost:3000`을 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.
 
 실행기의 오류 처리만 확인하려면 `pnpm -C apps/api run test:api-docs --runner-only`를 실행한다. [임시 HTTP 서버](tests/api-docs-server.js)로 연결 중단, HTTP 상태 불일치와 준비 실패를 검증하고 성공하면 종료 코드 0을 반환한다. 옵션을 빼면 이어서 테스트 전용 API와 인프라를 띄우고 모든 예제를 실행한다.
