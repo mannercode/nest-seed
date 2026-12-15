@@ -42,7 +42,7 @@
         "@types/express": "5.0.6",
         "@types/node": "26.6.11",
         "@vitest/coverage-v8": "5.1.2",
-        "eslint-import-resolver-typescript": "4.4.5",
+        "eslint-import-resolver-typescript": "4.4.6",
         "eslint-plugin-allowed-dependencies": "3.1.0",
         "eslint-plugin-boundaries": "7.4.5",
         "express": "5.3.0",
