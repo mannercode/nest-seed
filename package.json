@@ -40,7 +40,7 @@
         "@testcontainers/mongodb": "12.2.2",
         "@testcontainers/nats": "12.2.2",
         "@types/express": "5.0.6",
-        "@types/node": "26.6.11",
+        "@types/node": "26.6.12",
         "@vitest/coverage-v8": "5.1.2",
         "eslint-import-resolver-typescript": "4.4.6",
         "eslint-plugin-allowed-dependencies": "3.1.0",
