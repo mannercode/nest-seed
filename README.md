@@ -18,6 +18,8 @@ pnpm dev
 
 ### 환경 설정
 
+같은 Docker 호스트에서 개발자별로 컨테이너·네트워크·볼륨을 구분하기 위해 [Dev Container](.devcontainer/devcontainer.json)는 Compose 프로젝트 이름을 `<호스트 계정>-<저장소 폴더>`로 지정한다. [API와 웹 테스트](apps/api/infra/compose.sh)는 이 이름에 `-test`를 붙인 프로젝트 하나를 사용한다. 같은 계정으로 여러 복사본을 열 때는 개발용과 테스트용 이름이 서로 겹치지 않게 폴더 이름을 정한다.
+
 [Codex CLI](.devcontainer/devcontainer.json)는 Dev Container를 새로 만들 때 한 번 설치한다. 컨테이너를 다시 만들어도 설정과 인증 정보, 스킬을 유지하도록 Docker 호스트의 `~/.codex`에서 연결한다.
 
 개발·테스트 명령이 시작될 때 필요한 환경 변수를 읽는다. Dev Container의 터미널에는 앱 설정을 미리 주입하지 않는다. 아래 파일에는 따옴표나 변수 참조 없이 `KEY=value`로 적고, 수정 후 해당 명령을 다시 실행한다.

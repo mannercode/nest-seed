@@ -55,7 +55,7 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 ## 테스트
 
-[테스트 실행기](infra/compose.sh)는 실행마다 Compose 프로젝트와 네트워크를 만든다. 개발 서비스와 이름이 같아도 테스트용 서비스에만 연결되도록 같은 Dev Container 이미지로 테스트 명령을 그 네트워크 안에서 실행한다. Vitest는 인프라만 띄우고 테스트 안에서 앱을 만든다. Restate 복구 검사는 Restate만 시작한다.
+[테스트 실행기](infra/compose.sh)는 [테스트 전용 Compose 프로젝트](../../README.md#환경-설정)의 네트워크에서 같은 Dev Container 이미지로 테스트 명령을 실행한다. 개발 서비스와 이름이 같아도 테스트용 서비스에만 연결하기 위해서다. Vitest는 인프라만 띄우고 테스트 안에서 앱을 만든다. Restate 복구 검사는 Restate만 시작한다.
 
 [복제본 검증](tests/replicas/compose.yml)은 API 설정을 재사용하고 Nginx를 통해 여러 복제본에 요청을 보낸다. `race`는 동시 요청과 장애 복구를 확인하고 `benchmark`는 k6로 사용자 API의 처리량과 지연 시간을 측정한다. [실행과 검증](../../README.md#실행과-검증)
 

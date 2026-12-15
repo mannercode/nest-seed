@@ -82,7 +82,7 @@ run_in_test_network() {
 
 remove_test_stack() {
     local status=0 containers
-    containers=$(docker ps -aq --filter "name=^/${COMPOSE_PROJECT_NAME}$") || status=1
+    containers=$(docker ps -aq --filter "name=^/${COMPOSE_PROJECT_NAME}$" --filter "network=$COMPOSE_PROJECT_NAME") || status=1
     if [[ -n $containers ]]; then docker rm -f "$containers" || status=1; fi
     docker compose down --volumes --remove-orphans --rmi local --timeout 0 || status=1
     return "$status"
@@ -97,11 +97,17 @@ with_test_stack() {
     test_service=${1:?test service or -- required}
     shift
     : "${1:?test command required}"
-    local run_id
-    run_id=$(node -p 'crypto.randomUUID()')
-    export COMPOSE_PROJECT_NAME="api-test-$run_id"
+    export COMPOSE_PROJECT_NAME="${dev_container}-test"
     COMPOSE_FILE+=":$infra_dir/compose.test.yml"
     docker compose config --quiet
+    # 다른 복사본의 폴더명이 -test로 끝나면 그 개발 네트워크와 이름이 겹칠 수 있다.
+    local foreign_network
+    foreign_network=$(docker network ls --filter "name=^${COMPOSE_PROJECT_NAME}$" \
+        --format '{{if ne .Name (.Label "com.docker.compose.project")}}{{.Name}}{{end}}')
+    if [[ -n $foreign_network ]]; then
+        echo "$foreign_network 네트워크를 다른 환경에서 사용하고 있습니다. 저장소 폴더 이름을 확인하세요." >&2
+        return 1
+    fi
     trap 'finish_stack "$?" remove_test_stack' EXIT
     run_command run_test "$@"
     exit 0
