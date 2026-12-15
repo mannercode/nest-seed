@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:26.14-slim
+FROM node:26.15-slim
 
 ENV LANG=C.UTF-8
 
