@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM node:26.14-slim AS base
+FROM node:26.15-slim AS base
 
 FROM base AS build
 
