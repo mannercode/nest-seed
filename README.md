@@ -59,7 +59,7 @@ Dev Container의 저장소 루트에서 같은 환경을 쓰는 검사는 한 �
 | 복제본 동시 가입 검증                  | `pnpm -C apps/api run race user-signup-race`   |
 | 사용자 API 벤치마크                    | `pnpm -C apps/api run benchmark`               |
 
-`pnpm run lint:shell`은 [셸 스크립트와 API 요청 예제](tools/lint-shell.sh)의 서식과 오류를 검사한다. [커밋할 때](.lintstagedrc.cjs)는 변경한 파일의 서식을 `shfmt`로 먼저 맞춘다.
+`pnpm run lint:shell`은 Git이 추적하는 셸 스크립트와 Git 훅을 검사한다. [API의 lint](apps/api/package.json)는 `pnpm -C apps/api run lint:api-docs`로 [요청 예제](apps/api/api-docs/specs/)와 [공통 준비 코드](apps/api/api-docs/common.fixture)도 검사한다. [커밋할 때](.lintstagedrc.cjs)는 변경한 파일의 서식을 `shfmt`로 먼저 맞춘다.
 
 `pnpm -C apps/api run race`로 실행 가능한 시나리오를 확인한다. [복제본 테스트와 벤치마크](apps/api/tests/replicas/)는 Compose 네트워크 안에서 `http://nginx`로 요청하며 호스트 포트를 열지 않는다.
 
