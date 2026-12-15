@@ -4,8 +4,8 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "dev": "bash next.sh dev",
         "build": "next build",
+        "dev": "bash next.sh dev",
         "start": "bash next.sh start",
         "test": "bash tests/run-e2e.sh",
         "lint": "next typegen && tsc --noEmit"

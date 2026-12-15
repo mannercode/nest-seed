@@ -1,5 +1,6 @@
 #!/bin/bash
-set -Eeuo pipefail
+set -euo pipefail
+
 cd -- "$(dirname -- "$0")"
 
 run_benchmark() {
@@ -19,8 +20,11 @@ run_benchmark() {
     if [[ -n "$changes" ]]; then dirty=true; fi
     engine=$(docker info --format '{{.OSType}}/{{.Architecture}} {{.NCPU}} CPUs {{.MemTotal}} bytes, Docker {{.ServerVersion}}')
     containers=$(docker compose ps -q)
-    if [[ -z "$containers" ]]; then echo 'No running benchmark services' >&2; exit 1; fi
-    images=$(xargs docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}} {{.Image}}' <<< "$containers" | sort)
+    if [[ -z "$containers" ]]; then
+        echo 'No running benchmark services' >&2
+        exit 1
+    fi
+    images=$(xargs docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}} {{.Image}}' <<<"$containers" | sort)
     k6_image=$(docker compose config --images k6)
 
     k6_arguments=(

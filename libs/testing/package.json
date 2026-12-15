@@ -14,10 +14,10 @@
     "scripts": {
         "build": "tsc -p tsconfig.build.json",
         "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+        "test": "vitest run",
         "lint": "run-p lint:**",
         "lint:build": "tsc --noEmit -p tsconfig.build.json",
-        "lint:test": "tsc --noEmit -p tsconfig.test.json",
-        "test": "vitest run"
+        "lint:test": "tsc --noEmit -p tsconfig.test.json"
     },
     "dependencies": {
         "@types/superagent": "8.1.11",

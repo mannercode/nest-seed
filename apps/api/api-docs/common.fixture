@@ -1,7 +1,7 @@
 #!/bin/bash
 
 random_email() {
-	printf "test.%s.%s@example.com\n" "$(date +%s%N)" "${RANDOM}"
+    printf "test.%s.%s@example.com\n" "$(date +%s%N)" "${RANDOM}"
 }
 
 USER_NAME="사용자 이름"
@@ -9,52 +9,52 @@ USER_BIRTHDATE="1990-01-01"
 USER_PASSWORD="Example password 1!"
 
 create_user() {
-	USER_EMAIL=$(random_email)
+    USER_EMAIL=$(random_email)
 
-	SETUP 201 POST /users \
-		-H 'Content-Type: application/json' \
-		-d '{
-				"name": "'"${USER_NAME}"'",
-				"birthDate": "'"${USER_BIRTHDATE}"'",
-				"email": "'"${USER_EMAIL}"'",
-				"password": "'"${USER_PASSWORD}"'"
-			}'
+    SETUP 201 POST /users \
+        -H 'Content-Type: application/json' \
+        -d '{
+            "name": "'"${USER_NAME}"'",
+            "birthDate": "'"${USER_BIRTHDATE}"'",
+            "email": "'"${USER_EMAIL}"'",
+            "password": "'"${USER_PASSWORD}"'"
+        }'
 }
 
 login_user() {
-	SETUP 200 POST /users/login \
-		-H 'Content-Type: application/json' \
-		-d '{ "email": "'"${USER_EMAIL}"'", "password": "'"${USER_PASSWORD}"'" }'
+    SETUP 200 POST /users/login \
+        -H 'Content-Type: application/json' \
+        -d '{ "email": "'"${USER_EMAIL}"'", "password": "'"${USER_PASSWORD}"'" }'
 
-	RESPONSE_BODY accessToken
+    RESPONSE_BODY accessToken
 }
 
 create_and_login_user() {
-	create_user
-	login_user
+    create_user
+    login_user
 }
 
 upload_presigned_post() {
-	local filePath=$1
-	local uploadInfo=$2
-	local URL METHOD fields
-	if ! URL=$(jq -er '.url' <<<"${uploadInfo}") ||
-		! METHOD=$(jq -er '.method' <<<"${uploadInfo}") ||
-		! fields=$(jq -er '.fields | to_entries[] | [.key, .value] | @tsv' <<<"${uploadInfo}"); then
-		printf '%s SETUP 사진 업로드 조건을 읽을 수 없습니다.\n' "$FAIL" >&2
-		exit 2
-	fi
+    local filePath=$1
+    local uploadInfo=$2
+    local URL METHOD fields
+    if ! URL=$(jq -er '.url' <<<"${uploadInfo}") ||
+        ! METHOD=$(jq -er '.method' <<<"${uploadInfo}") ||
+        ! fields=$(jq -er '.fields | to_entries[] | [.key, .value] | @tsv' <<<"${uploadInfo}"); then
+        printf '%s SETUP 사진 업로드 조건을 읽을 수 없습니다.\n' "$FAIL" >&2
+        exit 2
+    fi
 
-	local -a formArgs=()
-	while IFS=$'\t' read -r key value; do
-		formArgs+=(--form-string "${key}=${value}")
-	done <<<"${fields}"
-	formArgs+=(-F "file=@${filePath}")
+    local -a formArgs=()
+    while IFS=$'\t' read -r key value; do
+        formArgs+=(--form-string "${key}=${value}")
+    done <<<"${fields}"
+    formArgs+=(-F "file=@${filePath}")
 
-	CURL "${METHOD}" "${URL}" "${formArgs[@]}"
+    CURL "${METHOD}" "${URL}" "${formArgs[@]}"
 
-	if [[ "${STATUS}" -ge 300 ]]; then
-		printf '%s 사진 업로드 실패 (HTTP %s)\n' "$FAIL" "${STATUS}" >&2
-		exit 2
-	fi
+    if [[ "${STATUS}" -ge 300 ]]; then
+        printf '%s 사진 업로드 실패 (HTTP %s)\n' "$FAIL" "${STATUS}" >&2
+        exit 2
+    fi
 }

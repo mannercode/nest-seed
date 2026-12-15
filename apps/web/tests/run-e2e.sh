@@ -1,5 +1,6 @@
 #!/bin/bash
 set -euo pipefail
+
 cd -- "$(dirname -- "$0")"
 
 PLAYWRIGHT_VERSION=$(node -p "require('@playwright/test/package.json').version")

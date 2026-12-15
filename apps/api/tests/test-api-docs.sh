@@ -1,6 +1,7 @@
 #!/bin/bash
-set -Eeuo pipefail
-if (( $# > 1 )) || { (( $# == 1 )) && [[ $1 != --runner-only ]]; }; then
+set -euo pipefail
+
+if (($# > 1)) || { (($# == 1)) && [[ $1 != --runner-only ]]; }; then
     echo '사용법: bash tests/test-api-docs.sh [--runner-only]' >&2
     exit 2
 fi
@@ -12,7 +13,7 @@ check_failed_spec() {
     local output status=0
     cat >"${docs_dir}/specs/00-mismatch.spec"
     output=$(bash "${docs_dir}/run.sh" "$api_address" 2>&1) || status=$?
-    if (( status != expected_exit )) ||
+    if ((status != expected_exit)) ||
         [[ $output != *"$failed"*"$passed"*"$summary"* || $output == *'[ERR]'* || $output == *'[FAIL]'*'[FAIL]'* ]]; then
         printf '%s\n' "$output" >&2
         echo "실패를 한 번만 보고하고 다음 파일의 상태 조회 후 종료 코드 ${expected_exit}을 반환해야 합니다." >&2
@@ -45,7 +46,7 @@ check_runner() (
     cp apps/api/api-docs/{run.sh,common.fixture} "${docs_dir}/"
     cp apps/api/api-docs/specs/health.spec "${docs_dir}/specs/"
     output=$(bash "${docs_dir}/run.sh" "$api_address/disconnect" 2>&1) || status=$?
-    if (( status != 1 )) || [[ $output != *'curl 종료 코드'* ]]; then
+    if ((status != 1)) || [[ $output != *'curl 종료 코드'* ]]; then
         printf '%s\n' "$output" >&2
         echo '예제 실행기가 API 연결 실패를 보고하지 않았습니다.' >&2
         exit 1
@@ -79,7 +80,7 @@ SPEC
 )
 
 check_runner
-if (( $# )); then exit 0; fi
+if (($#)); then exit 0; fi
 source "${WORKSPACE_ROOT}/apps/api/infra/compose.sh"
 load_env_file "$infra_dir/.env.infra" API_PORT
 with_test_stack api run_in_test_network env -u API_PORT bash apps/api/api-docs/run.sh "http://api:${API_PORT:?}/"

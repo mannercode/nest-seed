@@ -13,7 +13,7 @@
         "dev:web": "pnpm -C apps/web dev",
         "apps:up": "bash apps/api/infra/compose.sh up apps/web/compose.yml",
         "apps:down": "bash apps/api/infra/compose.sh down apps/web/compose.yml",
-        "build:libs": "pnpm -F './libs/**' --fail-if-no-match build",
+        "build:libs": "pnpm --filter './libs/**' --fail-if-no-match run build",
         "pretest": "pnpm run build:libs",
         "test": "pnpm -r --workspace-concurrency=1 run --if-present test",
         "prelint": "pnpm run build:libs",
@@ -22,7 +22,7 @@
         "lint:format": "prettier --check .",
         "lint:code": "oxlint .",
         "lint:md": "docker run --rm -v \"${WORKSPACE_ROOT:?}:/workspace\" lycheeverse/lychee --offline --include-fragments --hidden --extensions=md /workspace",
-        "lint:shell": "bash -O dotglob -o pipefail -c \"git ls-files -z -- '*.sh' '.husky/*' | xargs -0 shellcheck --severity=warning -ax && shellcheck --shell=bash --severity=warning apps/api/api-docs/specs/*.spec\""
+        "lint:shell": "bash tools/lint-shell.sh"
     },
     "devDependencies": {
         "@aws-sdk/client-s3": "3.1187.0",

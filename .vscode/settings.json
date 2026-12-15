@@ -1,5 +1,5 @@
 {
-    "files.associations": { "*.spec": "shellscript" },
+    "files.associations": { "*.spec": "shellscript", "*.fixture": "shellscript" },
     "files.exclude": { "**/node_modules": true, "**/.pnpm-store": true },
     "files.watcherExclude": { "**/_output/**": true },
     "search.exclude": { "**/_output/**": true },

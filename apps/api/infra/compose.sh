@@ -142,7 +142,7 @@ check_existing_services() {
     hashes=$(docker compose config --hash '*')
     while read -r service hash; do
         case "$service" in
-            api|web|*-setup) continue ;;
+            api | web | *-setup) continue ;;
         esac
         if ! grep -Fxq "$service $hash" <<<"$hashes"; then
             echo "$service 설정이 기존 컨테이너와 다릅니다. 설정을 복원하거나 데이터를 백업하고 pnpm -C apps/api run infra:reset을 실행하세요." >&2
@@ -158,17 +158,23 @@ shift
 # 개발 서버가 실행 중일 때 공유 인프라를 재설정하지 않는다.
 if [[ $command == dev || $command == setup || $command == reset ]]; then
     exec 9>"/tmp/${dev_container}.api.lock"
-    flock -n 9 || { echo 'API 개발 환경을 이미 사용 중입니다.' >&2; exit 1; }
+    flock -n 9 || {
+        echo 'API 개발 환경을 이미 사용 중입니다.' >&2
+        exit 1
+    }
 fi
 
 case "$command" in
-    dev|exec)
+    dev | exec)
         : "${1:?command required}"
         load_api_env
         exec "$@"
         ;;
-    setup|reset)
-        if (($#)); then echo "$command takes no arguments" >&2; exit 2; fi
+    setup | reset)
+        if (($#)); then
+            echo "$command takes no arguments" >&2
+            exit 2
+        fi
         docker compose config --quiet
         if [[ $command == reset ]]; then
             docker compose down --volumes --remove-orphans
@@ -177,17 +183,23 @@ case "$command" in
         fi
         start_and_keep_services docker compose run --rm -T infra-setup
         ;;
-    up|down)
+    up | down)
         load_web_port
         COMPOSE_FILE+=":${WORKSPACE_ROOT}/${1:?app compose file required}"
         shift
         use_container_project
         if [[ $command == down ]]; then
-            if (($#)); then echo 'down takes no service arguments' >&2; exit 2; fi
+            if (($#)); then
+                echo 'down takes no service arguments' >&2
+                exit 2
+            fi
             remove_container_project
         else
             start_and_keep_services start_services "$@"
         fi
         ;;
-    *) echo "Unknown command: $command" >&2; exit 2 ;;
+    *)
+        echo "Unknown command: $command" >&2
+        exit 2
+        ;;
 esac

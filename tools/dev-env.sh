@@ -13,10 +13,10 @@ load_env_file() {
             return 1
         fi
         key=${line%%=*}
-        if (( $# )) && [[ " $* " != *" $key "* ]]; then continue; fi
+        if (($#)) && [[ " $* " != *" $key "* ]]; then continue; fi
         if [[ ! -v $key ]]; then export "$key=${line#*=}" || return 1; fi
-    done < "$file" || return 1
-    for key do
+    done <"$file" || return 1
+    for key; do
         if [[ -z ${!key-} ]]; then
             echo "$key 값이 없습니다. $file 파일을 확인하세요." >&2
             return 1

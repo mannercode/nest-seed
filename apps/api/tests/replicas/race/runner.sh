@@ -1,5 +1,6 @@
 #!/bin/bash
-set -Eeuo pipefail
+set -euo pipefail
+
 cd -- "$(dirname -- "$0")"
 
 # API 테스트 스택 기동, 단일 race 시나리오 실행과 정리를 한 번에 수행한다.
@@ -15,7 +16,7 @@ list_scenarios() {
 }
 
 TEST_NAME="${1:-}"
-if [ -z "${TEST_NAME}" ]; then
+if [[ -z $TEST_NAME ]]; then
     echo "Usage: pnpm -C apps/api run race <scenario>"
     list_scenarios
     exit 0
@@ -38,14 +39,14 @@ dump_diagnostics() {
     docker compose ps -a nginx replica-api || true
 
     for service in nginx replica-api; do
-        timeout --kill-after=2s 10s docker compose stats --all --no-stream --format json "${service}" \
-            || echo "[diagnostics] container resource collection failed: ${service}" >&2
+        timeout --kill-after=2s 10s docker compose stats --all --no-stream --format json "${service}" ||
+            echo "[diagnostics] container resource collection failed: ${service}" >&2
     done
 
     for cid in $(docker compose ps -aq nginx replica-api 2>/dev/null); do
         cname=$(docker inspect --format '{{.Name}} ({{.State.Status}})' "${cid}" 2>/dev/null || echo "${cid}")
-        docker inspect --format 'name={{.Name}} state={{json .State}} restarts={{.RestartCount}}' "${cid}" \
-            || echo "[diagnostics] container state collection failed: ${cid}" >&2
+        docker inspect --format 'name={{.Name}} state={{json .State}} restarts={{.RestartCount}}' "${cid}" ||
+            echo "[diagnostics] container state collection failed: ${cid}" >&2
         echo "--- logs ${cname} (last 200) ---"
         docker logs --tail 200 "${cid}" 2>&1 || true
         echo ""

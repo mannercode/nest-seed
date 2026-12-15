@@ -3,12 +3,12 @@
 set -euo pipefail
 shopt -s inherit_errexit
 
-if (( $# == 0 )); then
+if (($# == 0)); then
     base_url="http://localhost:${API_PORT:?서버 주소를 인자로 넘기거나 API_PORT를 설정하세요.}"
 else
     base_url="${1%/}"
 fi
-if (( $# > 1 )) || [[ -z $base_url || $base_url == -* ]]; then
+if (($# > 1)) || [[ -z $base_url || $base_url == -* ]]; then
     echo '사용법: bash run.sh [서버 주소]' >&2
     exit 2
 fi
@@ -28,7 +28,7 @@ CURL() {
     local response curl_exit=0
     # curl의 오류 메시지에는 서명 URL 전체가 포함될 수 있어 경로와 종료 코드만 출력한다.
     response=$(curl -sX "$method" -w '%{http_code}' "$url" "$@") || curl_exit=$?
-    if (( curl_exit != 0 )); then
+    if ((curl_exit != 0)); then
         local path=:external
         if [[ $url == "$base_url/"* ]]; then
             path=${url#"$base_url"}
@@ -90,7 +90,7 @@ SETUP() {
 
 shopt -s nullglob dotglob
 specs=(specs/*.spec)
-if (( ${#specs[@]} == 0 )); then
+if ((${#specs[@]} == 0)); then
     echo '실행할 .spec 파일이 없습니다.' >&2
     exit 1
 fi
@@ -101,7 +101,7 @@ for spec in "${specs[@]}"; do
     fi
 done
 
-. ./common.fixture
+source ./common.fixture
 PASSED_TESTS=0
 FAILED_TESTS=0
 FAILED_SETUPS=0
@@ -118,14 +118,14 @@ for spec in "${specs[@]}"; do
         spec_passed=0
         trap 'printf "%d" "$spec_passed"' EXIT
         # shellcheck disable=SC1090 # spec 파일을 목록에서 받아 동적으로 source한다
-        . "./$spec" >&3
+        source "./$spec" >&3
     )
     status=$?
     set -e
     PASSED_TESTS=$((PASSED_TESTS + passed))
     case $status in
         0)
-            if (( passed == 0 )); then
+            if ((passed == 0)); then
                 echo "검증을 한 건도 실행하지 않은 예제 파일: $spec" >&2
                 exit 1
             fi
@@ -137,10 +137,10 @@ for spec in "${specs[@]}"; do
 done 3>&1
 
 printf '\n성공 %d건, 실패 %d건\n' "$PASSED_TESTS" "$FAILED_TESTS"
-if (( FAILED_SETUPS > 0 )); then
+if ((FAILED_SETUPS > 0)); then
     printf '준비 실패 %d건\n' "$FAILED_SETUPS"
     exit 2
 fi
-if (( FAILED_TESTS > 0 )); then
+if ((FAILED_TESTS > 0)); then
     exit 3
 fi
