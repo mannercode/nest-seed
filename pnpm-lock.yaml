@@ -262,8 +262,8 @@ importers:
         specifier: 17.6.2
         version: 17.6.2
       mongodb:
-        specifier: 7.9.1
-        version: 7.9.1
+        specifier: 7.10.0
+        version: 7.10.0
       npm-run-all:
         specifier: 4.1.5
         version: 4.1.5
@@ -346,8 +346,8 @@ importers:
         specifier: 6.1.0
         version: 6.1.0(supports-color@8.1.1)
       mongodb:
-        specifier: 7.9.1
-        version: 7.9.1
+        specifier: 7.10.0
+        version: 7.10.0
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
@@ -526,8 +526,8 @@ importers:
         specifier: 6.1.0
         version: 6.1.0(supports-color@8.1.1)
       mongodb:
-        specifier: 7.9.1
-        version: 7.9.1
+        specifier: 7.10.0
+        version: 7.10.0
       npm-run-all:
         specifier: 4.1.5
         version: 4.1.5
@@ -590,8 +590,8 @@ importers:
         specifier: 6.1.0
         version: 6.1.0(supports-color@8.1.1)
       mongodb:
-        specifier: 7.9.1
-        version: 7.9.1
+        specifier: 7.10.0
+        version: 7.10.0
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -4088,8 +4088,8 @@ packages:
     resolution: {integrity: sha512-5I/pX3C2gPEz1EDdYMdZwBx1b/jE/f+J+KItSUJ02uQZ66bbe7kHKjv2uqCHJWaMCagem3dyfWqoAcv+XYZ6aw==}
     engines: {node: '>=20.19.0'}
 
-  mongodb@7.9.1:
-    resolution: {integrity: sha512-OWtk/bcf8tx4Qe6lB8OsMksOwGGhC2FH+zl5UNwE+L7uz2VQDhCcnJThAvInEaBrEDaSsUWlMRbuFR4/TjF44w==}
+  mongodb@7.10.0:
+    resolution: {integrity: sha512-BQuCo2KC+3iqWKYDJNMX3m/v5brHryW8HFzNLhZ0JVhfAxmAYd9n7bnFrbUj01vhQB6jc3EibillgxioT9ruxw==}
     engines: {node: '>=20.19.0'}
     peerDependencies:
       '@aws-sdk/credential-providers': ^3.806.0
@@ -8564,7 +8564,7 @@ snapshots:
       '@types/whatwg-url': 13.0.0
       whatwg-url: 15.1.0
 
-  mongodb@7.9.1:
+  mongodb@7.10.0:
     dependencies:
       '@mongodb-js/saslprep': 1.6.3
       bson: 7.3.4
