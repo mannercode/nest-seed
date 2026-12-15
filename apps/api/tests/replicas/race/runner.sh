@@ -89,7 +89,7 @@ if [[ ${1-} != --run ]]; then
     if [[ $TEST_NAME == sse-fanout-race ]]; then
         pnpm --filter @mannercode/testing run build
     fi
-    source "${WORKSPACE_ROOT:?}/tools/apps.sh"
+    source "${WORKSPACE_ROOT:?}/apps/api/infra/compose.sh"
     load_client_env
     COMPOSE_FILE+=":$WORKSPACE_ROOT/apps/api/tests/replicas/compose.yml"
     exec pnpm -C "$WORKSPACE_ROOT/apps/api" exec run-s -c 'race:run {@}' replicas:cleanup -- "$TEST_NAME"

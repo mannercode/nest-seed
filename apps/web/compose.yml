@@ -8,8 +8,6 @@ services:
             S3_ENDPOINT: ${S3_ENDPOINT:?}
             S3_BUCKET: ${S3_BUCKET:?}
             PORT: ${WEB_PORT:?}
-        depends_on:
-            api: { condition: service_healthy }
         logging: { driver: json-file, options: { max-size: '1m', max-file: '1' } }
         healthcheck:
             test:
@@ -23,3 +21,8 @@ services:
             timeout: 5s
             retries: 60
             start_period: 5s
+
+networks:
+    default:
+        name: ${COMPOSE_PROJECT_NAME:?}
+        external: true

@@ -81,6 +81,6 @@ SPEC
 
 check_runner
 if (($#)); then exit 0; fi
-source "$WORKSPACE_ROOT/tools/apps.sh"
+source "$WORKSPACE_ROOT/apps/api/infra/compose.sh"
 load_client_env
 exec pnpm run apps:check api-docs

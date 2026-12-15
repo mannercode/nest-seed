@@ -16,7 +16,7 @@ pnpm dev
 
 ### 환경 설정
 
-[Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJECT_NAME`에 `<호스트 계정>-<저장소 폴더>`를 설정한다. [빌드한 앱과 컨테이너 검사](tools/apps.sh)는 여기에 `-test`를 붙인다. 두 환경은 독립적으로 실행할 수 있다. 같은 계정으로 여러 복사본을 열 때는 두 프로젝트 이름이 다른 복사본과 겹치지 않게 폴더 이름을 정한다.
+[Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJECT_NAME`에 `<호스트 계정>-<저장소 폴더>`를 설정한다. [빌드한 앱과 컨테이너 검사](package.json)는 여기에 `-test`를 붙인다. 두 환경은 독립적으로 실행할 수 있다. 같은 계정으로 여러 복사본을 열 때는 두 프로젝트 이름이 다른 복사본과 겹치지 않게 폴더 이름을 정한다.
 
 | Compose 프로젝트               | 사용 명령                                               | 종료 시 동작                                                     |
 | ------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -40,11 +40,16 @@ API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/a
 
 ### 빌드한 앱 실행
 
-저장소 루트에서 `pnpm run apps:up`을 실행하면 Compose가 인프라, [API](apps/api/compose.yml), [웹](apps/web/compose.yml) 순서로 준비한다. `pnpm run apps:up api`는 웹 설정을 읽지 않고 인프라와 API만 실행한다. 컨테이너는 전용 네트워크에서 실행되고 준비 상태 확인이 끝나면 명령이 종료된다.
+저장소 루트에서 `pnpm run apps:up`을 실행하면 [API](apps/api/package.json)가 인프라와 함께 준비된 뒤 [웹](apps/web/package.json)이 같은 네트워크에서 시작된다. `pnpm run apps:down`은 웹부터 역순으로 종료한다.
 
-> **컨테이너용 데이터 삭제 주의** — `apps:up`으로 실행한 앱과 컨테이너 검사는 같은 프로젝트를 쓴다. 앱을 실행 중이면 검사 전에 `pnpm run apps:down`으로 종료한다. 이 명령과 검사 종료 시 정리 작업은 모두 해당 프로젝트의 컨테이너·네트워크·볼륨을 삭제한다. 개발 인프라는 유지된다.
+| 대상                      | 실행                      | 종료                        |
+| ------------------------- | ------------------------- | --------------------------- |
+| API와 인프라              | `pnpm -C apps/api run up` | `pnpm -C apps/api run down` |
+| 실행 중인 API에 연결할 웹 | `pnpm -C apps/web run up` | `pnpm -C apps/web run down` |
 
-컨테이너 준비나 검사가 실패해도 [정리 명령](package.json)을 실행한다. 검사와 정리 중 하나라도 실패하면 명령이 실패한다. 도중에 직접 중단했다면 `pnpm run apps:down`으로 정리한다.
+> **컨테이너용 데이터 삭제 주의** — `apps:up`으로 실행한 앱과 컨테이너 검사는 같은 프로젝트를 쓴다. 앱을 실행 중이면 검사 전에 `pnpm run apps:down`으로 종료한다. API를 내리거나 검사가 끝나면 해당 프로젝트의 인프라와 볼륨도 삭제된다. 웹만 내리면 API와 인프라는 유지된다. 개발 인프라는 어느 쪽에서도 삭제하지 않는다.
+
+`apps:up`이 실패하거나 검사를 직접 중단했다면 `pnpm run apps:down`으로 정리한다. 컨테이너 검사는 준비나 검증에 실패해도 [정리 명령](package.json)을 실행한다. 검사와 정리 중 하나라도 실패하면 명령이 실패한다.
 
 ## 실행과 검증
 

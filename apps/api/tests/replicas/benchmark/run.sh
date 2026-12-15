@@ -52,8 +52,9 @@ run_benchmark() {
 }
 
 if [[ ${1-} != --run ]]; then
-    source "${WORKSPACE_ROOT:?}/tools/apps.sh"
-    load_apps_env api/tests/replicas/compose.yml
+    source "${WORKSPACE_ROOT:?}/apps/api/infra/compose.sh"
+    load_test_env
+    COMPOSE_FILE+=":$WORKSPACE_ROOT/apps/api/tests/replicas/compose.yml"
     exec pnpm -C "$WORKSPACE_ROOT/apps/api" exec run-s -c benchmark:run replicas:cleanup
 fi
 

@@ -7,6 +7,9 @@
         "build": "next build",
         "dev": "bash next.sh dev",
         "start": "bash next.sh start",
+        "compose": "COMPOSE_IGNORE_ORPHANS=true docker compose -p \"${COMPOSE_PROJECT_NAME:?}-test\" --env-file ../api/infra/.env.infra -f compose.yml",
+        "up": "pnpm run compose up -d --build --wait web",
+        "down": "pnpm run compose down --volumes --rmi local web",
         "test": "bash tests/run-e2e.sh",
         "lint": "next typegen && tsc --noEmit"
     },

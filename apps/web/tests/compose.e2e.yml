@@ -1,5 +1,8 @@
 services:
     web:
+        extends: { file: '${WORKSPACE_ROOT:?}/apps/web/compose.yml', service: web }
+        depends_on:
+            api: { condition: service_healthy }
         environment:
             BFF_COOKIE_SECURE: 'false'
             BFF_TRUST_PROXY_HEADERS: 'true'
