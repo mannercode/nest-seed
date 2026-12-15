@@ -51,6 +51,6 @@ run_benchmark() {
     echo "JSON: ${PWD}/${JSON_SUMMARY}"
 }
 
-source "${WORKSPACE_ROOT:?}/apps/api/infra/compose.sh"
+source "${WORKSPACE_ROOT:?}/tools/compose.sh"
 COMPOSE_FILE+=":${WORKSPACE_ROOT}/apps/api/tests/replicas/compose.yml"
 with_test_stack nginx run_benchmark

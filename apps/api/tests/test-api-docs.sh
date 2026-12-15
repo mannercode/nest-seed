@@ -81,6 +81,6 @@ SPEC
 
 check_runner
 if (($#)); then exit 0; fi
-source "${WORKSPACE_ROOT}/apps/api/infra/compose.sh"
+source "${WORKSPACE_ROOT}/tools/compose.sh"
 load_env_file "$infra_dir/.env.infra" API_PORT
 with_test_stack api run_in_test_network env -u API_PORT bash apps/api/api-docs/run.sh "http://api:${API_PORT:?}/"

@@ -12,13 +12,13 @@ pnpm dev
 
 기본 설정에서는 다른 터미널에서 `curl -fsS http://localhost:3000/health`를 실행해 HTTP 200과 `"status":"ok"`를 확인한다. VS Code 포트 패널에서 웹 포트 `3200`을 전달해 브라우저로 연다. 포트를 변경했다면 [환경 설정](#환경-설정)의 `API_PORT`와 `WEB_PORT`를 사용한다.
 
-따로 실행하려면 터미널 두 개에서 각각 `pnpm -C apps/api dev`와 `pnpm -C apps/web dev`를 실행한다. Ctrl+C로 개발 서버를 종료해도 인프라와 데이터는 유지된다. 웹만 종료해도 별도로 실행한 API는 계속 동작한다.
+`pnpm dev`로 함께 시작하면 한 서버가 종료될 때 다른 서버도 종료된다. 따로 실행하려면 터미널 두 개에서 각각 `pnpm -C apps/api dev`와 `pnpm -C apps/web dev`를 실행한다. 이때는 웹만 종료해도 API가 계속 동작한다. 어느 경우든 개발 서버를 종료해도 인프라와 데이터는 유지된다.
 
 외부 기기에서 사진 업로드를 확인하려면 두 서버를 켠 채 `pnpm exec tunnel`을 실행하고 출력된 HTTPS 주소를 연다.
 
 ### 환경 설정
 
-[Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJECT_NAME`에 `<호스트 계정>-<저장소 폴더>`를 설정한다. [API 인프라 실행기](apps/api/infra/compose.sh)는 API 실행 위치에 따라 두 프로젝트를 사용한다. 두 환경은 독립적으로 실행할 수 있다. 같은 계정으로 여러 복사본을 열 때는 두 프로젝트 이름이 다른 복사본과 겹치지 않게 폴더 이름을 정한다.
+[Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJECT_NAME`에 `<호스트 계정>-<저장소 폴더>`를 설정한다. [공통 Compose 실행기](tools/compose.sh)는 API 실행 위치에 따라 두 프로젝트를 사용한다. 두 환경은 독립적으로 실행할 수 있다. 같은 계정으로 여러 복사본을 열 때는 두 프로젝트 이름이 다른 복사본과 겹치지 않게 폴더 이름을 정한다.
 
 | Compose 프로젝트               | 사용 명령                                               | 종료 시 동작                                                     |
 | ------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -35,7 +35,7 @@ pnpm dev
 
 API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/api/tests/replicas/nginx.conf)는 요청 본문을 1 MiB로 제한한다. [웹 API 프록시의 제한](apps/web/README.md)도 별도로 적용된다.
 
-개발 인프라를 다시 준비하려면 `pnpm -C apps/api run infra:setup`을 실행한다. 중지된 서비스를 시작하고 기존 데이터를 유지한 채 준비 상태를 확인한다. Docker 호스트에서 실행되므로 Dev Container를 닫아도 서비스가 계속 실행될 수 있다.
+[개발 인프라](apps/api/infra/compose.sh)를 다시 준비하려면 `pnpm -C apps/api run infra:setup`을 실행한다. 중지된 서비스를 시작하고 기존 데이터를 유지한 채 준비 상태를 확인한다. Docker 호스트에서 실행되므로 Dev Container를 닫아도 서비스가 계속 실행될 수 있다.
 
 기존 개발 컨테이너와 인프라 설정이 다르면 `infra:setup`은 해당 서비스 이름을 출력하고 중단한다. 예를 들어 Redis 포트를 바꾸려면 컨테이너를 다시 만들어야 하고, 이때 기존 세션이 삭제된다. 데이터를 유지하려면 이전 설정으로 복원한다.
 
@@ -43,7 +43,7 @@ API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/a
 
 ### 빌드한 앱 실행
 
-저장소 루트에서 `pnpm run apps:up`으로 API와 웹을, `pnpm run apps:up api`로 API만 실행한다. 컨테이너는 전용 네트워크에서 실행되고 준비 상태 확인이 끝나면 명령이 종료된다.
+저장소 루트에서 `pnpm run apps:up`을 실행하면 Compose가 인프라, [API](apps/api/compose.yml), [웹](apps/web/compose.yml) 순서로 준비한다. `pnpm run apps:up api`는 웹 설정을 읽지 않고 인프라와 API만 실행한다. 컨테이너는 전용 네트워크에서 실행되고 준비 상태 확인이 끝나면 명령이 종료된다.
 
 > **컨테이너용 데이터 삭제 주의** — `apps:up`으로 실행한 앱과 컨테이너 검사는 같은 프로젝트를 쓴다. 앱을 실행 중이면 검사 전에 `pnpm run apps:down`으로 종료한다. 이 명령과 검사 종료 시 정리 작업은 모두 해당 프로젝트의 컨테이너·네트워크·볼륨을 삭제한다. 개발 인프라는 유지된다.
 

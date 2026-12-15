@@ -106,6 +106,6 @@ run_scenario() {
 if [[ $TEST_NAME == sse-fanout-race ]]; then
     pnpm --filter @mannercode/testing run build
 fi
-source "${WORKSPACE_ROOT:?}/apps/api/infra/compose.sh"
+source "${WORKSPACE_ROOT:?}/tools/compose.sh"
 COMPOSE_FILE+=":${WORKSPACE_ROOT}/apps/api/tests/replicas/compose.yml"
 with_test_stack -- run_scenario
