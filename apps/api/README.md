@@ -49,19 +49,21 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 ## 실행 환경
 
-[API 인프라](infra/compose.yml)에는 MongoDB 복제 세트, Redis 클러스터, S3, NATS, Restate와 API 컨테이너를 정의한다. [실행기](infra/compose.sh)는 [개발 설정](../../README.md#환경-설정)을 읽고 Restate가 실행 중인 API에 연결할 수 있도록 각 환경의 컨테이너 이름과 서비스 포트로 `RESTATE_DEPLOYMENT_URI`를 만든다.
+[공통 인프라](infra/compose.yml)는 MongoDB 복제 세트, Redis 클러스터, S3, NATS와 Restate로 구성한다. 빌드한 앱을 실행할 때만 [API 컨테이너와 전용 네트워크](infra/compose.test.yml)를 추가한다. Restate가 API에 연결할 수 있도록 [실행기](infra/compose.sh)는 개발 중에는 Dev Container 이름을, 컨테이너로 실행할 때는 Compose 서비스 이름을 `RESTATE_DEPLOYMENT_URI`에 사용한다.
 
-개발 명령은 인프라가 준비되면 Dev Container에서 Nest를 감시 모드로 실행한다. 코드 변경으로 Nest가 다시 시작될 때도 인프라는 유지된다. 빌드한 API를 실행하는 `pnpm start`는 환경 변수로 지정한 서비스에 연결한다. [실행 명령](../../README.md#시작하기)
+[Dev Container 시작 시 준비한 인프라](../../README.md#환경-설정)를 개발 서버와 Vitest, Restate 복구 검사가 함께 쓴다. `pnpm dev`는 API 설정을 읽고 Nest를 감시 모드로 실행한다. 코드 변경으로 Nest가 다시 시작되거나 종료되어도 인프라는 유지된다. 빌드한 API를 실행하는 `pnpm start`는 환경 변수로 지정한 서비스에 연결한다.
 
 ## 테스트
 
-[테스트 실행기](infra/compose.sh)는 [테스트 전용 Compose 프로젝트](../../README.md#환경-설정)의 네트워크에서 같은 Dev Container 이미지로 테스트 명령을 실행한다. 개발 서비스와 이름이 같아도 테스트용 서비스에만 연결하기 위해서다. Vitest는 인프라만 띄우고 테스트 안에서 앱을 만든다. Restate 복구 검사는 Restate만 시작한다.
+Vitest는 Dev Container에서 테스트마다 Nest 앱을 만든다. Restate 복구 검사는 같은 네트워크에서 임시 workflow를 등록하고 [개발용 Restate를 재시작해 복구를 확인한다](infra/tests/restate-journal-recovery.test.js).
+
+API 문서 예제, 복제본 검증과 웹 E2E는 [빌드한 앱을 실행하는 프로젝트](../../README.md#빌드한-앱-실행)를 쓴다. 개발 서비스와 이름이 같아도 해당 API와 인프라에만 연결되도록 검사 명령도 같은 전용 네트워크에서 실행한다.
 
 [복제본 검증](tests/replicas/compose.yml)은 API 설정을 재사용하고 Nginx를 통해 여러 복제본에 요청을 보낸다. `race`는 동시 요청과 장애 복구를 확인하고 `benchmark`는 k6로 사용자 API의 처리량과 지연 시간을 측정한다. [실행과 검증](../../README.md#실행과-검증)
 
 API 동작은 `src/__tests__/`의 Vitest 통합 테스트에 작성한다. `#test-helpers`의 `createAppTestContext()`로 실제 Nest 앱과 인프라를 연결하고 `afterEach`에서 `fix.teardown()`으로 닫는다. [테스트 앱](src/__tests__/helpers/create-app-test-context.ts) · [테스트 작성 규칙과 예제](../../AGENTS.md#테스트는-한-행동의-결과를-검증한다)
 
-[Vitest 초기화](vitest.setup.ts)에서 앱 모듈을 불러오기 전에 워커별 DB와 버킷을 지정하고, 각 테스트를 시작할 때 `PROJECT_ID`를 지정한다. 자원 이름은 주입된 설정에서 얻는다. [Compose](infra/compose.s3.yml)에 워커별 DNS 별칭이 없으므로 Vitest에서는 S3 주소의 경로에 버킷 이름을 넣는다.
+[Vitest 초기화](vitest.setup.ts)에서 앱 모듈을 불러오기 전에 워커별 DB와 버킷을 지정하고, 각 테스트를 시작할 때 `PROJECT_ID`를 지정한다. [전역 설정](vitest.global.ts)은 개발용 DB·버킷·프로젝트 ID가 [테스트 정리 범위](src/__tests__/helpers/resources.ts)와 겹치면 실행을 중단한다. [Compose](infra/compose.s3.yml)에 워커별 DNS 별칭이 없으므로 Vitest에서는 S3 주소의 경로에 버킷 이름을 넣는다.
 
 가입한 비밀번호로 로그인할 수 있는지는 두 HTTP 요청으로 검증한다. [사용자 통합 테스트](src/__tests__/core/users.spec.ts)
 

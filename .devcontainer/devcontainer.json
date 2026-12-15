@@ -64,7 +64,7 @@
             "curl -fsSL https://chatgpt.com/codex/install.sh | sh"
         ]
     },
-    "postStartCommand": "pnpm install --frozen-lockfile",
+    "postStartCommand": "pnpm install --frozen-lockfile && pnpm -C apps/api run infra:setup",
     "waitFor": "postStartCommand",
     "customizations": {
         "vscode": {

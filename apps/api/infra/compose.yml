@@ -20,33 +20,7 @@ services:
             nats: { condition: service_healthy }
         command: ['true']
 
-    api:
-        depends_on:
-            infra-setup: { condition: service_completed_successfully }
-        build:
-            context: ${WORKSPACE_ROOT:?}
-            dockerfile: apps/api/Dockerfile
-        env_file:
-            - path: ${WORKSPACE_ROOT:?}/apps/api/infra/.env.infra
-              format: raw
-            - path: ${WORKSPACE_ROOT:?}/apps/api/infra/.env.api
-              format: raw
-        environment:
-            NODE_ENV: production
-            PROJECT_ID: ${PROJECT_ID:?}
-            API_PORT: ${API_PORT:?}
-            S3_ENDPOINT: ${S3_ENDPOINT:?}
-            S3_BUCKET: ${S3_BUCKET:?}
-            RESTATE_DEPLOYMENT_URI: http://api:${RESTATE_SERVICE_PORT:?}
-        logging: { driver: json-file, options: { max-size: '10m', max-file: '3' } }
-        healthcheck:
-            test: 'curl -fsS http://localhost:$${API_PORT:?}/health'
-            interval: 10s
-            timeout: 5s
-            retries: 5
-            start_period: 10s
-
-# 개발은 Dev Container의 네트워크를, 테스트는 실행기가 만든 전용 네트워크를 사용한다.
+# 개발 서버와 Vitest, Restate 복구 검사는 Dev Container의 네트워크를 공유한다.
 networks:
     default:
         name: ${COMPOSE_PROJECT_NAME:?}
