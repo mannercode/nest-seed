@@ -9,7 +9,7 @@ include:
 
 services:
     # 초기화가 끝난 인프라에 API만 다시 띄울 수 있도록 두 서비스는 독립적으로 실행한다.
-    infra-setup:
+    infra:
         extends: { file: ./infra/compose.common.yml, service: common-options }
         image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
         depends_on:

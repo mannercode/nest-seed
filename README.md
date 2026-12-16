@@ -4,7 +4,7 @@ NestJS 백엔드 프로젝트를 시작하기 위한 템플릿이다. Next.js �
 
 ## 시작하기
 
-Docker 호스트의 저장소를 VS Code Remote SSH로 열고 `Reopen in Container`를 실행한다. [Dev Container](.devcontainer/devcontainer.json)가 시작할 때마다 의존성을 설치하고 [개발 인프라](#개발-인프라-실행과-종료)를 새로 만든다. 이때 기존 개발 데이터는 삭제된다. 준비가 끝나면 저장소 루트에서 다음 명령으로 API와 웹을 함께 시작한다.
+Docker 호스트의 저장소를 VS Code Remote SSH로 열고 `Reopen in Container`를 실행한다. [Dev Container](.devcontainer/devcontainer.json)가 시작할 때마다 의존성을 설치하고 [개발 인프라](#개발-인프라-실행과-종료)를 준비한다. 준비가 끝나면 저장소 루트에서 다음 명령으로 API와 웹을 함께 시작한다.
 
 ```bash
 pnpm dev
@@ -31,7 +31,7 @@ pnpm dev
 - [API 설정](apps/api/infra/.env.api)에서 인증과 로그 등을 설정한다.
 - [웹 설정](apps/web/.env.web)에서 웹 서버와 웹 E2E가 공유하는 `WEB_PORT`를 지정한다.
 
-`--env-file`로 읽는 파일에는 따옴표나 변수 참조 없이 `KEY=value`로 적는다. **설정 파일이 바뀌면 VS Code에서 `Dev Containers: Rebuild Container`를 실행한다.** 이때 개발 인프라를 다시 만들고 기존 개발 데이터를 삭제한다. 재생성 전에는 Dev Container에 이전 값이 남아 [API 컨테이너](apps/api/compose.yml)가 파일에서 읽은 값과 달라질 수 있다.
+`--env-file`로 읽는 파일에는 따옴표나 변수 참조 없이 `KEY=value`로 적는다. **설정 파일이 바뀌면 VS Code에서 `Dev Containers: Rebuild Container`를 실행한다.** 재생성 전에는 Dev Container에 이전 값이 남아 [API 컨테이너](apps/api/compose.yml)가 파일에서 읽은 값과 달라질 수 있다.
 
 API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/api/tests/replicas/nginx.conf)는 요청 본문을 1 MiB로 제한한다. [웹 API 프록시의 제한](apps/web/README.md)도 별도로 적용된다.
 
@@ -39,12 +39,10 @@ API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/a
 
 [Dev Container](.devcontainer/devcontainer.json)가 시작할 때 `infra:up`을 실행한다. 이후 개발 서버와 API 컨테이너, 각 검사는 이 인프라를 계속 사용한다. Docker 호스트에서 실행되므로 Dev Container를 닫아도 인프라가 남을 수 있다.
 
-**아래 두 명령은 모두 현재 프로젝트의 API와 인프라 컨테이너, 볼륨을 삭제한다.** Dev Container가 연결된 네트워크는 유지한다.
-
-| 명령                              | 결과                                                              |
-| --------------------------------- | ----------------------------------------------------------------- |
-| `pnpm -C apps/api run infra:up`   | 새 인프라를 시작하고 초기화와 서비스 준비가 끝날 때까지 기다린다. |
-| `pnpm -C apps/api run infra:down` | 개발 인프라를 종료한다. 다시 사용하려면 `infra:up`을 실행한다.    |
+| 명령                              | 결과                                                                                                    |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `pnpm -C apps/api run infra:up`   | 인프라를 시작하고 준비가 끝날 때까지 기다린다. 실행 중인 서비스는 재사용한다.                           |
+| `pnpm -C apps/api run infra:down` | **현재 프로젝트의 API와 인프라 컨테이너, 볼륨을 삭제한다.** Dev Container가 연결된 네트워크는 유지한다. |
 
 ### 빌드한 앱 실행
 
@@ -57,7 +55,7 @@ API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/a
 | API                       | `pnpm -C apps/api run api:up` | `pnpm -C apps/api run api:down` |
 | 실행 중인 API에 연결할 웹 | `pnpm -C apps/web run up`     | `pnpm -C apps/web run down`     |
 
-> **개발 데이터 공유** — API 문서 예제, 웹 E2E, 경합 테스트와 벤치마크가 만든 계정과 파일은 개발 DB와 S3 버킷에 남을 수 있다. `infra:up`과 `infra:down`은 이 데이터를 개발 데이터와 함께 삭제한다.
+> **개발 데이터 공유** — API 문서 예제, 웹 E2E, 경합 테스트와 벤치마크가 만든 계정과 파일은 개발 DB와 S3 버킷에 남을 수 있다.
 
 `apps:up`과 컨테이너 검사는 같은 서비스 이름을 쓰므로 검사 전에 `pnpm run apps:down`으로 앱을 종료한다. `apps:up`이 실패하거나 검사를 중단한 뒤 API 컨테이너가 남았을 때도 이 명령으로 정리한다. 각 검사 실행기는 준비나 검증에 실패해도 검사에 사용한 컨테이너만 정리하고 인프라는 계속 실행한다. 검사와 정리 중 하나라도 실패하면 명령이 실패한다.
 
