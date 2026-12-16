@@ -36,7 +36,7 @@
         "project-network": [
             "sh",
             "-ec",
-            ": \"${USER:?}\"; docker network inspect \"$1\" >/dev/null 2>&1 || docker network create \"$1\"",
+            "docker network inspect \"$1\" >/dev/null 2>&1 || docker network create \"$1\"",
             "project-network",
             "${localEnv:USER}-${localWorkspaceFolderBasename}"
         ],
