@@ -8,12 +8,12 @@ docs_dir=$(mktemp -d)
 cleanup() {
     local result=$?
     rm -r -- "$docs_dir" || result=1
-    pnpm run down || result=1
+    pnpm run api:down || result=1
     exit "$result"
 }
 trap cleanup EXIT
 
-pnpm run up
+pnpm run api:up
 env -u API_PORT bash api-docs/run.sh "$api_address"
 
 check_failed_spec() {

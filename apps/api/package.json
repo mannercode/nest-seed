@@ -9,13 +9,12 @@
         "dev": "nest start --watch",
         "dev:server": "pnpm dev",
         "start": "node --enable-source-maps _output/dist/index.js",
-        "infra:compose": "docker compose -f infra/compose.yml",
-        "infra:up": "run-s infra:down infra:init",
-        "infra:down": "pnpm run infra:compose down --volumes --remove-orphans --timeout 0",
-        "infra:init": "pnpm run infra:compose run --rm -T infra-setup || (pnpm run infra:down; exit 1)",
-        "compose": "docker compose -f compose.yml",
-        "up": "pnpm run compose up -d --build --wait api",
-        "down": "pnpm run compose down --volumes --rmi local",
+        "infra:up": "pnpm run infra:down && (run-s infra:init infra:rm || (pnpm run infra:down; exit 1))",
+        "infra:down": "docker compose down --volumes --remove-orphans --timeout 0",
+        "infra:init": "docker compose run --rm -T infra-setup",
+        "infra:rm": "docker compose rm -fv mongo-setup redis-setup s3-setup",
+        "api:up": "docker compose up -d --build --wait api",
+        "api:down": "docker compose down --rmi local api",
         "test": "run-s test:**",
         "test:vitest": "vitest run --coverage",
         "test:api-docs": "bash tests/test-api-docs.sh",
@@ -26,7 +25,7 @@
         "race": "bash tests/replicas/race/run.sh",
         "benchmark": "bash tests/replicas/benchmark/run.sh",
         "replicas:compose": "docker compose -f compose.yml -f tests/replicas/compose.yml",
-        "replicas:cleanup": "pnpm run replicas:compose down --volumes --remove-orphans --rmi local --timeout 0"
+        "replicas:cleanup": "pnpm run replicas:compose down --rmi local --timeout 0 nginx replica-api"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "3.1189.0",

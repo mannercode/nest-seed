@@ -185,7 +185,7 @@ async function unregisterEndpoint(deploymentUrl) {
 
 function findRestateContainer() {
     const containerId = execFileSync('docker', ['compose', 'ps', '-q', 'restate'], {
-        cwd: join(requiredEnvironment('WORKSPACE_ROOT'), 'apps/api/infra'),
+        cwd: join(requiredEnvironment('WORKSPACE_ROOT'), 'apps/api'),
         encoding: 'utf8'
     }).trim()
     if (!containerId) throw new Error('Restate container is not running.')

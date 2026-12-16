@@ -41,7 +41,7 @@ dump_diagnostics() {
     # 상태 조회가 남기는 로그에 실패 직전 기록이 밀리지 않도록 기존 로그를 먼저 수집한다.
     for service in mongo1 mongo2 mongo3; do
         echo "--- MongoDB diagnostics: ${service} ---"
-        timeout --kill-after=2s 10s pnpm -C "${WORKSPACE_ROOT:?}/apps/api" run infra:compose \
+        timeout --kill-after=2s 10s "${compose[@]}" \
             exec -T "${service}" mongosh \
             'mongodb://localhost:27017/?directConnection=true&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000&socketTimeoutMS=5000' \
             --quiet --eval '

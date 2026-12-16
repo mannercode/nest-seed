@@ -1,6 +1,25 @@
-name: ${COMPOSE_PROJ_NAME:?}-api
+name: ${COMPOSE_PROJ_NAME:?}
+
+include:
+    - ./infra/compose.mongo.yml
+    - ./infra/compose.redis.yml
+    - ./infra/compose.s3.yml
+    - ./infra/compose.nats.yml
+    - ./infra/compose.restate.yml
 
 services:
+    # 초기화가 끝난 인프라에 API만 다시 띄울 수 있도록 두 서비스는 독립적으로 실행한다.
+    infra-setup:
+        extends: { file: ./infra/compose.common.yml, service: common-options }
+        image: alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+        depends_on:
+            mongo-setup: { condition: service_completed_successfully }
+            redis-setup: { condition: service_completed_successfully }
+            s3-setup: { condition: service_completed_successfully }
+            nats: { condition: service_healthy }
+            restate: { condition: service_healthy }
+        command: ['true']
+
     api:
         build:
             context: ${WORKSPACE_ROOT:?}
@@ -25,6 +44,7 @@ services:
             retries: 5
             start_period: 10s
 
+# 개발 서버와 Vitest, Restate 복구 검사는 Dev Container의 네트워크를 공유한다.
 networks:
     default:
         name: ${COMPOSE_PROJ_NAME:?}

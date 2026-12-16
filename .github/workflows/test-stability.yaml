@@ -19,22 +19,52 @@ jobs:
                       command: pnpm -r --filter './libs/**' --fail-if-no-match run test --coverage.enabled=false
                     - name: api
                       repeat: 30
-                      setup: pnpm run pretest
+                      setup: |
+                          pnpm run pretest
+                          cd apps/api
+                          running_ids() {
+                              services=$(docker compose ps -a --format json) || return 1
+                              jq -se 'select(length > 0 and all(.State == "running")) | map(.ID) | sort' <<<"$services"
+                          }
+                          infra=$(running_ids)
                       command: |
-                          pnpm -C apps/api run test:vitest --coverage.enabled=false
-                          pnpm -C apps/api run test:api-docs
+                          pnpm run test:vitest --coverage.enabled=false
+                          pnpm run test:api-docs
+                          remaining=$(running_ids)
+                          if [[ $remaining != "$infra" ]]; then
+                              echo 'API 검사 후 실행 중인 컨테이너가 검사 전과 다릅니다.' >&2
+                              exit 1
+                          fi
                     - name: infra
                       repeat: 25
-                      command: |
-                          pnpm -C apps/api run infra:up
+                      setup: |
+                          cd apps/api
                           project="label=com.docker.compose.project=${COMPOSE_PROJ_NAME:?}"
-                          services=$(pnpm -C apps/api run infra:compose ps -a --format json)
+                          trap 'pnpm run infra:down || exit 1' EXIT
+                          pnpm run infra:down
+                          pnpm run infra:init
+                          services=$(docker compose ps -a --format json)
                           jq -se '
                               map(select(.Service | endswith("-setup"))) |
                               (map(.Service) | sort) == ["mongo-setup", "redis-setup", "s3-setup"] and
                               all(.State == "exited" and .ExitCode == 0)
                           ' <<<"$services"
-                          pnpm -C apps/api run infra:down
+                          mongo=$(docker compose ps -aq mongo-setup)
+                          mounts=$(docker inspect --format '{{json .Mounts}}' "$mongo")
+                          volumes=$(jq -er '.[] | select(.Type == "volume") | .Name' <<<"$mounts")
+                          pnpm run infra:rm
+                          for volume in $volumes; do
+                              remaining=$(docker volume ls -q --filter "name=$volume")
+                              test -z "$remaining"
+                          done
+                      command: |
+                          pnpm run infra:up
+                          services=$(docker compose ps -a --format json)
+                          jq -se '
+                              (map(.Service) | sort) == ["mongo1", "mongo2", "mongo3", "nats", "redis1", "redis2", "redis3", "restate", "s3"] and
+                              all(.State == "running" and .Health == "healthy")
+                          ' <<<"$services"
+                          pnpm run infra:down
                           containers=$(docker ps -aq --filter "$project")
                           volumes=$(docker volume ls -q --filter "$project")
                           if [[ -n $containers || -n $volumes ]]; then

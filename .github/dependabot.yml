@@ -76,6 +76,7 @@ updates:
     - package-ecosystem: docker-compose
       directories:
           - '/apps/web/tests'
+          - '/apps/api'
           - '/apps/api/infra'
           - '/apps/api/tests/replicas'
           - '/apps/web'

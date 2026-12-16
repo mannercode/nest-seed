@@ -6,7 +6,7 @@ compose=(pnpm -C "${WORKSPACE_ROOT:?}/apps/api" run replicas:compose)
 
 run_benchmark() {
     local SERVER_URL="http://nginx" OUTPUT_DIR HTML_REPORT JSON_SUMMARY
-    local dirty commit changes engine containers infra_containers images k6_image
+    local dirty commit changes engine containers images k6_image
     local -a k6_arguments
     OUTPUT_DIR="_output/$(date '+%Y%m%d-%H%M%S')"
     HTML_REPORT="${OUTPUT_DIR}/report.html"
@@ -25,8 +25,7 @@ run_benchmark() {
         echo 'No running benchmark services' >&2
         exit 1
     fi
-    infra_containers=$(pnpm -C "${WORKSPACE_ROOT:?}/apps/api" run infra:compose ps -q)
-    images=$(printf '%s\n' "$containers" "$infra_containers" |
+    images=$(printf '%s\n' "$containers" |
         xargs docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}} {{.Image}}' | sort)
     k6_image=$("${compose[@]}" config --images k6)
 
