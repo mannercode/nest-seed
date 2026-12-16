@@ -2,36 +2,12 @@
     "name": "${containerWorkspaceFolderBasename}",
     "build": { "dockerfile": "Dockerfile", "context": "${localWorkspaceFolder}" },
     "features": {
-        "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+        "ghcr.io/devcontainers/features/docker-outside-of-docker:1.11.0": {
             "moby": false,
             "dockerDashComposeVersion": "none"
         },
         "ghcr.io/devcontainers/features/github-cli": {}
     },
-    "runArgs": [
-        "--env-file",
-        "${localWorkspaceFolder}/apps/api/infra/.env.infra",
-        "--env-file",
-        "${localWorkspaceFolder}/apps/api/infra/.env.api",
-        "--env-file",
-        "${localWorkspaceFolder}/apps/web/.env.web",
-        // 같은 Docker 호스트에서 한 사용자가 여러 복사본을 동시에 열 때는 컨테이너와 네트워크 이름이 겹치지 않도록 폴더명을 다르게 둔다.
-        "--name=${localEnv:USER}-${localWorkspaceFolderBasename}",
-        "--network=${localEnv:USER}-${localWorkspaceFolderBasename}"
-    ],
-    "remoteUser": "node",
-    "containerEnv": {
-        "WORKSPACE_ROOT": "${containerWorkspaceFolder}",
-        "COMPOSE_PROJ_NAME": "${localEnv:USER}-${localWorkspaceFolderBasename}"
-    },
-    // 호스트 Docker가 bind mount의 원본 경로를 해석하므로 WORKSPACE_ROOT가 양쪽에서 같은 절대 경로를 가리키게 한다.
-    "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
-    "workspaceFolder": "${localWorkspaceFolder}",
-    "mounts": [
-        "source=${localEnv:HOME}/.codex/${localWorkspaceFolderBasename},target=/home/node/.codex,type=bind",
-        "source=${localEnv:HOME}/.codex,target=/home/node/.codex-shared,type=bind",
-        "source=${localEnv:HOME}/.config/gh,target=/home/node/.config/gh,type=bind"
-    ],
     "initializeCommand": {
         "project-network": "network='${localEnv:USER}-${localWorkspaceFolderBasename}'; docker network inspect \"$network\" >/dev/null 2>&1 || docker network create \"$network\"",
         "codex": [
@@ -42,6 +18,29 @@
         ],
         "github": "mkdir -p ${localEnv:HOME}/.config/gh"
     },
+    "runArgs": [
+        "--env-file",
+        "${localWorkspaceFolder}/apps/api/infra/.env.infra",
+        "--env-file",
+        "${localWorkspaceFolder}/apps/api/infra/.env.api",
+        "--env-file",
+        "${localWorkspaceFolder}/apps/web/.env.web",
+        "--name=${localEnv:USER}-${localWorkspaceFolderBasename}",
+        "--network=${localEnv:USER}-${localWorkspaceFolderBasename}"
+    ],
+    "containerEnv": {
+        "WORKSPACE_ROOT": "${containerWorkspaceFolder}",
+        "COMPOSE_PROJ_NAME": "${localEnv:USER}-${localWorkspaceFolderBasename}"
+    },
+    "remoteUser": "node",
+    // 호스트 Docker가 bind mount의 원본 경로를 해석하므로 WORKSPACE_ROOT가 양쪽에서 같은 절대 경로를 가리키게 한다.
+    "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
+    "workspaceFolder": "${localWorkspaceFolder}",
+    "mounts": [
+        "source=${localEnv:HOME}/.codex/${localWorkspaceFolderBasename},target=/home/node/.codex,type=bind",
+        "source=${localEnv:HOME}/.codex,target=/home/node/.codex-shared,type=bind",
+        "source=${localEnv:HOME}/.config/gh,target=/home/node/.config/gh,type=bind"
+    ],
     "postCreateCommand": {
         "codex-config": [
             "ln",
