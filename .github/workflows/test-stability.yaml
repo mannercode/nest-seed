@@ -57,6 +57,14 @@ jobs:
                               remaining=$(docker volume ls -q --filter "name=$volume")
                               test -z "$remaining"
                           done
+                          if S3_BUCKET='invalid bucket' pnpm run infra:up; then
+                              exit 1
+                          fi
+                          services=$(docker compose ps -a --format json s3 s3-setup)
+                          jq -se '
+                              any(.Service == "s3" and .State == "running") and
+                              any(.Service == "s3-setup" and .State == "exited" and .ExitCode != 0)
+                          ' <<<"$services"
                       command: |
                           pnpm run infra:up
                           services=$(docker compose ps -a --format json)

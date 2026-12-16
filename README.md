@@ -46,8 +46,6 @@ API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/a
 | `pnpm -C apps/api run infra:up`   | 새 인프라를 시작하고 초기화와 서비스 준비가 끝날 때까지 기다린다. |
 | `pnpm -C apps/api run infra:down` | 개발 인프라를 종료한다. 다시 사용하려면 `infra:up`을 실행한다.    |
 
-`infra:up`은 초기화가 끝나면 MongoDB·Redis·S3 초기화 컨테이너와 그 익명 볼륨을 바로 삭제한다. 초기화나 초기화 컨테이너 정리에 실패하면 개발 인프라를 내리고 종료 코드 1을 반환한다.
-
 ### 빌드한 앱 실행
 
 [API](apps/api/compose.yml)와 [웹](apps/web/compose.yml) 컨테이너는 Dev Container의 네트워크와 [개발 인프라](#개발-인프라-실행과-종료)를 공유한다. 인프라를 내렸다면 먼저 `pnpm -C apps/api run infra:up`을 실행한다.
