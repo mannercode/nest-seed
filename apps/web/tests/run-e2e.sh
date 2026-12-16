@@ -6,4 +6,4 @@ cd -- "$(dirname -- "$0")"
 PLAYWRIGHT_VERSION=$(node -p "require('@playwright/test/package.json').version")
 export PLAYWRIGHT_VERSION
 export TEST_COMPOSE_FILE="$PWD/compose.e2e.yml"
-exec pnpm -C "${WORKSPACE_ROOT:?}" run apps:check --use-aliases e2e "$@"
+exec pnpm -C "${WORKSPACE_ROOT:?}/apps/api" run apps:check --use-aliases e2e "$@"

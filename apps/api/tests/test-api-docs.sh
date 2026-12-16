@@ -5,7 +5,7 @@ if (($# > 1)) || { (($# == 1)) && [[ $1 != --runner-only ]]; }; then
     echo '사용법: bash tests/test-api-docs.sh [--runner-only]' >&2
     exit 2
 fi
-cd -- "${WORKSPACE_ROOT:?}"
+cd -- "${WORKSPACE_ROOT:?}/apps/api"
 
 check_failed_spec() {
     local api_address=$1 expected_exit=$2 failed=$3 summary=$4
@@ -37,14 +37,14 @@ check_runner() (
     trap cleanup_runner EXIT
 
     # 임시 서버가 수신을 시작한 뒤 주소를 읽고, 표준 입력을 닫아 서버를 종료한다.
-    coproc SERVER { exec node apps/api/tests/api-docs-server.js; }
+    coproc SERVER { exec node tests/api-docs-server.js; }
     server_pid=$SERVER_PID
     server_input=${SERVER[1]}
     read -r api_address <&"${SERVER[0]}"
 
     mkdir "${docs_dir}/specs"
-    cp apps/api/api-docs/{run.sh,common.fixture} "${docs_dir}/"
-    cp apps/api/api-docs/specs/health.spec "${docs_dir}/specs/"
+    cp api-docs/{run.sh,common.fixture} "${docs_dir}/"
+    cp api-docs/specs/health.spec "${docs_dir}/specs/"
     output=$(bash "${docs_dir}/run.sh" "$api_address/disconnect" 2>&1) || status=$?
     if ((status != 1)) || [[ $output != *'curl 종료 코드'* ]]; then
         printf '%s\n' "$output" >&2
@@ -83,5 +83,5 @@ check_runner
 if (($#)); then exit 0; fi
 CLIENT_IMAGE=$(docker inspect --format '{{.Image}}' "${COMPOSE_PROJECT_NAME:?}")
 export CLIENT_IMAGE
-export TEST_COMPOSE_FILE="$WORKSPACE_ROOT/apps/api/tests/compose.yml"
+export TEST_COMPOSE_FILE="$PWD/tests/compose.yml"
 exec pnpm run apps:check api-docs
