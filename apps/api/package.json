@@ -5,7 +5,7 @@
     "type": "module",
     "scripts": {
         "build": "nest build -b rspack --rspackPath rspack.config.cjs",
-        "predev": "pnpm --filter-prod 'api^...' --fail-if-no-match run build",
+        "predev": "pnpm --filter-prod 'api^...' run build",
         "dev": "bash infra/compose.sh dev nest start --watch",
         "dev:server": "pnpm dev",
         "start": "node --enable-source-maps _output/dist/index.js",
