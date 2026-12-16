@@ -7,9 +7,9 @@
         "build": "next build",
         "dev": "next dev -p \"${WEB_PORT:?}\"",
         "start": "next start -p \"${WEB_PORT:?}\"",
-        "compose": "COMPOSE_IGNORE_ORPHANS=true docker compose -p \"${APPS_PROJECT:?}\" -f compose.yml",
+        "compose": "docker compose -p \"${APPS_PROJECT:?}-web\" -f compose.yml",
         "up": "pnpm run compose up -d --build --wait web",
-        "down": "pnpm run compose down --volumes --rmi local web",
+        "down": "pnpm run compose down --volumes --rmi local",
         "test": "bash tests/run-e2e.sh",
         "lint": "next typegen && tsc --noEmit"
     },

@@ -57,7 +57,7 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 Vitest는 Dev Container에서 테스트마다 Nest 앱을 만든다. Restate 복구 검사는 같은 네트워크에서 임시 workflow를 등록하고 [개발용 Restate를 재시작해 복구를 확인한다](infra/tests/restate-journal-recovery.test.js).
 
-[API 문서 예제와 복제본 검증](tests/compose.yml), 웹 E2E는 [빌드한 앱을 실행하는 프로젝트](../../README.md#빌드한-앱-실행)를 쓴다. 개발 서비스와 이름이 같아도 해당 API와 인프라에만 연결되도록 Compose가 서비스 준비 상태를 확인한 뒤 같은 전용 네트워크에서 검사 컨테이너를 실행한다.
+[API 문서 예제와 복제본 검증](tests/compose.yml), 웹 E2E는 [빌드한 API를 실행하는 프로젝트](../../README.md#빌드한-앱-실행)를 쓴다. 개발 서비스와 이름이 같아도 해당 API와 인프라에만 연결되도록 Compose가 서비스 준비 상태를 확인한 뒤 같은 전용 네트워크에서 검사 컨테이너를 실행한다.
 
 [복제본 검증](tests/replicas/compose.yml)은 API 설정을 재사용하고 Nginx를 통해 여러 복제본에 요청을 보낸다. `race`는 동시 요청과 장애 복구를 확인하고 `benchmark`는 k6로 사용자 API의 처리량과 지연 시간을 측정한다. [실행과 검증](../../README.md#실행과-검증)
 
