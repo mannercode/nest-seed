@@ -21,12 +21,11 @@
     "remoteUser": "node",
     "containerEnv": {
         "WORKSPACE_ROOT": "${containerWorkspaceFolder}",
-        "COMPOSE_PROJECT_NAME": "${localEnv:USER}-${localWorkspaceFolderBasename}",
-        "APPS_PROJECT": "${localEnv:USER}-${localWorkspaceFolderBasename}-test",
+        "COMPOSE_PROJ_NAME": "${localEnv:USER}-${localWorkspaceFolderBasename}",
         "WEB_PORT": "3200"
     },
     "remoteEnv": {
-        "RESTATE_DEPLOYMENT_URI": "http://${containerEnv:COMPOSE_PROJECT_NAME}:${containerEnv:RESTATE_SERVICE_PORT}"
+        "RESTATE_DEPLOYMENT_URI": "http://${containerEnv:COMPOSE_PROJ_NAME}:${containerEnv:RESTATE_SERVICE_PORT}"
     },
     // 호스트 Docker가 bind mount의 원본 경로를 해석하므로 WORKSPACE_ROOT가 양쪽에서 같은 절대 경로를 가리키게 한다.
     "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",

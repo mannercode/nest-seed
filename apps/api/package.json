@@ -16,7 +16,7 @@
         "infra:init": "pnpm run infra:compose run --rm -T infra-setup && pnpm run infra:compose rm -fv mongo-setup redis-setup s3-setup",
         "infra:logs": "timeout 10s pnpm run infra:compose ps -a; timeout 30s pnpm run infra:compose logs --tail 50",
         "infra:failed": "pnpm run infra:logs; pnpm run infra:down; exit 1",
-        "compose": "pnpm run infra:compose -p \"${APPS_PROJECT:?}\" -f compose.yml",
+        "compose": "pnpm run infra:compose -f compose.yml",
         "up": "pnpm run compose up -d --build --wait api",
         "down": "pnpm run compose down --volumes --rmi local",
         "apps:check": "run-s -c 'apps:run {@}' apps:cleanup --",

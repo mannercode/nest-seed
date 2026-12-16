@@ -1,4 +1,4 @@
-name: ${COMPOSE_PROJECT_NAME:?}
+name: ${COMPOSE_PROJ_NAME:?}
 
 include:
     - ./compose.mongo.yml
@@ -23,5 +23,5 @@ services:
 # 개발 서버와 Vitest, Restate 복구 검사는 Dev Container의 네트워크를 공유한다.
 networks:
     default:
-        name: ${COMPOSE_PROJECT_NAME:?}
+        name: ${COMPOSE_PROJ_NAME:?}
         external: true

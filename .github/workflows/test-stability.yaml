@@ -27,7 +27,7 @@ jobs:
                       repeat: 25
                       command: |
                           pnpm -C apps/api run infra:up
-                          project="label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:?}"
+                          project="label=com.docker.compose.project=${COMPOSE_PROJ_NAME:?}"
                           services=$(docker ps -a --filter "$project" --format '{{.Label "com.docker.compose.service"}}')
                           if grep -- '-setup$' <<<"$services"; then
                               echo '초기화 컨테이너가 남아 있습니다.' >&2

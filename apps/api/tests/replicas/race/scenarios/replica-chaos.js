@@ -20,7 +20,7 @@ function sleep(ms) {
 }
 
 function dockerReplicaIds() {
-    const out = execSync('docker compose -p "${APPS_PROJECT:?}" ps -q replica-api', {
+    const out = execSync('docker compose -p "${COMPOSE_PROJECT_NAME:?}" ps -q replica-api', {
         encoding: 'utf8'
     }).trim()
     return out ? out.split('\n') : []

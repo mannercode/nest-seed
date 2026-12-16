@@ -1,3 +1,5 @@
+name: ${COMPOSE_PROJ_NAME:?}-web
+
 services:
     web:
         build:
@@ -24,5 +26,5 @@ services:
 
 networks:
     default:
-        name: ${APPS_PROJECT:?}
+        name: ${COMPOSE_PROJ_NAME:?}-api
         external: true

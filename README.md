@@ -16,13 +16,13 @@ pnpm dev
 
 ### 환경 설정
 
-[Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJECT_NAME`에 `<호스트 계정>-<저장소 폴더>`를, `APPS_PROJECT`에 `<호스트 계정>-<저장소 폴더>-test`를 설정한다. 같은 계정으로 여러 복사본을 열 때는 Compose 프로젝트 이름이 서로 겹치지 않게 폴더 이름을 정한다.
+[Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJ_NAME`을 `<호스트 계정>-<저장소 폴더>`로 설정한다. Docker의 `COMPOSE_PROJECT_NAME`은 각 Compose 파일의 `name`보다 우선하므로 Dev Container에서 설정하지 않는다. 같은 계정으로 여러 복사본을 열 때는 Compose 프로젝트 이름이 서로 겹치지 않게 폴더 이름을 정한다.
 
-| Compose 프로젝트          | 사용 범위                                                              | 종료 시 동작                                                    |
-| ------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `${COMPOSE_PROJECT_NAME}` | `dev`, API의 `test:vitest`, `test:restate`                             | 서버·검사 종료 후에도 실행하며 `infra:down`으로 삭제한다.       |
-| `${APPS_PROJECT}`         | `apps:up`의 API와 인프라, `test:api-docs`, `race`, `benchmark`, 웹 E2E | API를 내리거나 검사가 끝나면 컨테이너·네트워크·볼륨을 삭제한다. |
-| `${APPS_PROJECT}-web`     | `apps:up`의 웹                                                         | 웹만 내리면 API와 인프라, 네트워크는 유지된다.                  |
+| Compose 프로젝트           | 사용 범위                                                              | 종료 시 동작                                                    |
+| -------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `${COMPOSE_PROJ_NAME}`     | `dev`, API의 `test:vitest`, `test:restate`                             | 서버·검사 종료 후에도 실행하며 `infra:down`으로 삭제한다.       |
+| `${COMPOSE_PROJ_NAME}-api` | `apps:up`의 API와 인프라, `test:api-docs`, `race`, `benchmark`, 웹 E2E | API를 내리거나 검사가 끝나면 컨테이너·네트워크·볼륨을 삭제한다. |
+| `${COMPOSE_PROJ_NAME}-web` | `apps:up`의 웹                                                         | 웹만 내리면 API와 인프라, 네트워크는 유지된다.                  |
 
 [Codex CLI](.devcontainer/devcontainer.json)는 Dev Container를 새로 만들 때 한 번 설치한다. 컨테이너를 다시 만들어도 설정과 인증 정보, 스킬을 유지하도록 Docker 호스트의 `~/.codex`에서 연결한다.
 
@@ -50,7 +50,7 @@ API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/a
 
 개발 환경과 빌드한 앱을 동시에 실행해도 `mongo1`, `s3` 같은 서비스 이름이 각 환경의 컨테이너만 가리키도록 네트워크를 분리한다.
 
-저장소 루트에서 `pnpm run apps:up`을 실행하면 [API 프로젝트](apps/api/compose.yml)가 `${APPS_PROJECT}` 네트워크를 만들고 인프라와 API를 시작한다. API가 준비되면 [웹 프로젝트](apps/web/compose.yml)가 이 네트워크에 연결된다. `pnpm run apps:down`은 웹부터 역순으로 종료한다.
+저장소 루트에서 `pnpm run apps:up`을 실행하면 [API 프로젝트](apps/api/compose.yml)가 `${COMPOSE_PROJ_NAME}-api` 네트워크를 만들고 인프라와 API를 시작한다. API가 준비되면 [웹 프로젝트](apps/web/compose.yml)가 이 네트워크에 연결된다. `pnpm run apps:down`은 웹부터 역순으로 종료한다.
 
 | 대상                      | 실행                      | 종료                        |
 | ------------------------- | ------------------------- | --------------------------- |

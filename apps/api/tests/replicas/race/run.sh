@@ -89,7 +89,7 @@ if [[ ${1-} != --run ]]; then
     if [[ $TEST_NAME == sse-fanout-race ]]; then
         pnpm --filter @mannercode/testing run build
     fi
-    CLIENT_IMAGE=$(docker inspect --format '{{.Image}}' "${COMPOSE_PROJECT_NAME:?}")
+    CLIENT_IMAGE=$(docker inspect --format '{{.Image}}' "${COMPOSE_PROJ_NAME:?}")
     export CLIENT_IMAGE
     exec pnpm -C "${WORKSPACE_ROOT:?}/apps/api" exec run-s -c 'race:run {@}' replicas:cleanup -- "$TEST_NAME"
 fi
@@ -105,7 +105,7 @@ if [[ $TEST_NAME == replica-chaos ]]; then
     # Compose 설정을 해석할 환경 변수가 있는 Dev Container에서 복제본 수를 읽는다.
     replicas=$("${compose[@]}" config --format json | jq -er '.services["replica-api"].deploy.replicas')
     group=$(stat -Lc %g /var/run/docker.sock)
-    args+=(-v /var/run/docker.sock:/var/run/docker.sock -e APPS_PROJECT -e "EXPECTED_REPLICAS=$replicas")
+    args+=(-v /var/run/docker.sock:/var/run/docker.sock -e COMPOSE_PROJECT_NAME -e "EXPECTED_REPLICAS=$replicas")
 fi
 
 echo "=== $TEST_NAME ==="

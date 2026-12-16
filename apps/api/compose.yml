@@ -1,3 +1,5 @@
+name: ${COMPOSE_PROJ_NAME:?}-api
+
 services:
     api:
         depends_on:
@@ -28,5 +30,5 @@ services:
 # API를 컨테이너로 실행할 때는 Compose가 전용 네트워크를 만들고 정리한다.
 networks:
     default:
-        name: ${APPS_PROJECT:?}
+        name: ${COMPOSE_PROJ_NAME:?}-api
         external: false

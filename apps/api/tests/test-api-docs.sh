@@ -3,7 +3,7 @@ set -euo pipefail
 
 if (($# == 0)); then
     cd -- "${WORKSPACE_ROOT:?}/apps/api"
-    CLIENT_IMAGE=$(docker inspect --format '{{.Image}}' "${COMPOSE_PROJECT_NAME:?}")
+    CLIENT_IMAGE=$(docker inspect --format '{{.Image}}' "${COMPOSE_PROJ_NAME:?}")
     export CLIENT_IMAGE
     export TEST_COMPOSE_FILE="$PWD/tests/compose.yml"
     exec pnpm run apps:check api-docs
