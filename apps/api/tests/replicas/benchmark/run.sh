@@ -2,7 +2,6 @@
 set -euo pipefail
 
 cd -- "$(dirname -- "$0")"
-compose=(pnpm -C "${WORKSPACE_ROOT:?}/apps/api" run replicas:compose)
 
 run_benchmark() {
     local SERVER_URL="http://nginx" OUTPUT_DIR HTML_REPORT JSON_SUMMARY
@@ -20,14 +19,14 @@ run_benchmark() {
     changes=$(git status --porcelain)
     if [[ -n "$changes" ]]; then dirty=true; fi
     engine=$(docker info --format '{{.OSType}}/{{.Architecture}} {{.NCPU}} CPUs {{.MemTotal}} bytes, Docker {{.ServerVersion}}')
-    containers=$("${compose[@]}" ps -q)
+    containers=$(docker compose ps -q)
     if [[ -z "$containers" ]]; then
         echo 'No running benchmark services' >&2
         exit 1
     fi
     images=$(printf '%s\n' "$containers" |
         xargs docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}} {{.Image}}' | sort)
-    k6_image=$("${compose[@]}" config --images k6)
+    k6_image=$(docker compose config --images k6)
 
     k6_arguments=(
         run
@@ -43,7 +42,7 @@ run_benchmark() {
     [[ -n "${WARMUP_MS:-}" ]] && k6_arguments+=(--env "WARMUP_MS=${WARMUP_MS}")
     k6_arguments+=(crud.js)
 
-    "${compose[@]}" run --rm --workdir "$PWD" --user "$(id -u):$(id -g)" \
+    docker compose run --rm --workdir "$PWD" --user "$(id -u):$(id -g)" \
         --env K6_WEB_DASHBOARD=true --env K6_WEB_DASHBOARD_PORT=-1 \
         --env K6_WEB_DASHBOARD_PERIOD=2s --env "K6_WEB_DASHBOARD_EXPORT=${HTML_REPORT}" \
         k6 "${k6_arguments[@]}"
@@ -52,6 +51,6 @@ run_benchmark() {
     echo "JSON: ${PWD}/${JSON_SUMMARY}"
 }
 
-trap 'pnpm -C "$WORKSPACE_ROOT/apps/api" run replicas:cleanup || exit 1' EXIT
-"${compose[@]}" up -d --build --wait nginx
+trap 'docker compose down --rmi local --timeout 0 nginx replica-api || exit 1' EXIT
+docker compose up -d --build --wait nginx
 run_benchmark

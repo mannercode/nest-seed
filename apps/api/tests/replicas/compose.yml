@@ -1,6 +1,11 @@
+name: ${COMPOSE_PROJ_NAME:?}
+
+include:
+    - ../../compose.yml
+
 services:
     replica-api:
-        extends: { file: '${WORKSPACE_ROOT:?}/apps/api/compose.yml', service: api }
+        extends: api
         environment:
             PROJECT_ID: ${PROJECT_ID:?}-replicas
             RESTATE_DEPLOYMENT_URI: http://replica-nginx:${NGINX_RESTATE_PORT:?}
@@ -18,7 +23,7 @@ services:
             NGINX_ENVSUBST_OUTPUT_DIR: /etc/nginx
             NGINX_ENVSUBST_FILTER: '^(API_PORT|RESTATE_SERVICE_PORT|NGINX_RESTATE_PORT)$$'
         volumes:
-            - '${WORKSPACE_ROOT:?}/apps/api/tests/replicas/nginx.conf:/etc/nginx/templates/nginx.conf.template:ro'
+            - './nginx.conf:/etc/nginx/templates/nginx.conf.template:ro'
         depends_on:
             replica-api: { condition: service_started }
         logging: { driver: json-file, options: { max-size: '10m', max-file: '3' } }

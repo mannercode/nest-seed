@@ -3,7 +3,7 @@
  * 장애 구간에 시작한 가입이 성공해야 한다. 전체 전송 오류와 5xx 응답의 비율은 1% 이하여야 하고 복구 구간에는 설정한 복제본이 모두 응답해야 한다.
  */
 
-import { execFile, execSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
 import { readPositiveInt, request, secureRandomHex, secureRandomIndex } from '../race-common.js'
@@ -19,11 +19,19 @@ function sleep(ms) {
     return new Promise((r) => setTimeout(r, ms))
 }
 
-function dockerReplicaIds() {
-    const out = execSync('docker compose -p "${COMPOSE_PROJECT_NAME:?}" ps -q replica-api', {
-        encoding: 'utf8'
-    }).trim()
-    return out ? out.split('\n') : []
+async function dockerReplicas() {
+    const { stdout: config } = await execFileAsync('docker', [
+        'compose',
+        'config',
+        '--format',
+        'json',
+        'replica-api'
+    ])
+    const { stdout: ids } = await execFileAsync('docker', ['compose', 'ps', '-q', 'replica-api'])
+    return {
+        expectedReplicas: JSON.parse(config).services['replica-api'].deploy.replicas,
+        replicas: ids.trim().split('\n').filter(Boolean)
+    }
 }
 
 async function inspectHealth(containerId) {
@@ -100,8 +108,7 @@ function summarize(label, bucket) {
 }
 
 test('복제본 하나를 재시작하면 중단 중에도 가입에 성공하고 전체 오류율은 1% 이하이며 복구 후 모든 복제본이 응답한다', async () => {
-    const expectedReplicas = Number(process.env.EXPECTED_REPLICAS)
-    const replicas = dockerReplicaIds()
+    const { expectedReplicas, replicas } = await dockerReplicas()
     if (expectedReplicas < 2 || replicas.length !== expectedReplicas) {
         throw new Error(
             `failover requires at least 2 replicas: configured ${expectedReplicas}, running ${replicas.length}`

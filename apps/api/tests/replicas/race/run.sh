@@ -21,14 +21,14 @@ dump_diagnostics() {
     echo ""
     echo "=== container diagnostics ==="
     date --utc --iso-8601=seconds
-    "${compose[@]}" ps -a nginx replica-api || true
+    docker compose ps -a nginx replica-api || true
 
     for service in nginx replica-api; do
-        timeout --kill-after=2s 10s "${compose[@]}" stats --all --no-stream --format json "${service}" ||
+        timeout --kill-after=2s 10s docker compose stats --all --no-stream --format json "${service}" ||
             echo "[diagnostics] container resource collection failed: ${service}" >&2
     done
 
-    for cid in $("${compose[@]}" ps -aq nginx replica-api 2>/dev/null); do
+    for cid in $(docker compose ps -aq nginx replica-api 2>/dev/null); do
         cname=$(docker inspect --format '{{.Name}} ({{.State.Status}})' "${cid}" 2>/dev/null || echo "${cid}")
         docker inspect --format 'name={{.Name}} state={{json .State}} restarts={{.RestartCount}}' "${cid}" ||
             echo "[diagnostics] container state collection failed: ${cid}" >&2
@@ -41,7 +41,7 @@ dump_diagnostics() {
     # 상태 조회가 남기는 로그에 실패 직전 기록이 밀리지 않도록 기존 로그를 먼저 수집한다.
     for service in mongo1 mongo2 mongo3; do
         echo "--- MongoDB diagnostics: ${service} ---"
-        timeout --kill-after=2s 10s "${compose[@]}" \
+        timeout --kill-after=2s 10s docker compose \
             exec -T "${service}" mongosh \
             'mongodb://localhost:27017/?directConnection=true&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000&socketTimeoutMS=5000' \
             --quiet --eval '
@@ -88,19 +88,10 @@ if [[ $TEST_NAME == sse-fanout-race ]]; then
     pnpm --filter @mannercode/testing run build
 fi
 
-compose=(pnpm -C "${WORKSPACE_ROOT:?}/apps/api" run replicas:compose)
-environment=(SERVER_URL=http://nginx)
-if [[ $TEST_NAME == replica-chaos ]]; then
-    config=$("${compose[@]}" config --format json)
-    project=$(jq -er '.name' <<<"$config")
-    replicas=$(jq -er '.services["replica-api"].deploy.replicas' <<<"$config")
-    environment+=("COMPOSE_PROJECT_NAME=$project" "EXPECTED_REPLICAS=$replicas")
-fi
-
-trap 'pnpm -C "$WORKSPACE_ROOT/apps/api" run replicas:cleanup || exit 1' EXIT
-"${compose[@]}" up -d --build --wait nginx
+trap 'docker compose down --rmi local --timeout 0 nginx replica-api || exit 1' EXIT
+docker compose up -d --build --wait nginx
 echo "=== $TEST_NAME ==="
-if env "${environment[@]}" node --test --test-reporter=spec "$TEST_SCRIPT"; then
+if SERVER_URL=http://nginx node --test --test-reporter=spec "$TEST_SCRIPT"; then
     echo "[PASS] $TEST_NAME"
 else
     echo "[FAIL] $TEST_NAME"
