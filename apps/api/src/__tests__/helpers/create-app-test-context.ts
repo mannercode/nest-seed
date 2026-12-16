@@ -1,4 +1,4 @@
-import { AppLoggerService, MongoConnection, RestateEndpoint } from '@mannercode/common'
+import { AppLoggerService, MongoConnection } from '@mannercode/common'
 import {
     createTestContext,
     HttpTestClient,
@@ -7,8 +7,6 @@ import {
     type TestModuleOptions
 } from '@mannercode/testing'
 import { SchedulerRegistry } from '@nestjs/schedule'
-import { hostname } from 'node:os'
-import { AppConfigService } from '#config'
 import { DEMO_EVENTS_MAX_BYTES } from '#infrastructure'
 import { AppModule } from '#api/app.module'
 import { configureHttpApp, initializeApi } from '#api/bootstrap'
@@ -47,11 +45,7 @@ export async function createAppTestContext({
     })
 
     setup.defer(ctx.close)
-    const { restateDeployment } = ctx.app.get(AppConfigService)
-    const deploymentUrl = await initializeApi(ctx.app, {
-        adminUrl: restateDeployment.adminUrl,
-        uri: testDeploymentUri(ctx.app.get(RestateEndpoint).port)
-    })
+    const deploymentUrl = await initializeApi(ctx.app)
     setup.defer(async () => {
         await beforeDeploymentRemoval?.()
         await unregisterRestateDeployment(deploymentUrl)
@@ -62,10 +56,6 @@ export async function createAppTestContext({
     const httpClient = new HttpTestClient(await ctx.app.getUrl())
     const resources = setup.move()
     return { ...ctx, httpClient, deploymentUrl, teardown: () => resources.disposeAsync() }
-}
-
-export function testDeploymentUri(port: number) {
-    return `http://${hostname()}:${port}`
 }
 
 export async function unregisterRestateDeployment(deploymentUrl: URL) {

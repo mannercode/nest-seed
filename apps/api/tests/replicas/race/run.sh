@@ -89,7 +89,7 @@ if [[ ${1-} != --run ]]; then
     if [[ $TEST_NAME == sse-fanout-race ]]; then
         pnpm --filter @mannercode/testing run build
     fi
-    CLIENT_IMAGE=$(docker inspect --format '{{.Image}}' "${COMPOSE_PROJ_NAME:?}")
+    CLIENT_IMAGE=$(bash "${WORKSPACE_ROOT:?}/apps/api/infra/devcontainer-image.sh")
     export CLIENT_IMAGE
     exec pnpm -C "${WORKSPACE_ROOT:?}/apps/api" exec run-s -c 'race:run {@}' replicas:cleanup -- "$TEST_NAME"
 fi

@@ -50,7 +50,6 @@ export class AppConfigService extends BaseConfigService {
         NATS_PORT: numberFromEnvironment,
 
         RESTATE_ADMIN_URL: httpUrl,
-        RESTATE_DEPLOYMENT_URI: httpUrl,
         RESTATE_INGRESS_URL: z.url(),
         RESTATE_SERVICE_PORT: numberFromEnvironment.pipe(z.number().int().min(0).max(65_535)),
 
@@ -66,6 +65,8 @@ export class AppConfigService extends BaseConfigService {
         ASSET_UPLOAD_EXPIRES_SEC: numberFromEnvironment,
         ASSET_DOWNLOAD_EXPIRES_SEC: numberFromEnvironment
     })
+
+    static deploymentSchema = z.object({ RESTATE_DEPLOYMENT_URI: httpUrl })
 
     get auth() {
         return {
@@ -120,15 +121,9 @@ export class AppConfigService extends BaseConfigService {
 
     get restate() {
         return {
+            adminUrl: this.getString('RESTATE_ADMIN_URL'),
             ingressUrl: this.getString('RESTATE_INGRESS_URL'),
             servicePort: this.getNumber('RESTATE_SERVICE_PORT')
-        }
-    }
-
-    get restateDeployment() {
-        return {
-            adminUrl: this.getString('RESTATE_ADMIN_URL'),
-            uri: this.getString('RESTATE_DEPLOYMENT_URI')
         }
     }
 

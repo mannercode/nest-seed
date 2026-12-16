@@ -3,16 +3,16 @@ import type { INestApplication } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import compression from 'compression'
 import express from 'express'
-import { hostname } from 'os'
+import { hostname } from 'node:os'
 import { AppConfigService } from '#config'
 import { AppModule } from './app.module.js'
 
-export async function bootstrap() {
+export async function bootstrap(deploymentUri?: string) {
     // Nest 초기화 로그도 ECS stdout 계약을 따르도록 로거 준비 전까지 버퍼링한다.
     const app = await NestFactory.create(AppModule, { bufferLogs: true })
     await using setup = new AsyncDisposableStack()
     setup.defer(() => app.close())
-    const { http, restateDeployment } = app.get(AppConfigService)
+    const { http } = app.get(AppConfigService)
     const logger = app.get(AppLoggerService)
     app.useLogger(logger)
 
@@ -26,7 +26,7 @@ export async function bootstrap() {
     configureHttpApp(app)
     app.enableShutdownHooks()
 
-    await initializeApi(app, restateDeployment)
+    await initializeApi(app, deploymentUri)
     const server = await app.listen(http.port)
     // NGINX가 60초에 upstream 유휴 연결을 먼저 닫도록 Node keep-alive를 65초로 둔다.
     server.keepAliveTimeout = 65_000
@@ -48,10 +48,10 @@ export function configureHttpApp(app: INestApplication): void {
     app.use(express.json({ limit: requestPayloadLimit }))
 }
 
-export async function initializeApi(
-    app: INestApplication,
-    { adminUrl, uri }: AppConfigService['restateDeployment']
-) {
+export async function initializeApi(app: INestApplication, deploymentUri?: string) {
     await app.init()
-    return app.get(RestateEndpoint).register(adminUrl, uri)
+    const endpoint = app.get(RestateEndpoint)
+    const { adminUrl } = app.get(AppConfigService).restate
+    const uri = deploymentUri ?? `http://${hostname()}:${endpoint.port}`
+    return endpoint.register(adminUrl, uri)
 }

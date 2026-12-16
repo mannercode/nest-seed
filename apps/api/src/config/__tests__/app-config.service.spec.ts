@@ -87,16 +87,17 @@ describe('AppConfigService.schema', () => {
             })
         })
     })
+})
 
-    const deploymentSchema = AppConfigService.schema.pick({ RESTATE_DEPLOYMENT_URI: true })
+describe('AppConfigService.deploymentSchema', () => {
     describe.each([
         { condition: '없으면', uri: undefined },
         { condition: 'HTTP 주소가 아니면', uri: 'ftp://worker:9080' }
     ])('RESTATE_DEPLOYMENT_URI가 $condition', ({ uri }) => {
         it('오류 메시지에 변수 이름을 포함한다', () => {
-            expect(() => deploymentSchema.parse({ RESTATE_DEPLOYMENT_URI: uri })).toThrow(
-                'RESTATE_DEPLOYMENT_URI'
-            )
+            expect(() =>
+                AppConfigService.deploymentSchema.parse({ RESTATE_DEPLOYMENT_URI: uri })
+            ).toThrow('RESTATE_DEPLOYMENT_URI')
         })
     })
 })

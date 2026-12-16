@@ -15,7 +15,6 @@
         "${localWorkspaceFolder}/apps/api/infra/.env.api",
         "--env-file",
         "${localWorkspaceFolder}/apps/web/.env.web",
-        "--hostname=devcontainer",
         // 같은 Docker 호스트에서 한 사용자가 여러 복사본을 동시에 열 때는 컨테이너와 네트워크 이름이 겹치지 않도록 폴더명을 다르게 둔다.
         "--name=${localEnv:USER}-${localWorkspaceFolderBasename}",
         "--network=${localEnv:USER}-${localWorkspaceFolderBasename}"
@@ -24,9 +23,6 @@
     "containerEnv": {
         "WORKSPACE_ROOT": "${containerWorkspaceFolder}",
         "COMPOSE_PROJ_NAME": "${localEnv:USER}-${localWorkspaceFolderBasename}"
-    },
-    "remoteEnv": {
-        "RESTATE_DEPLOYMENT_URI": "http://${containerEnv:COMPOSE_PROJ_NAME}:${containerEnv:RESTATE_SERVICE_PORT}"
     },
     // 호스트 Docker가 bind mount의 원본 경로를 해석하므로 WORKSPACE_ROOT가 양쪽에서 같은 절대 경로를 가리키게 한다.
     "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",

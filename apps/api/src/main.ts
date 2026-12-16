@@ -1,3 +1,5 @@
+import { AppConfigService } from '#config'
 import { bootstrap } from './bootstrap.js'
 
-await bootstrap()
+const { RESTATE_DEPLOYMENT_URI } = AppConfigService.deploymentSchema.parse(process.env)
+await bootstrap(RESTATE_DEPLOYMENT_URI)

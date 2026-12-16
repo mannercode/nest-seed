@@ -16,7 +16,7 @@ pnpm dev
 
 ### 환경 설정
 
-[Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJ_NAME`을 `<호스트 계정>-<저장소 폴더>`로 설정한다. Docker의 `COMPOSE_PROJECT_NAME`은 각 Compose 파일의 `name`보다 우선하므로 Dev Container에서 설정하지 않는다. 같은 계정으로 여러 복사본을 열 때는 Compose 프로젝트 이름이 서로 겹치지 않게 폴더 이름을 정한다.
+[Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJ_NAME`을 `<호스트 계정>-<저장소 폴더>`로 설정한다. 이 값은 Compose 프로젝트와 네트워크 이름에 쓰며 Dev Container의 `--name`은 따로 지정할 수 있다. Docker의 `COMPOSE_PROJECT_NAME`은 각 Compose 파일의 `name`보다 우선하므로 Dev Container에서 설정하지 않는다. 같은 계정으로 여러 복사본을 열 때는 Compose 프로젝트 이름이 서로 겹치지 않게 폴더 이름을 정한다.
 
 | Compose 프로젝트           | 사용 범위                                                              | 종료 시 동작                                                    |
 | -------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------- |

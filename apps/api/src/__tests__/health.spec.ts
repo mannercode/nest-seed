@@ -2,6 +2,7 @@ import { MessageConsumer } from '#infrastructure'
 import { MongoConnection, RestateEndpoint } from '@mannercode/common'
 import { NestFactory } from '@nestjs/core'
 import { MongoNotConnectedError } from 'mongodb'
+import { lookup } from 'node:dns/promises'
 import { once } from 'node:events'
 import { createConnection } from 'node:net'
 import { hostname } from 'node:os'
@@ -12,9 +13,15 @@ import {
     type AppTestContext,
     createAppTestContext,
     testConfig,
-    testDeploymentUri,
     unregisterRestateDeployment
 } from '#test-helpers'
+
+async function registeredUri(deployment: URL) {
+    const response = await fetch(deployment)
+    expect(response.status).toBe(200)
+    const { uri } = z.object({ uri: z.url() }).parse(await response.json())
+    return new URL(uri).href
+}
 
 describe('Health', () => {
     let fix: AppTestContext
@@ -88,17 +95,28 @@ describe('API 시작', () => {
             port: 0
         })
     })
+    it('테스트 앱은 호스트명과 실제 배정된 포트로 Restate에 등록한다', async () => {
+        const fix = await createAppTestContext()
+        try {
+            const port = fix.app.get(RestateEndpoint).port
+            expect(port).toBeGreaterThan(0)
+            expect(await registeredUri(fix.deploymentUrl)).toBe(`http://${hostname()}:${port}/`)
+        } finally {
+            await fix.teardown()
+        }
+    })
+
     describe('배포 진입점으로 API를 시작하면', () => {
+        let deploymentHost: string
         let deployment: URL | undefined
         let app: Awaited<ReturnType<typeof NestFactory.create>> | undefined
         const observeCreate = () => vi.spyOn(NestFactory, 'create')
         let created: ReturnType<typeof observeCreate>
-        beforeEach(() => {
+        beforeEach(async () => {
             created = observeCreate()
-            vi.spyOn(AppConfigService.prototype, 'restateDeployment', 'get').mockReturnValue({
-                ...testConfig().restateDeployment,
-                uri: testDeploymentUri(0)
-            })
+            // 개발용 호스트명과 구분할 수 있도록 같은 리스너의 IP 주소를 지정한다.
+            deploymentHost = (await lookup(hostname(), { family: 4 })).address
+            vi.stubEnv('RESTATE_DEPLOYMENT_URI', `http://${deploymentHost}:0`)
             const register = RestateEndpoint.prototype.register
             vi.spyOn(RestateEndpoint.prototype, 'register').mockImplementationOnce(async function (
                 this: RestateEndpoint,
@@ -119,15 +137,11 @@ describe('API 시작', () => {
                 await app?.close()
             }
         })
-        it('Restate에 배포를 등록하고 상태 확인 요청에 200과 복제본 ID를 반환한다', async () => {
+        it('지정한 주소로 Restate에 등록하고 상태 확인 요청에 200과 복제본 ID를 반환한다', async () => {
             await import('#api/main')
             app = await created.mock.results[0]!.value
-            const registered = await fetch(deployment!)
-            expect(registered.status).toBe(200)
-            const { uri } = z.object({ uri: z.url() }).parse(await registered.json())
-            expect(new URL(uri).href).toBe(
-                new URL(testDeploymentUri(app!.get(RestateEndpoint).port)).href
-            )
+            const port = app!.get(RestateEndpoint).port
+            expect(await registeredUri(deployment!)).toBe(`http://${deploymentHost}:${port}/`)
             const response = await fetch(new URL('/health', await app!.getUrl()))
             expect(response.status).toBe(200)
             expect(response.headers.get('x-replica-id')).toBe(hostname())

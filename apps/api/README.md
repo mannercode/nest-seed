@@ -45,11 +45,13 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 이벤트 발행의 202는 JetStream이 메시지를 접수했다는 뜻이다. 발행한 사용자가 SSE에서 같은 이벤트 ID를 다시 받을 수 있다. 작업 제출의 202는 Restate가 작업을 접수했다는 뜻이며, 제출한 사용자는 `GET /job-demo/jobs/{jobId}`에서 진행 상태와 결과를 조회한다. [이벤트 수신 테스트](src/__tests__/infrastructure/event-demo.spec.ts) · [작업 제출·조회 예제](api-docs/specs/job-demo.spec)
 
-`RESTATE_DEPLOYMENT_URI`에는 Restate가 접근할 workflow 주소를 지정한다. 같은 버전의 API 복제본은 주소 하나를 공유한다. 새 버전을 별도 주소에 등록하고 기존 작업이 끝날 때까지 이전 주소에서 이전 코드를 실행해야 진행 중인 작업을 복구할 수 있다. [복제본 설정](tests/replicas/compose.yml) · [재시작 후 복구 검증](infra/tests/restate-journal-recovery.test.js)
+[빌드한 API](src/main.ts)를 실행할 때는 `RESTATE_DEPLOYMENT_URI`에 Restate가 접근할 workflow의 HTTP 또는 HTTPS 주소를 지정해야 한다. 같은 버전의 API 복제본은 주소 하나를 공유한다. 새 버전을 별도 주소에 등록하고 기존 작업이 끝날 때까지 이전 주소에서 이전 코드를 실행해야 진행 중인 작업을 복구할 수 있다. [복제본 설정](tests/replicas/compose.yml) · [재시작 후 복구 검증](infra/tests/restate-journal-recovery.test.js)
 
 ## 실행 환경
 
-[공통 인프라](infra/compose.yml)는 MongoDB 복제 세트, Redis 클러스터, S3, NATS와 Restate로 구성한다. [빌드한 앱을 실행할 때](package.json)만 [API 컨테이너와 전용 네트워크](compose.yml)를 추가한다. Restate가 API에 연결할 수 있도록 `RESTATE_DEPLOYMENT_URI`에는 [개발 환경](../../.devcontainer/devcontainer.json)에서 Dev Container 이름을, 컨테이너로 실행할 때는 Compose 서비스 이름을 사용한다.
+[공통 인프라](infra/compose.yml)는 MongoDB 복제 세트, Redis 클러스터, S3, NATS와 Restate로 구성한다. 빌드한 앱을 실행할 때는 [Compose](compose.yml)가 API 컨테이너와 전용 네트워크를 추가하고 서비스 이름으로 Restate에 등록할 주소를 지정한다.
+
+개발 서버와 Vitest는 [API 초기화](src/bootstrap.ts) 중 workflow 리스너가 열린 뒤 Restate에 주소를 등록한다. 테스트마다 포트가 달라지므로 Docker가 [Dev Container](../../.devcontainer/devcontainer.json)에 부여한 호스트명과 리스너에 실제 배정된 포트로 주소를 만든다. 호스트명이 숫자로만 이루어지면 Restate가 주소를 해석하지 못해 `unknown host name`으로 등록에 실패할 수 있다.
 
 [Dev Container 시작 시 새로 만든 인프라](../../README.md#개발-인프라-실행과-종료)를 개발 서버와 Vitest, Restate 복구 검사가 함께 쓴다. `pnpm dev`는 [Dev Container가 설정한 환경 변수](../../README.md#환경-설정)로 Nest를 감시 모드로 실행한다. 코드 변경으로 Nest가 다시 시작되거나 종료되어도 인프라는 계속 실행된다. 빌드한 API를 실행하는 `pnpm start`는 환경 변수로 지정한 서비스에 연결한다.
 
@@ -58,6 +60,8 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 Vitest는 Dev Container에서 테스트마다 Nest 앱을 만든다. Restate 복구 검사는 같은 네트워크에서 임시 workflow를 등록하고 [개발용 Restate를 재시작해 복구를 확인한다](infra/tests/restate-journal-recovery.test.js).
 
 [API 문서 예제와 복제본 검증](tests/compose.yml), 웹 E2E는 [빌드한 API를 실행하는 프로젝트](../../README.md#빌드한-앱-실행)를 쓴다. 개발 서비스와 이름이 같아도 해당 API와 인프라에만 연결되도록 Compose가 서비스 준비 상태를 확인한 뒤 같은 전용 네트워크에서 검사 컨테이너를 실행한다.
+
+API 문서 예제와 경합 테스트의 클라이언트는 [실행 중인 Dev Container의 이미지](infra/devcontainer-image.sh)를 사용한다. Docker의 `devcontainer.local_folder` 라벨이 `WORKSPACE_ROOT`와 일치하는 컨테이너가 정확히 하나여야 한다.
 
 [복제본 검증](tests/replicas/compose.yml)은 API 설정을 재사용하고 Nginx를 통해 여러 복제본에 요청을 보낸다. `race`는 동시 요청과 장애 복구를 확인하고 `benchmark`는 k6로 사용자 API의 처리량과 지연 시간을 측정한다. [실행과 검증](../../README.md#실행과-검증)
 
