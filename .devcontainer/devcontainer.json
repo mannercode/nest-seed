@@ -41,7 +41,7 @@
         "codex-config": "ln -sfn /home/node/.codex-shared/config.toml /home/node/.codex-shared/auth.json /home/node/.codex-shared/skills /home/node/.codex/"
     },
     "postStartCommand": {
-        "api-infra": "cd apps/api && pnpm --frozen-lockfile compose:clean && pnpm --config.verifyDepsBeforeRun=error infra:up"
+        "api-infra": "cd apps/api && pnpm compose:clean && pnpm --config.verifyDepsBeforeRun=error infra:up"
     },
     "waitFor": "postStartCommand",
     "customizations": {
