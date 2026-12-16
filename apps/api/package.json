@@ -9,7 +9,7 @@
         "dev": "bash infra/compose.sh dev nest start --watch",
         "dev:server": "pnpm dev",
         "start": "node --enable-source-maps _output/dist/index.js",
-        "compose": "COMPOSE_IGNORE_ORPHANS=true docker compose -p \"${COMPOSE_PROJECT_NAME:?}-test\" --env-file infra/.env.infra --env-file infra/.env.api -f infra/compose.yml -f compose.yml",
+        "compose": "COMPOSE_IGNORE_ORPHANS=true docker compose -p \"${APPS_PROJECT:?}\" --env-file infra/.env.infra --env-file infra/.env.api -f infra/compose.yml -f compose.yml",
         "up": "pnpm run compose up -d --build --wait api",
         "down": "pnpm run compose down --volumes --rmi local",
         "test": "run-s test:**",
@@ -25,7 +25,8 @@
         "benchmark": "bash tests/replicas/benchmark/run.sh",
         "race:run": "bash tests/replicas/race/runner.sh --run",
         "benchmark:run": "bash tests/replicas/benchmark/run.sh --run",
-        "replicas:cleanup": "pnpm -C \"${WORKSPACE_ROOT:?}\" run apps:cleanup"
+        "replicas:compose": "pnpm run compose -f tests/replicas/compose.yml",
+        "replicas:cleanup": "pnpm run replicas:compose down --volumes --remove-orphans --rmi local --timeout 0"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "3.1189.0",

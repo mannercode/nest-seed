@@ -21,14 +21,14 @@ dump_diagnostics() {
     echo ""
     echo "=== container diagnostics ==="
     date --utc --iso-8601=seconds
-    docker compose ps -a nginx replica-api || true
+    "${compose[@]}" ps -a nginx replica-api || true
 
     for service in nginx replica-api; do
-        timeout --kill-after=2s 10s docker compose stats --all --no-stream --format json "${service}" ||
+        timeout --kill-after=2s 10s "${compose[@]}" stats --all --no-stream --format json "${service}" ||
             echo "[diagnostics] container resource collection failed: ${service}" >&2
     done
 
-    for cid in $(docker compose ps -aq nginx replica-api 2>/dev/null); do
+    for cid in $("${compose[@]}" ps -aq nginx replica-api 2>/dev/null); do
         cname=$(docker inspect --format '{{.Name}} ({{.State.Status}})' "${cid}" 2>/dev/null || echo "${cid}")
         docker inspect --format 'name={{.Name}} state={{json .State}} restarts={{.RestartCount}}' "${cid}" ||
             echo "[diagnostics] container state collection failed: ${cid}" >&2
@@ -41,7 +41,7 @@ dump_diagnostics() {
     # 상태 조회가 남기는 로그에 실패 직전 기록이 밀리지 않도록 기존 로그를 먼저 수집한다.
     for service in mongo1 mongo2 mongo3; do
         echo "--- MongoDB diagnostics: ${service} ---"
-        timeout --kill-after=2s 10s docker compose \
+        timeout --kill-after=2s 10s "${compose[@]}" \
             exec -T "${service}" mongosh \
             'mongodb://localhost:27017/?directConnection=true&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000&socketTimeoutMS=5000' \
             --quiet --eval '
@@ -89,12 +89,12 @@ if [[ ${1-} != --run ]]; then
     if [[ $TEST_NAME == sse-fanout-race ]]; then
         pnpm --filter @mannercode/testing run build
     fi
-    source "${WORKSPACE_ROOT:?}/apps/api/infra/compose.sh"
-    load_client_env
-    COMPOSE_FILE+=":$WORKSPACE_ROOT/apps/api/tests/replicas/compose.yml"
-    exec pnpm -C "$WORKSPACE_ROOT/apps/api" exec run-s -c 'race:run {@}' replicas:cleanup -- "$TEST_NAME"
+    CLIENT_IMAGE=$(docker inspect --format '{{.Image}}' "${COMPOSE_PROJECT_NAME:?}")
+    export CLIENT_IMAGE
+    exec pnpm -C "${WORKSPACE_ROOT:?}/apps/api" exec run-s -c 'race:run {@}' replicas:cleanup -- "$TEST_NAME"
 fi
 
+compose=(pnpm -C "${WORKSPACE_ROOT:?}/apps/api" run replicas:compose)
 TEST_NAME=${2:?}
 group=$(id -g)
 args=()
@@ -103,12 +103,11 @@ for key in "${!RACE_@}" "${!CHAOS_@}" "${!SSE_@}"; do
 done
 if [[ $TEST_NAME == replica-chaos ]]; then
     group=$(stat -Lc %g /var/run/docker.sock)
-    args+=(-v /var/run/docker.sock:/var/run/docker.sock
-        -e WORKSPACE_ROOT -e COMPOSE_FILE -e COMPOSE_ENV_FILES -e COMPOSE_PROJECT_NAME -e CLIENT_IMAGE)
+    args+=(-v /var/run/docker.sock:/var/run/docker.sock -e WORKSPACE_ROOT -e APPS_PROJECT)
 fi
 
 echo "=== $TEST_NAME ==="
-if docker compose -p "${APPS_PROJECT:?}" run --rm --build -T --user "$(id -u):$group" "${args[@]}" race "scenarios/$TEST_NAME.js"; then
+if "${compose[@]}" -f tests/compose.yml run --rm --build -T --user "$(id -u):$group" "${args[@]}" race "scenarios/$TEST_NAME.js"; then
     echo "[PASS] $TEST_NAME"
 else
     echo "[FAIL] $TEST_NAME"

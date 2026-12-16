@@ -1,28 +1,6 @@
 #!/bin/bash
 set -euo pipefail
 
-load_infra_env() {
-    infra_dir="${WORKSPACE_ROOT:?}/apps/api/infra"
-    dev_container=${COMPOSE_PROJECT_NAME:?}
-    export COMPOSE_FILE="$infra_dir/compose.yml"
-    export COMPOSE_ENV_FILES="$infra_dir/.env.infra,$infra_dir/.env.api"
-}
-
-load_test_env() {
-    load_infra_env
-    # apps:cleanup을 단독으로 실행해도 개발 프로젝트를 삭제하지 않도록 -p에 쓸 값을 따로 둔다.
-    export APPS_PROJECT="${dev_container}-test"
-    export COMPOSE_PROJECT_NAME="$APPS_PROJECT"
-    COMPOSE_FILE+=":$WORKSPACE_ROOT/apps/api/compose.yml"
-}
-
-load_client_env() {
-    load_test_env
-    COMPOSE_FILE+=":$WORKSPACE_ROOT/apps/api/tests/compose.yml"
-    CLIENT_IMAGE=$(docker inspect --format '{{.Image}}' "$dev_container")
-    export CLIENT_IMAGE
-}
-
 # Compose의 format: raw와 같이 = 뒤의 값을 셸에서 해석하지 않는다.
 # 명령에서 지정한 값이 우선하며, 키를 나열하면 해당 값만 가져온다.
 load_env_file() {
@@ -88,7 +66,11 @@ check_existing_services() {
     done <<<"$existing"
 }
 
-load_infra_env
+infra_dir="${WORKSPACE_ROOT:?}/apps/api/infra"
+dev_container=${COMPOSE_PROJECT_NAME:?}
+export COMPOSE_FILE="$infra_dir/compose.yml"
+export COMPOSE_ENV_FILES="$infra_dir/.env.infra,$infra_dir/.env.api"
+
 command=${1:?expected setup, reset, dev or exec}
 shift
 

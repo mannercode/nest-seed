@@ -14,13 +14,14 @@ const POST_RECOVERY_MS = readPositiveInt('CHAOS_POST_RECOVERY_MS', 60_000)
 const HEALTH_TIMEOUT_MS = readPositiveInt('CHAOS_HEALTH_TIMEOUT_MS', 60_000)
 const PARALLELISM = readPositiveInt('CHAOS_PARALLELISM', 8)
 const execFileAsync = promisify(execFile)
+const compose = 'pnpm -C "${WORKSPACE_ROOT:?}/apps/api" run replicas:compose'
 
 function sleep(ms) {
     return new Promise((r) => setTimeout(r, ms))
 }
 
 function dockerReplicaIds() {
-    const out = execSync('docker compose ps -q replica-api', { encoding: 'utf8' }).trim()
+    const out = execSync(`${compose} ps -q replica-api`, { encoding: 'utf8' }).trim()
     return out ? out.split('\n') : []
 }
 
@@ -99,7 +100,7 @@ function summarize(label, bucket) {
 
 test('복제본 하나를 재시작하면 중단 중에도 가입에 성공하고 전체 오류율은 1% 이하이며 복구 후 모든 복제본이 응답한다', async () => {
     const { services } = JSON.parse(
-        execSync('docker compose config --format json', { encoding: 'utf8' })
+        execSync(`${compose} config --format json`, { encoding: 'utf8' })
     )
     const expectedReplicas = services['replica-api'].deploy.replicas
     const replicas = dockerReplicaIds()

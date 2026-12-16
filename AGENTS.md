@@ -37,7 +37,7 @@
 - 자원을 만든 쪽이 종료와 정리까지 책임진다. 정리 대상은 자신이 만든 자원으로 한정한다.
 
     > ```sh
-    > exec pnpm -C "$WORKSPACE_ROOT" run apps:check --use-aliases e2e "$@"
+    > exec pnpm -C "${WORKSPACE_ROOT:?}" run apps:check --use-aliases e2e "$@"
     > ```
     >
     > [웹 E2E 실행기](apps/web/tests/run-e2e.sh)는 [`apps:check`](package.json)로 검사에 실패해도 컨테이너용 프로젝트를 정리한다.

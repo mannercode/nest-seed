@@ -81,6 +81,7 @@ SPEC
 
 check_runner
 if (($#)); then exit 0; fi
-source "$WORKSPACE_ROOT/apps/api/infra/compose.sh"
-load_client_env
+CLIENT_IMAGE=$(docker inspect --format '{{.Image}}' "${COMPOSE_PROJECT_NAME:?}")
+export CLIENT_IMAGE
+export TEST_COMPOSE_FILE="$WORKSPACE_ROOT/apps/api/tests/compose.yml"
 exec pnpm run apps:check api-docs

@@ -18,6 +18,7 @@
     "containerEnv": {
         "WORKSPACE_ROOT": "${containerWorkspaceFolder}",
         "COMPOSE_PROJECT_NAME": "${localEnv:USER}-${localWorkspaceFolderBasename}",
+        "APPS_PROJECT": "${localEnv:USER}-${localWorkspaceFolderBasename}-test",
         "WEB_PORT": "3200"
     },
     // 호스트 Docker가 bind mount의 원본 경로를 해석하므로 WORKSPACE_ROOT가 양쪽에서 같은 절대 경로를 가리키게 한다.

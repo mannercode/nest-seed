@@ -16,12 +16,12 @@ pnpm dev
 
 ### 환경 설정
 
-[Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJECT_NAME`에 `<호스트 계정>-<저장소 폴더>`를 설정한다. [빌드한 앱과 컨테이너 검사](package.json)는 여기에 `-test`를 붙인다. 두 환경은 독립적으로 실행할 수 있다. 같은 계정으로 여러 복사본을 열 때는 두 프로젝트 이름이 다른 복사본과 겹치지 않게 폴더 이름을 정한다.
+[Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJECT_NAME`에 `<호스트 계정>-<저장소 폴더>`를, `APPS_PROJECT`에 `<호스트 계정>-<저장소 폴더>-test`를 설정한다. 두 환경은 독립적으로 실행할 수 있다. 같은 계정으로 여러 복사본을 열 때는 두 프로젝트 이름이 다른 복사본과 겹치지 않게 폴더 이름을 정한다.
 
-| Compose 프로젝트               | 사용 명령                                               | 종료 시 동작                                                     |
-| ------------------------------ | ------------------------------------------------------- | ---------------------------------------------------------------- |
-| `${COMPOSE_PROJECT_NAME}`      | `dev`, API의 `test:vitest`, `test:restate`              | 인프라를 계속 실행한다.                                          |
-| `${COMPOSE_PROJECT_NAME}-test` | `apps:up`, `test:api-docs`, `race`, `benchmark`, 웹 E2E | `apps:down` 또는 검사 종료 시 컨테이너·네트워크·볼륨을 삭제한다. |
+| Compose 프로젝트          | 사용 명령                                               | 종료 시 동작                                                     |
+| ------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------- |
+| `${COMPOSE_PROJECT_NAME}` | `dev`, API의 `test:vitest`, `test:restate`              | 인프라를 계속 실행한다.                                          |
+| `${APPS_PROJECT}`         | `apps:up`, `test:api-docs`, `race`, `benchmark`, 웹 E2E | `apps:down` 또는 검사 종료 시 컨테이너·네트워크·볼륨을 삭제한다. |
 
 [Codex CLI](.devcontainer/devcontainer.json)는 Dev Container를 새로 만들 때 한 번 설치한다. 컨테이너를 다시 만들어도 설정과 인증 정보, 스킬을 유지하도록 Docker 호스트의 `~/.codex`에서 연결한다.
 
