@@ -26,12 +26,13 @@ pnpm dev
 
 [Codex CLI](.devcontainer/devcontainer.json)는 Dev Container를 새로 만들 때 한 번 설치한다. 컨테이너를 다시 만들어도 설정과 인증 정보, 스킬을 유지하도록 Docker 호스트의 `~/.codex`에서 연결한다.
 
-[Dev Container](.devcontainer/devcontainer.json)는 생성할 때 아래 두 파일을 읽는다. 개발용 인증 키를 포함한 설정은 웹 서버와 테스트 등 컨테이너 안의 모든 프로세스에 전달된다. 웹 서버와 웹 E2E는 `WEB_PORT`를 공유한다.
+[Dev Container](.devcontainer/devcontainer.json)는 생성할 때 아래 파일을 `--env-file`로 읽는다. 개발용 인증 키를 포함한 설정은 웹 서버와 테스트 등 컨테이너 안의 모든 프로세스에 전달된다.
 
 - [API 인프라](apps/api/infra/.env.infra)에서 주소·포트와 이미지 버전을 지정한다. 웹은 `API_PORT`로 [API 접속 주소](apps/web/.env)를 만들고 `S3_ENDPOINT`와 `S3_BUCKET`으로 [사진 프록시](apps/web/README.md#사진-프록시)의 허용 대상을 확인한다.
 - [API 설정](apps/api/infra/.env.api)에서 인증과 로그 등을 설정한다.
+- [웹 설정](apps/web/.env.web)에서 웹 서버와 웹 E2E가 공유하는 `WEB_PORT`를 지정한다.
 
-두 파일에는 따옴표나 변수 참조 없이 `KEY=value`로 적는다. **설정 파일이 바뀌면 VS Code에서 `Dev Containers: Rebuild Container`를 실행한다.** 이때 개발 인프라를 다시 만들고 기존 개발 데이터를 삭제한다. 재생성 전에는 Dev Container에 이전 값이 남아 [API 컨테이너](apps/api/compose.yml)가 파일에서 읽은 값과 달라질 수 있다.
+`--env-file`로 읽는 파일에는 따옴표나 변수 참조 없이 `KEY=value`로 적는다. **설정 파일이 바뀌면 VS Code에서 `Dev Containers: Rebuild Container`를 실행한다.** 이때 개발 인프라를 다시 만들고 기존 개발 데이터를 삭제한다. 재생성 전에는 Dev Container에 이전 값이 남아 [API 컨테이너](apps/api/compose.yml)가 파일에서 읽은 값과 달라질 수 있다.
 
 API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/api/tests/replicas/nginx.conf)는 요청 본문을 1 MiB로 제한한다. [웹 API 프록시의 제한](apps/web/README.md)도 별도로 적용된다.
 
