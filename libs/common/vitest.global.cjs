@@ -1,18 +1,10 @@
-const { readFileSync } = require('node:fs')
-const { join } = require('node:path')
-const { parseEnv } = require('node:util')
-
 const { GenericContainer, Wait } = require('testcontainers')
 const { MongoDBContainer } = require('@testcontainers/mongodb')
 const { NatsContainer } = require('@testcontainers/nats')
 
 module.exports = async function globalSetup() {
-    const rootDir = process.env.WORKSPACE_ROOT
-    if (!rootDir) throw new Error('WORKSPACE_ROOT is required')
-    const infraPath = join(rootDir, 'apps/api/infra/.env.infra')
-    const infra = parseEnv(readFileSync(infraPath, 'utf8'))
     function image(name) {
-        const value = process.env[name] ?? infra[name]
+        const value = process.env[name]
         if (!value) throw new Error(`${name} is required`)
         return value
     }

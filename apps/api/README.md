@@ -49,9 +49,9 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 ## 실행 환경
 
-[공통 인프라](infra/compose.yml)는 MongoDB 복제 세트, Redis 클러스터, S3, NATS와 Restate로 구성한다. [빌드한 앱을 실행할 때](package.json)만 [API 컨테이너와 전용 네트워크](compose.yml)를 추가한다. Restate가 API에 연결할 수 있도록 `RESTATE_DEPLOYMENT_URI`에는 [개발 환경](infra/env.sh)에서 Dev Container 이름을, 컨테이너로 실행할 때는 Compose 서비스 이름을 사용한다.
+[공통 인프라](infra/compose.yml)는 MongoDB 복제 세트, Redis 클러스터, S3, NATS와 Restate로 구성한다. [빌드한 앱을 실행할 때](package.json)만 [API 컨테이너와 전용 네트워크](compose.yml)를 추가한다. Restate가 API에 연결할 수 있도록 `RESTATE_DEPLOYMENT_URI`에는 [개발 환경](../../.devcontainer/devcontainer.json)에서 Dev Container 이름을, 컨테이너로 실행할 때는 Compose 서비스 이름을 사용한다.
 
-[Dev Container 시작 시 새로 만든 인프라](../../README.md#개발-인프라-실행과-종료)를 개발 서버와 Vitest, Restate 복구 검사가 함께 쓴다. `pnpm dev`는 API 설정을 읽고 Nest를 감시 모드로 실행한다. 코드 변경으로 Nest가 다시 시작되거나 종료되어도 인프라는 계속 실행된다. 빌드한 API를 실행하는 `pnpm start`는 환경 변수로 지정한 서비스에 연결한다.
+[Dev Container 시작 시 새로 만든 인프라](../../README.md#개발-인프라-실행과-종료)를 개발 서버와 Vitest, Restate 복구 검사가 함께 쓴다. `pnpm dev`는 [Dev Container가 설정한 환경 변수](../../README.md#환경-설정)로 Nest를 감시 모드로 실행한다. 코드 변경으로 Nest가 다시 시작되거나 종료되어도 인프라는 계속 실행된다. 빌드한 API를 실행하는 `pnpm start`는 환경 변수로 지정한 서비스에 연결한다.
 
 ## 테스트
 
@@ -74,6 +74,6 @@ await fix.httpClient.post('/users/login').body({ email: createDto.email, passwor
 
 ### 실행 가능한 API 문서
 
-개발 API가 기본 포트에서 실행 중이면 저장소 루트에서 `bash apps/api/api-docs/run.sh http://localhost:3000`을 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.
+개발 API가 실행 중이면 Dev Container의 저장소 루트에서 `bash apps/api/api-docs/run.sh`를 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.
 
 실행기의 오류 처리만 확인하려면 `pnpm -C apps/api run test:api-docs --runner-only`를 실행한다. [임시 HTTP 서버](tests/api-docs-server.js)로 연결 중단, HTTP 상태 불일치와 준비 실패를 검증하고 성공하면 종료 코드 0을 반환한다. 옵션을 빼면 이어서 테스트 전용 API와 인프라를 띄우고 모든 예제를 실행한다.

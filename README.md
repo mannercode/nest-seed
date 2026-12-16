@@ -10,7 +10,7 @@ Docker 호스트의 저장소를 VS Code Remote SSH로 열고 `Reopen in Contain
 pnpm dev
 ```
 
-기본 설정에서는 다른 터미널에서 `curl -fsS http://localhost:3000/health`를 실행해 HTTP 200과 `"status":"ok"`를 확인한다. VS Code 포트 패널에서 웹 포트 `3200`을 전달해 브라우저로 연다.
+다른 터미널에서 `curl -fsS "http://localhost:${API_PORT:?}/health"`를 실행해 HTTP 200과 `"status":"ok"`를 확인한다. `echo "$WEB_PORT"`로 확인한 웹 포트를 VS Code 포트 패널에서 전달해 브라우저로 연다.
 
 `pnpm dev`로 함께 시작하면 한 서버가 종료될 때 다른 서버도 종료된다. 따로 실행하려면 터미널 두 개에서 각각 `pnpm -C apps/api dev`와 `pnpm -C apps/web dev`를 실행한다. 이때는 웹만 종료해도 API가 계속 동작한다.
 
@@ -25,10 +25,12 @@ pnpm dev
 
 [Codex CLI](.devcontainer/devcontainer.json)는 Dev Container를 새로 만들 때 한 번 설치한다. 컨테이너를 다시 만들어도 설정과 인증 정보, 스킬을 유지하도록 Docker 호스트의 `~/.codex`에서 연결한다.
 
-웹 서버와 웹 E2E는 [Dev Container에 설정한 `WEB_PORT`](.devcontainer/devcontainer.json)를 공유한다. API와 인프라 설정은 개발·테스트 명령이 시작될 때 읽는다. 아래 파일에는 따옴표나 변수 참조 없이 `KEY=value`로 적고, 수정 후 해당 명령을 다시 실행한다.
+[Dev Container](.devcontainer/devcontainer.json)는 생성할 때 아래 두 파일을 읽는다. 개발용 인증 키를 포함한 설정은 웹 서버와 테스트 등 컨테이너 안의 모든 프로세스에 전달된다. 웹 서버와 웹 E2E는 `WEB_PORT`를 공유한다.
 
 - [API 인프라](apps/api/infra/.env.infra)에서 주소·포트와 이미지 버전을 지정한다. 웹은 `API_PORT`로 [API 접속 주소](apps/web/.env)를 만들고 `S3_ENDPOINT`와 `S3_BUCKET`으로 [사진 프록시](apps/web/README.md#사진-프록시)의 허용 대상을 확인한다.
 - [API 설정](apps/api/infra/.env.api)에서 인증과 로그 등을 설정한다.
+
+두 파일에는 따옴표나 변수 참조 없이 `KEY=value`로 적는다. **설정 파일이 바뀌면 VS Code에서 `Dev Containers: Rebuild Container`를 실행한다.** 이때 개발 인프라를 다시 만들고 기존 개발 데이터를 삭제한다. 재생성 전에는 Dev Container에 이전 값이 남아 [API 컨테이너](apps/api/compose.yml)가 파일에서 읽은 값과 달라질 수 있다.
 
 API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/api/tests/replicas/nginx.conf)는 요청 본문을 1 MiB로 제한한다. [웹 API 프록시의 제한](apps/web/README.md)도 별도로 적용된다.
 
@@ -41,7 +43,7 @@ API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/a
 | `pnpm -C apps/api run infra:up`   | 새 인프라를 시작하고 준비 상태를 확인한 뒤 초기화용 컨테이너와 익명 볼륨을 정리한다. |
 | `pnpm -C apps/api run infra:down` | 개발 인프라를 종료한다. 다시 사용하려면 `infra:up`을 실행한다.                       |
 
-초기화에 실패하거나 `Ctrl+C`로 중단하면 컨테이너 상태와 로그를 출력하고 개발 인프라를 정리한다. 인프라 설정을 변경했다면 `infra:up`으로 다시 만든 뒤 개발 서버나 검사를 다시 실행한다.
+초기화에 실패하거나 `Ctrl+C`로 중단하면 컨테이너 상태와 로그를 출력하고 개발 인프라를 정리한다.
 
 ### 빌드한 앱 실행
 

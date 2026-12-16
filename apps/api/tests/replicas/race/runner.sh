@@ -102,8 +102,10 @@ for key in "${!RACE_@}" "${!CHAOS_@}" "${!SSE_@}"; do
     args+=(-e "$key")
 done
 if [[ $TEST_NAME == replica-chaos ]]; then
+    # Compose 설정을 해석할 환경 변수가 있는 Dev Container에서 복제본 수를 읽는다.
+    replicas=$("${compose[@]}" config --format json | jq -er '.services["replica-api"].deploy.replicas')
     group=$(stat -Lc %g /var/run/docker.sock)
-    args+=(-v /var/run/docker.sock:/var/run/docker.sock -e WORKSPACE_ROOT -e APPS_PROJECT)
+    args+=(-v /var/run/docker.sock:/var/run/docker.sock -e APPS_PROJECT -e "EXPECTED_REPLICAS=$replicas")
 fi
 
 echo "=== $TEST_NAME ==="
