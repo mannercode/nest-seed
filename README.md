@@ -4,7 +4,7 @@ NestJS 백엔드 프로젝트를 시작하기 위한 템플릿이다. Next.js �
 
 ## 시작하기
 
-Docker 호스트의 저장소를 VS Code Remote SSH로 열고 `Reopen in Container`를 실행한다. [Dev Container](.devcontainer/devcontainer.json)가 시작할 때 의존성을 설치하고 개발 인프라를 준비한다. 준비가 끝나면 저장소 루트에서 다음 명령으로 API와 웹을 함께 시작한다.
+Docker 호스트의 저장소를 VS Code Remote SSH로 열고 `Reopen in Container`를 실행한다. [Dev Container](.devcontainer/devcontainer.json)가 시작할 때마다 의존성을 설치하고 [개발 인프라](#개발-인프라-실행과-종료)를 새로 만든다. 이때 기존 개발 데이터는 삭제된다. 준비가 끝나면 저장소 루트에서 다음 명령으로 API와 웹을 함께 시작한다.
 
 ```bash
 pnpm dev
@@ -12,7 +12,7 @@ pnpm dev
 
 기본 설정에서는 다른 터미널에서 `curl -fsS http://localhost:3000/health`를 실행해 HTTP 200과 `"status":"ok"`를 확인한다. VS Code 포트 패널에서 웹 포트 `3200`을 전달해 브라우저로 연다.
 
-`pnpm dev`로 함께 시작하면 한 서버가 종료될 때 다른 서버도 종료된다. 따로 실행하려면 터미널 두 개에서 각각 `pnpm -C apps/api dev`와 `pnpm -C apps/web dev`를 실행한다. 이때는 웹만 종료해도 API가 계속 동작한다. 어느 경우든 개발 서버를 종료해도 인프라와 데이터는 유지된다.
+`pnpm dev`로 함께 시작하면 한 서버가 종료될 때 다른 서버도 종료된다. 따로 실행하려면 터미널 두 개에서 각각 `pnpm -C apps/api dev`와 `pnpm -C apps/web dev`를 실행한다. 이때는 웹만 종료해도 API가 계속 동작한다.
 
 ### 환경 설정
 
@@ -20,7 +20,7 @@ pnpm dev
 
 | Compose 프로젝트          | 사용 명령                                               | 종료 시 동작                                                     |
 | ------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------- |
-| `${COMPOSE_PROJECT_NAME}` | `dev`, API의 `test:vitest`, `test:restate`              | 인프라를 계속 실행한다.                                          |
+| `${COMPOSE_PROJECT_NAME}` | `dev`, API의 `test:vitest`, `test:restate`              | 서버·검사 종료 후에도 실행하며 `infra:down`으로 삭제한다.        |
 | `${APPS_PROJECT}`         | `apps:up`, `test:api-docs`, `race`, `benchmark`, 웹 E2E | `apps:down` 또는 검사 종료 시 컨테이너·네트워크·볼륨을 삭제한다. |
 
 [Codex CLI](.devcontainer/devcontainer.json)는 Dev Container를 새로 만들 때 한 번 설치한다. 컨테이너를 다시 만들어도 설정과 인증 정보, 스킬을 유지하도록 Docker 호스트의 `~/.codex`에서 연결한다.
@@ -32,13 +32,16 @@ pnpm dev
 
 API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/api/tests/replicas/nginx.conf)는 요청 본문을 1 MiB로 제한한다. [웹 API 프록시의 제한](apps/web/README.md)도 별도로 적용된다.
 
-[개발 인프라](apps/api/infra/compose.sh)를 다시 준비하려면 `pnpm -C apps/api run infra:setup`을 실행한다. 중지된 서비스를 시작하고 기존 데이터를 유지한 채 준비 상태를 확인한다. Docker 호스트에서 실행되므로 Dev Container를 닫아도 서비스가 계속 실행될 수 있다.
+### 개발 인프라 실행과 종료
 
-초기화 작업이 끝나면 `*-setup` 컨테이너와 여기에 연결된 익명 볼륨을 삭제한다. 초기화에 실패하면 삭제 전에 컨테이너 상태와 로그를 출력한다.
+[개발 인프라](apps/api/package.json)는 Docker 호스트에서 실행되므로 Dev Container를 닫아도 계속 실행될 수 있다. 아래 두 명령은 모두 현재 개발 프로젝트의 컨테이너와 볼륨을 삭제한다. Dev Container가 연결된 네트워크는 유지한다.
 
-기존 개발 컨테이너와 인프라 설정이 다르면 `infra:setup`은 해당 서비스 이름을 출력하고 중단한다. 예를 들어 Redis 포트를 바꾸려면 컨테이너를 다시 만들어야 하고, 이때 기존 세션이 삭제된다. 데이터를 유지하려면 이전 설정으로 복원한다.
+| 명령                              | 결과                                                                                 |
+| --------------------------------- | ------------------------------------------------------------------------------------ |
+| `pnpm -C apps/api run infra:up`   | 새 인프라를 시작하고 준비 상태를 확인한 뒤 초기화용 컨테이너와 익명 볼륨을 정리한다. |
+| `pnpm -C apps/api run infra:down` | 개발 인프라를 종료한다. 다시 사용하려면 `infra:up`을 실행한다.                       |
 
-> **개발 데이터 삭제 주의** — 새 설정으로 초기화하려면 필요한 데이터를 백업하고 `pnpm -C apps/api run infra:reset`을 실행한다. 이 명령은 현재 개발 프로젝트의 컨테이너와 볼륨을 삭제한 뒤 새 인프라를 준비해 실행 상태로 둔다.
+초기화에 실패하거나 `Ctrl+C`로 중단하면 컨테이너 상태와 로그를 출력하고 개발 인프라를 정리한다. 인프라 설정을 변경했다면 `infra:up`으로 다시 만든 뒤 개발 서버나 검사를 다시 실행한다.
 
 ### 빌드한 앱 실행
 

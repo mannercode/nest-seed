@@ -101,7 +101,7 @@
 | 같은 앱·라이브러리의 다른 모듈                                  | 공개 진입점을 가리키는 별칭                      | `import { AssetsService } from '#infrastructure'`  |
 | 같은 모듈의 이웃 파일                                           | 상대 경로 사용 가능                              | `import { RegistrationErrors } from './errors.js'` |
 
-[Compose 파일 경로](apps/api/infra/compose.sh) · [가입 서비스의 import](apps/api/src/services/application/user-registration/user-registration.service.ts)
+[API 환경 설정 파일 경로](apps/api/infra/env.sh) · [가입 서비스의 import](apps/api/src/services/application/user-registration/user-registration.service.ts)
 
 ## 테스트는 한 행동의 결과를 검증한다
 
@@ -242,5 +242,7 @@
 
 - 동작이나 보장이 바뀌면 해당 테스트를 고친다. 경로·의존성 변경은 기존 호출자의 디렉터리·옵션·입력으로 검증한다. import 별칭은 타입 검사·테스트·빌드한 배포본에서 모두 확인한다.
 - 전체 개발·검사 명령은 루트 package script에, 앱별 실행 명령과 Compose 설정은 해당 앱에 둔다. [루트](package.json)의 `apps:up`과 `apps:down`은 [API](apps/api/package.json)와 [웹](apps/web/package.json)의 `up`과 `down`을 순서대로 호출한다. API 인프라와 초기화는 `apps/api/infra/`에, API 복제본 검증은 `apps/api/tests/replicas/`에 둔다. 각 workspace의 `dev`, `build`, `test`, `lint`는 같은 뜻으로 쓴다.
-- API와 common의 전체 테스트는 커버리지 100%를 유지한다. 같은 환경을 쓰는 컨테이너 검사는 각 앱의 실행 명령으로 한 번에 하나씩 실행한다. 개발 서버·API Vitest·Restate 복구 검사는 인프라를 공유한다. API 컨테이너는 별도 프로젝트와 네트워크를 쓴다. 개발 데이터는 명시적인 초기화 명령으로만 삭제한다. [검사 명령](README.md#실행과-검증)
+- 짧은 실행·종료 명령은 `package.json`의 scripts에 둔다. 분기나 오류 처리로 길어지면 별도 스크립트로 분리한다.
+- Dev Container에서 이 저장소가 실행한 개발·테스트 컨테이너와 볼륨은 언제든 삭제하고 다시 만들어도 된다. 데이터 보존은 고려하지 않는다. 정리 범위는 해당 [Compose 프로젝트](README.md#환경-설정)로 한정한다.
+- API와 common의 전체 테스트는 커버리지 100%를 유지한다. 같은 환경을 쓰는 컨테이너 검사는 각 앱의 실행 명령으로 한 번에 하나씩 실행한다. 개발 서버·API Vitest·Restate 복구 검사는 인프라를 공유한다. API 컨테이너는 별도 프로젝트와 네트워크를 쓴다. [검사 명령](README.md#실행과-검증)
 - 변경에 맞는 검사 결과와 실행하지 못한 검사의 이유를 알린다. 검증 후 이번 변경만 로컬에 커밋하고, 원격 푸시는 요청받았을 때 한다.

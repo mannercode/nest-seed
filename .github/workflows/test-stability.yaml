@@ -23,14 +23,21 @@ jobs:
                       command: |
                           pnpm -C apps/api run test:vitest --coverage.enabled=false
                           pnpm -C apps/api run test:api-docs
-                    - name: infra-reset
+                    - name: infra
                       repeat: 25
                       command: |
-                          pnpm -C apps/api run infra:reset
-                          services=$(docker ps -a --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:?}" \
-                              --format '{{.Label "com.docker.compose.service"}}')
+                          pnpm -C apps/api run infra:up
+                          project="label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:?}"
+                          services=$(docker ps -a --filter "$project" --format '{{.Label "com.docker.compose.service"}}')
                           if grep -- '-setup$' <<<"$services"; then
                               echo '초기화 컨테이너가 남아 있습니다.' >&2
+                              exit 1
+                          fi
+                          pnpm -C apps/api run infra:down
+                          containers=$(docker ps -aq --filter "$project")
+                          volumes=$(docker volume ls -q --filter "$project")
+                          if [[ -n $containers || -n $volumes ]]; then
+                              echo '개발 인프라 종료 후 컨테이너나 볼륨이 남아 있습니다.' >&2
                               exit 1
                           fi
         runs-on: ubuntu-26.04-arm
