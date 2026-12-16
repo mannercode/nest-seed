@@ -40,8 +40,8 @@ jobs:
                       setup: |
                           cd apps/api
                           project="label=com.docker.compose.project=${COMPOSE_PROJ_NAME:?}"
-                          trap 'pnpm run infra:down || exit 1' EXIT
-                          pnpm run infra:down
+                          trap 'pnpm run compose:clean || exit 1' EXIT
+                          pnpm run compose:clean
                           docker compose run --rm -T infra
                           services=$(docker compose ps -a --format json)
                           jq -se '
@@ -60,6 +60,12 @@ jobs:
                               remaining=$(docker volume ls -q --filter "name=$volume")
                               test -z "$remaining"
                           done
+                          pnpm run api:up
+                          api_image=$(docker compose config --images api)
+                          pnpm run compose:clean
+                          remaining=$(docker image ls -q "$api_image")
+                          test -z "$remaining"
+                          docker image inspect "$MONGO_IMAGE" "$REDIS_IMAGE" >/dev/null
                           if S3_BUCKET='invalid bucket' pnpm run infra:up; then
                               exit 1
                           fi
@@ -68,7 +74,7 @@ jobs:
                               any(.Service == "s3" and .State == "running") and
                               any(.Service == "s3-setup" and .State == "exited" and .ExitCode != 0)
                           ' <<<"$services"
-                          pnpm run infra:down
+                          pnpm run compose:clean
                       command: |
                           pnpm run infra:up
                           services=$(docker compose ps -a --format json)
@@ -76,7 +82,7 @@ jobs:
                               (map(.Service) | sort) == ["mongo1", "mongo2", "mongo3", "nats", "redis1", "redis2", "redis3", "restate", "s3"] and
                               all(.State == "running" and .Health == "healthy")
                           ' <<<"$services"
-                          pnpm run infra:down
+                          pnpm run compose:clean
                           containers=$(docker ps -aq --filter "$project")
                           volumes=$(docker volume ls -q --filter "$project")
                           if [[ -n $containers || -n $volumes ]]; then

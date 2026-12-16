@@ -18,10 +18,10 @@ pnpm dev
 
 [Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJ_NAME`을 `<호스트 계정>-<저장소 폴더>`로 설정한다. 이 값은 Compose 프로젝트와 네트워크 이름에 쓰며 Dev Container의 `--name`은 따로 지정할 수 있다. Docker의 `COMPOSE_PROJECT_NAME`은 각 Compose 파일의 `name`보다 우선하므로 Dev Container에서 설정하지 않는다. 같은 계정으로 여러 복사본을 열 때는 Compose 프로젝트 이름이 서로 겹치지 않게 폴더 이름을 정한다.
 
-| Compose 프로젝트           | 사용 범위                             | 종료 시 동작                                                                                     |
-| -------------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `${COMPOSE_PROJ_NAME}`     | 개발 인프라, API, 복제본 검사, 웹 E2E | `api:down`과 각 검사는 실행한 서비스만 내린다. `infra:down`은 프로젝트 전체와 데이터를 삭제한다. |
-| `${COMPOSE_PROJ_NAME}-web` | `apps:up`의 웹                        | 웹을 내리면 웹 컨테이너만 삭제한다.                                                              |
+| Compose 프로젝트           | 사용 범위                             | 종료 시 동작                                   |
+| -------------------------- | ------------------------------------- | ---------------------------------------------- |
+| `${COMPOSE_PROJ_NAME}`     | 개발 인프라, API, 복제본 검사, 웹 E2E | `api:down`과 각 검사는 실행한 서비스만 내린다. |
+| `${COMPOSE_PROJ_NAME}-web` | `apps:up`의 웹                        | 웹을 내리면 웹 컨테이너만 삭제한다.            |
 
 [Codex CLI](.devcontainer/devcontainer.json)는 Dev Container를 새로 만들 때 한 번 설치한다. 컨테이너를 다시 만들어도 설정과 인증 정보, 스킬을 유지하도록 Docker 호스트의 `~/.codex`에서 연결한다.
 
@@ -39,10 +39,7 @@ API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/a
 
 [Dev Container](.devcontainer/devcontainer.json)가 시작할 때 `infra:up`을 실행한다. 이후 개발 서버와 API 컨테이너, 각 검사는 이 인프라를 계속 사용한다. Docker 호스트에서 실행되므로 Dev Container를 닫아도 인프라가 남을 수 있다.
 
-| 명령                              | 결과                                                                                                    |
-| --------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `pnpm -C apps/api run infra:up`   | 인프라를 시작하고 준비가 끝날 때까지 기다린다. 실행 중인 서비스는 재사용한다.                           |
-| `pnpm -C apps/api run infra:down` | **현재 프로젝트의 API와 인프라 컨테이너, 볼륨을 삭제한다.** Dev Container가 연결된 네트워크는 유지한다. |
+**[Compose 프로젝트 전체를 정리하면](apps/api/package.json) 개발 데이터도 삭제된다.** Dev Container가 연결된 네트워크는 유지된다.
 
 ### 빌드한 앱 실행
 
