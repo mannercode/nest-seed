@@ -25,7 +25,14 @@ jobs:
                           pnpm -C apps/api run test:api-docs
                     - name: infra-reset
                       repeat: 25
-                      command: pnpm -C apps/api run infra:reset
+                      command: |
+                          pnpm -C apps/api run infra:reset
+                          services=$(docker ps -a --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:?}" \
+                              --format '{{.Label "com.docker.compose.service"}}')
+                          if grep -- '-setup$' <<<"$services"; then
+                              echo '초기화 컨테이너가 남아 있습니다.' >&2
+                              exit 1
+                          fi
         runs-on: ubuntu-26.04-arm
         steps:
             - uses: actions/checkout@v7.0.1

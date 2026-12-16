@@ -28,10 +28,12 @@ load_env_file() {
 if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return; fi
 
 # 기동에 실패하면 기존에 실행 중이던 서비스는 유지한다.
-start_infra() {
+start_infra() (
     local previous running service status
     local -a started=()
     previous=$(docker compose ps --services --status running)
+    # run --rm은 infra-setup만 삭제하므로 의존 서비스로 실행한 초기화 컨테이너와 익명 볼륨도 정리한다.
+    trap 'docker compose rm -fv mongo-setup redis-setup s3-setup' EXIT
     if docker compose run --rm -T infra-setup; then return 0; else status=$?; fi
     timeout 10s docker compose ps --all >&2 || :
     timeout 30s docker compose logs --no-color --tail 50 >&2 || :
@@ -41,7 +43,7 @@ start_infra() {
     done
     if ((${#started[@]})); then docker compose stop "${started[@]}"; fi
     return "$status"
-}
+)
 
 load_api_env() {
     load_env_file "$infra_dir/.env.infra" || return 1
