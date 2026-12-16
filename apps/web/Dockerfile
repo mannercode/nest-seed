@@ -16,7 +16,7 @@ RUN --mount=type=cache,id=nest-seed-pnpm,target=$pnpm_config_store_dir,sharing=l
     HUSKY=0 pnpm install --frozen-lockfile --filter './apps/web...'
 
 COPY apps/web/ apps/web/
-RUN pnpm --filter './apps/web' --fail-if-no-match run build
+RUN pnpm --filter './apps/web' --fail-if-no-match build
 
 FROM base AS runtime
 

@@ -39,7 +39,7 @@ jobs:
                       set -e
                       for ((run = 1; run <= 25; run++)); do
                           echo "[Run ${run}/25]"
-                          pnpm -C apps/api run race ${{ matrix.scenario }}
+                          pnpm -C apps/api race ${{ matrix.scenario }}
                       done
             - name: Finish runner diagnostics
               if: ${{ always() && steps.runner_diagnostics.outcome == 'success' }}

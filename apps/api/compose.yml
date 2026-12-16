@@ -25,9 +25,9 @@ services:
             context: ${WORKSPACE_ROOT:?}
             dockerfile: apps/api/Dockerfile
         env_file:
-            - path: ${WORKSPACE_ROOT:?}/apps/api/infra/.env.infra
+            - path: ./infra/.env.infra
               format: raw
-            - path: ${WORKSPACE_ROOT:?}/apps/api/infra/.env.api
+            - path: ./.env.api
               format: raw
         environment:
             NODE_ENV: production

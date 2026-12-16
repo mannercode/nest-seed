@@ -8,8 +8,8 @@
         "dev": "next dev -p \"${WEB_PORT:?}\"",
         "start": "next start -p \"${WEB_PORT:?}\"",
         "compose": "docker compose -f compose.yml",
-        "up": "pnpm run compose up -d --build --wait web",
-        "down": "pnpm run compose down --volumes --rmi local",
+        "up": "pnpm compose up -d --build --wait web",
+        "down": "pnpm compose down --volumes --rmi local",
         "test": "bash tests/run-e2e.sh",
         "lint": "next typegen && tsc --noEmit"
     },

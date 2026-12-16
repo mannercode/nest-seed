@@ -4,8 +4,8 @@ set -euo pipefail
 cd -- "$(dirname -- "$0")"
 
 # API 테스트 스택 기동, 단일 race 시나리오 실행과 정리를 한 번에 수행한다.
-# 사용: pnpm -C apps/api run race <scenario-name>
-#  예) pnpm -C apps/api run race sse-fanout-race
+# 사용: pnpm -C apps/api race <scenario-name>
+#  예) pnpm -C apps/api race sse-fanout-race
 
 list_scenarios() {
     echo "Scenarios:"
@@ -73,7 +73,7 @@ dump_diagnostics() {
 
 TEST_NAME="${1:-}"
 if [[ -z $TEST_NAME ]]; then
-    echo "Usage: pnpm -C apps/api run race <scenario>"
+    echo "Usage: pnpm -C apps/api race <scenario>"
     list_scenarios
     exit 0
 fi
@@ -85,7 +85,7 @@ if [[ $TEST_NAME == */* || ! -f $TEST_SCRIPT ]]; then
 fi
 
 if [[ $TEST_NAME == sse-fanout-race ]]; then
-    pnpm --filter @mannercode/testing run build
+    pnpm --filter @mannercode/testing build
 fi
 
 trap 'docker compose down --rmi local --timeout 0 nginx replica-api || exit 1' EXIT

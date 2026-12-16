@@ -95,14 +95,14 @@
 - `libs/`는 앱이 쓰지 않는 기능도 결함을 고치고 지원하던 입력과 동작을 보존한다. `apps/`·데모·개발 환경은 예제 동작과 테스트 신뢰성을 지키면서 다른 프로젝트가 가져다 고치기 쉽게 만든다.
 - 라이브러리에서는 객체·유니온에 `type`, 클래스가 구현할 계약과 선언 병합에는 `interface`를 쓴다. 파일 경로 변수는 `Path`, 디렉터리 경로 변수는 `Dir`로 끝낸다.
 
-| 필요한 파일이나 기능                                            | 경로 선택 기준                                   | 코드 예제                                             |
-| --------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------- |
-| 하위 스크립트·테스트 설정에서 찾는 루트나 다른 workspace의 파일 | Dev Container의 `${WORKSPACE_ROOT}`를 우선 쓴다. | `- path: ${WORKSPACE_ROOT:?}/apps/api/infra/.env.api` |
-| 다른 패키지                                                     | 패키지 이름                                      | `import { ensure } from '@mannercode/common'`         |
-| 같은 앱·라이브러리의 다른 모듈                                  | 공개 진입점을 가리키는 별칭                      | `import { AssetsService } from '#infrastructure'`     |
-| 같은 모듈의 이웃 파일                                           | 상대 경로 사용 가능                              | `import { RegistrationErrors } from './errors.js'`    |
+| 필요한 파일이나 기능                                            | 경로 선택 기준                                   | 코드 예제                                          |
+| --------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------- |
+| 하위 스크립트·테스트 설정에서 찾는 루트나 다른 workspace의 파일 | Dev Container의 `${WORKSPACE_ROOT}`를 우선 쓴다. | `context: ${WORKSPACE_ROOT:?}`                     |
+| 다른 패키지                                                     | 패키지 이름                                      | `import { ensure } from '@mannercode/common'`      |
+| 같은 앱·라이브러리의 다른 모듈                                  | 공개 진입점을 가리키는 별칭                      | `import { AssetsService } from '#infrastructure'`  |
+| 같은 모듈의 이웃 파일                                           | 상대 경로 사용 가능                              | `import { RegistrationErrors } from './errors.js'` |
 
-[API 환경 설정 파일 경로](apps/api/compose.yml) · [가입 서비스의 import](apps/api/src/services/application/user-registration/user-registration.service.ts)
+[API 이미지 빌드 경로](apps/api/compose.yml) · [가입 서비스의 import](apps/api/src/services/application/user-registration/user-registration.service.ts)
 
 ## 테스트는 한 행동의 결과를 검증한다
 

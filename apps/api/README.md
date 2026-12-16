@@ -27,7 +27,7 @@ flowchart TB
 - **사진 첨부 가입**은 계정과 사진 소유권을 함께 저장해야 하므로 Application에 둔다. 가입 서비스는 업로드 완료를 확인하고 `users.create`와 `assets.finalizeUpload`에 같은 트랜잭션을 전달한다. 사진 소유권 등록이 실패하면 계정 생성도 롤백된다. [가입 서비스](src/services/application/user-registration/user-registration.service.ts) · [동시 가입과 롤백 테스트](src/__tests__/application/user-registration.spec.ts)
 - **홈 화면 조회**는 계정 정보와 사진 다운로드 URL을 화면에 맞게 조합하므로 View에 둔다. 업로드 완료 판정과 소유권 부여는 앱의 정책이므로 Infrastructure가 맡고, S3 요청 서명은 여러 앱이 공유하는 common이 맡는다. [홈 화면 조회](src/services/view/web/home/home-view.service.ts) · [자산 서비스](src/services/infrastructure/assets/assets.service.ts)
 
-Gateway 컨트롤러는 `AppModule`에 등록한다. 예를 들어 사용자 컨트롤러를 `UsersModule`에 등록하면 `Users → UserRegistration → Users` 순환 의존이 생긴다. 다른 모듈에서는 공개 진입점(`index.ts`)을 통해 서비스를 가져온다. 루트의 `pnpm run lint:code`가 계층 역참조와 비공개 모듈 접근을 검사한다. [앱 모듈 조립](src/app.module.ts) · [의존 방향 검사](../../oxlint.config.mts)
+Gateway 컨트롤러는 `AppModule`에 등록한다. 예를 들어 사용자 컨트롤러를 `UsersModule`에 등록하면 `Users → UserRegistration → Users` 순환 의존이 생긴다. 다른 모듈에서는 공개 진입점(`index.ts`)을 통해 서비스를 가져온다. 루트의 `pnpm lint:code`가 계층 역참조와 비공개 모듈 접근을 검사한다. [앱 모듈 조립](src/app.module.ts) · [의존 방향 검사](../../oxlint.config.mts)
 
 ### 데이터와 서비스 계약
 
@@ -80,4 +80,4 @@ await fix.httpClient.post('/users/login').body({ email: createDto.email, passwor
 
 Dev Container의 저장소 루트에서 실행 중인 API에 예제를 보낸다. 개발 서버에는 `bash apps/api/api-docs/run.sh`를, [Docker로 띄운 API](../../README.md#빌드한-앱-실행)에는 `bash apps/api/api-docs/run.sh "http://api:${API_PORT:?}"`를 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.
 
-`pnpm -C apps/api run test:api-docs`는 [API 컨테이너](compose.yml)를 시작하고 모든 예제와 [실행기의 실패 처리](api-docs/README.md#실패-처리와-종료-코드)를 검사한 뒤 API 컨테이너를 내린다. 예제와 [오류 처리 검사](tests/test-api-docs.sh)가 모두 통과하고 정리에 성공하면 종료 코드 0을 반환한다.
+`pnpm -C apps/api test:api-docs`는 [API 컨테이너](compose.yml)를 시작하고 모든 예제와 [실행기의 실패 처리](api-docs/README.md#실패-처리와-종료-코드)를 검사한 뒤 API 컨테이너를 내린다. 예제와 [오류 처리 검사](tests/test-api-docs.sh)가 모두 통과하고 정리에 성공하면 종료 코드 0을 반환한다.

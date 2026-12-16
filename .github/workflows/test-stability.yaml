@@ -16,11 +16,11 @@ jobs:
                 include:
                     - name: libs
                       repeat: 38
-                      command: pnpm -r --filter './libs/**' --fail-if-no-match run test --coverage.enabled=false
+                      command: pnpm -r --filter './libs/**' --fail-if-no-match test --coverage.enabled=false
                     - name: api
                       repeat: 30
                       setup: |
-                          pnpm run pretest
+                          pnpm pretest
                           cd apps/api
                           running_ids() {
                               services=$(docker compose ps -a --format json) || return 1
@@ -28,8 +28,8 @@ jobs:
                           }
                           infra=$(running_ids)
                       command: |
-                          pnpm run test:vitest --coverage.enabled=false
-                          pnpm run test:api-docs
+                          pnpm test:vitest --coverage.enabled=false
+                          pnpm test:api-docs
                           remaining=$(running_ids)
                           if [[ $remaining != "$infra" ]]; then
                               echo 'API 검사 후 실행 중인 컨테이너가 검사 전과 다릅니다.' >&2
@@ -40,8 +40,8 @@ jobs:
                       setup: |
                           cd apps/api
                           project="label=com.docker.compose.project=${COMPOSE_PROJ_NAME:?}"
-                          trap 'pnpm run compose:clean || exit 1' EXIT
-                          pnpm run compose:clean
+                          trap 'pnpm compose:clean || exit 1' EXIT
+                          pnpm compose:clean
                           docker compose run --rm infra
                           services=$(docker compose ps -a --format json)
                           jq -se '
@@ -53,20 +53,20 @@ jobs:
                           mounts=$(docker inspect --format '{{json .Mounts}}' "$mongo")
                           volumes=$(jq -er '.[] | select(.Type == "volume") | .Name' <<<"$mounts")
                           infra=$(jq -s 'map(select(.State == "running") | .ID) | sort' <<<"$services")
-                          pnpm run infra:up
+                          pnpm infra:up
                           services=$(docker compose ps -a --format json)
                           jq -se --argjson infra "$infra" 'all(.State == "running") and (map(.ID) | sort) == $infra' <<<"$services"
                           for volume in $volumes; do
                               remaining=$(docker volume ls -q --filter "name=$volume")
                               test -z "$remaining"
                           done
-                          pnpm run api:up
+                          pnpm api:up
                           api_image=$(docker compose config --images api)
-                          pnpm run compose:clean
+                          pnpm compose:clean
                           remaining=$(docker image ls -q "$api_image")
                           test -z "$remaining"
                           docker image inspect "$MONGO_IMAGE" "$REDIS_IMAGE" >/dev/null
-                          if S3_BUCKET='invalid bucket' pnpm run infra:up; then
+                          if S3_BUCKET='invalid bucket' pnpm infra:up; then
                               exit 1
                           fi
                           services=$(docker compose ps -a --format json s3 s3-setup)
@@ -74,15 +74,15 @@ jobs:
                               any(.Service == "s3" and .State == "running") and
                               any(.Service == "s3-setup" and .State == "exited" and .ExitCode != 0)
                           ' <<<"$services"
-                          pnpm run compose:clean
+                          pnpm compose:clean
                       command: |
-                          pnpm run infra:up
+                          pnpm infra:up
                           services=$(docker compose ps -a --format json)
                           jq -se '
                               (map(.Service) | sort) == ["mongo1", "mongo2", "mongo3", "nats", "redis1", "redis2", "redis3", "restate", "s3"] and
                               all(.State == "running" and .Health == "healthy")
                           ' <<<"$services"
-                          pnpm run compose:clean
+                          pnpm compose:clean
                           containers=$(docker ps -aq --filter "$project")
                           volumes=$(docker volume ls -q --filter "$project")
                           if [[ -n $containers || -n $volumes ]]; then

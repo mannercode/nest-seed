@@ -10,19 +10,14 @@
     },
     "initializeCommand": {
         "project-network": "network='${localEnv:USER}-${localWorkspaceFolderBasename}'; docker network inspect \"$network\" >/dev/null 2>&1 || docker network create \"$network\"",
-        "codex": [
-            "mkdir",
-            "-p",
-            "${localEnv:HOME}/.codex/${localWorkspaceFolderBasename}",
-            "${localEnv:HOME}/.codex/skills"
-        ],
+        "codex": "mkdir -p '${localEnv:HOME}/.codex/${localWorkspaceFolderBasename}' '${localEnv:HOME}/.codex/skills'",
         "github": "mkdir -p ${localEnv:HOME}/.config/gh"
     },
     "runArgs": [
         "--env-file",
         "${localWorkspaceFolder}/apps/api/infra/.env.infra",
         "--env-file",
-        "${localWorkspaceFolder}/apps/api/infra/.env.api",
+        "${localWorkspaceFolder}/apps/api/.env.api",
         "--env-file",
         "${localWorkspaceFolder}/apps/web/.env.web",
         "--name=${localEnv:USER}-${localWorkspaceFolderBasename}",
@@ -45,7 +40,9 @@
         "codex-install": "CODEX_HOME=/home/node/.local/share/codex CODEX_NON_INTERACTIVE=1 bash -o pipefail -c 'curl -fsSL https://chatgpt.com/codex/install.sh | sh'",
         "codex-config": "ln -sfn /home/node/.codex-shared/config.toml /home/node/.codex-shared/auth.json /home/node/.codex-shared/skills /home/node/.codex/"
     },
-    "postStartCommand": "pnpm install --frozen-lockfile && pnpm -C apps/api run infra:up",
+    "postStartCommand": {
+        "api-infra": "cd apps/api && pnpm --frozen-lockfile compose:clean && pnpm --config.verifyDepsBeforeRun=error infra:up"
+    },
     "waitFor": "postStartCommand",
     "customizations": {
         "vscode": {

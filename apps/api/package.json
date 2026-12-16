@@ -5,7 +5,7 @@
     "type": "module",
     "scripts": {
         "build": "nest build -b rspack --rspackPath rspack.config.cjs",
-        "predev": "pnpm --filter-prod 'api^...' run build",
+        "predev": "pnpm --filter-prod 'api^...' build",
         "dev": "nest start --watch",
         "start": "node --enable-source-maps _output/dist/index.js",
         "infra:up": "docker compose run --rm infra && docker compose rm -fv",
