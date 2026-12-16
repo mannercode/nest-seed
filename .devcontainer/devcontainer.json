@@ -42,24 +42,8 @@
         "source=${localEnv:HOME}/.config/gh,target=/home/node/.config/gh,type=bind"
     ],
     "postCreateCommand": {
-        "codex-config": [
-            "ln",
-            "-sfn",
-            "/home/node/.codex-shared/config.toml",
-            "/home/node/.codex-shared/auth.json",
-            "/home/node/.codex-shared/skills",
-            "/home/node/.codex/"
-        ],
-        "codex": [
-            "env",
-            "CODEX_HOME=/home/node/.local/share/codex",
-            "CODEX_NON_INTERACTIVE=1",
-            "bash",
-            "-o",
-            "pipefail",
-            "-c",
-            "curl -fsSL https://chatgpt.com/codex/install.sh | sh"
-        ]
+        "codex-install": "CODEX_HOME=/home/node/.local/share/codex CODEX_NON_INTERACTIVE=1 bash -o pipefail -c 'curl -fsSL https://chatgpt.com/codex/install.sh | sh'",
+        "codex-config": "ln -sfn /home/node/.codex-shared/config.toml /home/node/.codex-shared/auth.json /home/node/.codex-shared/skills /home/node/.codex/"
     },
     "postStartCommand": "pnpm install --frozen-lockfile && pnpm -C apps/api run infra:up",
     "waitFor": "postStartCommand",
