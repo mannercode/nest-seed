@@ -5,9 +5,8 @@
     "type": "module",
     "scripts": {
         "build": "next build",
-        "dev": "pnpm run check:env && next dev -p \"${WEB_PORT:?}\"",
-        "start": "pnpm run check:env && next start -p \"${WEB_PORT:?}\"",
-        "check:env": ": \"${API_PORT:?}\" \"${S3_ENDPOINT:?}\" \"${S3_BUCKET:?}\"",
+        "dev": "next dev -p \"${WEB_PORT:?}\"",
+        "start": "next start -p \"${WEB_PORT:?}\"",
         "compose": "COMPOSE_IGNORE_ORPHANS=true docker compose -p \"${APPS_PROJECT:?}\" -f compose.yml",
         "up": "pnpm run compose up -d --build --wait web",
         "down": "pnpm run compose down --volumes --rmi local web",
