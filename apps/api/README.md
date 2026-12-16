@@ -61,7 +61,7 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 Vitest는 Dev Container에서 테스트마다 Nest 앱을 만든다. Restate 복구 검사는 같은 네트워크에서 임시 workflow를 등록하고 [개발용 Restate를 재시작해 복구를 확인한다](infra/tests/restate-journal-recovery.test.js).
 
-[API 문서 예제](tests/test-api-docs.sh)와 [경합 테스트](tests/replicas/race/run.sh)는 Compose가 [검사 대상 컨테이너](../../README.md#빌드한-앱-실행)의 준비 상태를 확인한 뒤 Dev Container에서 각각 API와 Nginx로 요청한다.
+[API 문서 예제](api-docs/run.sh)와 [경합 테스트](tests/replicas/race/run.sh)는 Compose가 [검사 대상 컨테이너](../../README.md#빌드한-앱-실행)의 준비 상태를 확인한 뒤 Dev Container에서 각각 API와 Nginx로 요청한다.
 
 [복제본 검증](tests/replicas/compose.yml)은 API 설정을 재사용하고 Nginx를 통해 여러 복제본에 요청을 보낸다. `race`는 동시 요청과 장애 복구를 확인하고 `benchmark`는 k6로 사용자 API의 처리량과 지연 시간을 측정한다. [실행과 검증](../../README.md#실행과-검증)
 
@@ -80,4 +80,4 @@ await fix.httpClient.post('/users/login').body({ email: createDto.email, passwor
 
 Dev Container의 저장소 루트에서 실행 중인 API에 예제를 보낸다. 개발 서버에는 `bash apps/api/api-docs/run.sh`를, [Docker로 띄운 API](../../README.md#빌드한-앱-실행)에는 `bash apps/api/api-docs/run.sh "http://api:${API_PORT:?}"`를 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.
 
-`pnpm -C apps/api test:api-docs`는 [API 컨테이너](compose.yml)를 시작하고 모든 예제와 [실행기의 실패 처리](api-docs/README.md#실패-처리와-종료-코드)를 검사한 뒤 API 컨테이너를 내린다. 예제와 [오류 처리 검사](tests/test-api-docs.sh)가 모두 통과하고 정리에 성공하면 종료 코드 0을 반환한다.
+[`pnpm -C apps/api test:api-docs`](package.json)는 [API 컨테이너](compose.yml)를 시작해 모든 예제를 실행하고, 시작이나 실행에 실패해도 API 컨테이너를 내린다. [예제 실행](api-docs/README.md#실패-처리와-종료-코드)과 정리가 모두 성공하면 종료 코드 0을 반환한다.
