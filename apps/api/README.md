@@ -80,4 +80,6 @@ await fix.httpClient.post('/users/login').body({ email: createDto.email, passwor
 
 Dev Container의 저장소 루트에서 실행 중인 API에 예제를 보낸다. 개발 서버에는 `bash apps/api/api-docs/run.sh`를, [Docker로 띄운 API](../../README.md#빌드한-앱-실행)에는 `bash apps/api/api-docs/run.sh "http://api:${API_PORT:?}"`를 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.
 
-[`pnpm -C apps/api test:api-docs`](package.json)는 [API 컨테이너](compose.yml)를 시작해 모든 예제를 실행하고, 시작이나 실행에 실패해도 API 컨테이너를 내린다. [예제 실행](api-docs/README.md#실패-처리와-종료-코드)과 정리가 모두 성공하면 종료 코드 0을 반환한다.
+[`pnpm -C apps/api test:api-docs`](package.json)는 [API 컨테이너](compose.yml)를 시작하고 [예제](api-docs/README.md#실패-처리와-종료-코드)가 모두 통과하면 컨테이너를 내린다. 어느 단계에서든 실패하면 해당 단계의 종료 코드를 반환한다.
+
+API 시작이나 예제 실행에 실패하면 로그를 확인할 수 있도록 생성된 컨테이너를 남긴다. 원인을 수정한 뒤 같은 명령을 바로 다시 실행할 수 있다. 검사를 마치고 남은 컨테이너를 정리할 때는 `pnpm -C apps/api api:down`을 실행한다.

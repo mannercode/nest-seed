@@ -14,7 +14,7 @@
         "compose:clean": "docker compose down --volumes --remove-orphans --rmi local --timeout 0",
         "test": "run-s test:**",
         "test:vitest": "vitest run --coverage",
-        "test:api-docs": "trap 'pnpm api:down || exit 1' EXIT && pnpm api:up && bash api-docs/run.sh \"http://api:${API_PORT:?}\"",
+        "test:api-docs": "pnpm api:up && bash api-docs/run.sh \"http://api:${API_PORT:?}\" && pnpm api:down",
         "test:restate": "node --test --test-concurrency=1 --test-reporter=spec infra/tests/restate-journal-recovery.test.js",
         "lint": "run-p lint:**",
         "lint:types": "tsc --noEmit",
