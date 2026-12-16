@@ -7,10 +7,12 @@ x-client: &client
 services:
     api-docs:
         <<: *client
-        working_dir: ${WORKSPACE_ROOT:?}
+        working_dir: ${WORKSPACE_ROOT:?}/apps/api
         depends_on:
             api: { condition: service_healthy }
-        entrypoint: ['bash', 'apps/api/api-docs/run.sh', 'http://api:${API_PORT:?}/']
+        environment:
+            API_PORT: ${API_PORT:?}
+        entrypoint: ['bash', 'tests/test-api-docs.sh', '--run']
 
     race:
         <<: *client

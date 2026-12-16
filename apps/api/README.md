@@ -76,4 +76,4 @@ await fix.httpClient.post('/users/login').body({ email: createDto.email, passwor
 
 개발 API가 실행 중이면 Dev Container의 저장소 루트에서 `bash apps/api/api-docs/run.sh`를 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.
 
-실행기의 오류 처리만 확인하려면 `pnpm -C apps/api run test:api-docs --runner-only`를 실행한다. [임시 HTTP 서버](tests/api-docs-server.js)로 연결 중단, HTTP 상태 불일치와 준비 실패를 검증하고 성공하면 종료 코드 0을 반환한다. 옵션을 빼면 이어서 테스트 전용 API와 인프라를 띄우고 모든 예제를 실행한다.
+`pnpm -C apps/api run test:api-docs`는 [테스트 전용 API](tests/compose.yml)에 모든 예제를 실행한 뒤 [실행기의 실패 처리](api-docs/README.md#실패-처리와-종료-코드)를 검사한다. 예제와 [오류 처리 검사](tests/test-api-docs.sh)가 모두 통과하면 종료 코드 0을 반환한다.
