@@ -49,19 +49,19 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 ## 실행 환경
 
-[공통 인프라](infra/compose.yml)는 MongoDB 복제 세트, Redis 클러스터, S3, NATS와 Restate로 구성한다. 빌드한 앱을 실행할 때는 [Compose](compose.yml)가 API 컨테이너와 전용 네트워크를 추가하고 서비스 이름으로 Restate에 등록할 주소를 지정한다.
+[공통 인프라](infra/compose.yml)는 MongoDB 복제 세트, Redis 클러스터, S3, NATS와 Restate로 구성한다. [Compose](compose.yml)는 Dev Container와 같은 네트워크에 API 컨테이너를 띄우고 서비스 이름으로 Restate에 등록할 주소를 지정한다.
 
 개발 서버와 Vitest는 [API 초기화](src/bootstrap.ts) 중 workflow 리스너가 열린 뒤 Restate에 주소를 등록한다. 테스트마다 포트가 달라지므로 Docker가 [Dev Container](../../.devcontainer/devcontainer.json)에 부여한 호스트명과 리스너에 실제 배정된 포트로 주소를 만든다. 호스트명이 숫자로만 이루어지면 Restate가 주소를 해석하지 못해 `unknown host name`으로 등록에 실패할 수 있다.
 
-[Dev Container 시작 시 새로 만든 인프라](../../README.md#개발-인프라-실행과-종료)를 개발 서버와 Vitest, Restate 복구 검사가 함께 쓴다. `pnpm dev`는 [Dev Container가 설정한 환경 변수](../../README.md#환경-설정)로 Nest를 감시 모드로 실행한다. 코드 변경으로 Nest가 다시 시작되거나 종료되어도 인프라는 계속 실행된다. 빌드한 API를 실행하는 `pnpm start`는 환경 변수로 지정한 서비스에 연결한다.
+개발 서버와 Docker로 실행한 API는 [개발 인프라](../../README.md#개발-인프라-실행과-종료)의 DB와 버킷을 공유한다. Redis 세션, NATS 이벤트와 Restate 작업이 서로 섞이지 않도록 개발 서버, API 컨테이너, 복제본 그룹에 서로 다른 `PROJECT_ID`를 쓴다.
+
+`pnpm dev`는 [Dev Container가 설정한 환경 변수](../../README.md#환경-설정)로 Nest를 감시 모드로 실행한다. 코드 변경으로 Nest가 다시 시작되거나 종료되어도 인프라는 계속 실행된다. 빌드한 API를 실행하는 `pnpm start`는 환경 변수로 지정한 서비스에 연결한다.
 
 ## 테스트
 
 Vitest는 Dev Container에서 테스트마다 Nest 앱을 만든다. Restate 복구 검사는 같은 네트워크에서 임시 workflow를 등록하고 [개발용 Restate를 재시작해 복구를 확인한다](infra/tests/restate-journal-recovery.test.js).
 
-[API 문서 예제와 복제본 검증](tests/compose.yml), 웹 E2E는 [빌드한 API를 실행하는 프로젝트](../../README.md#빌드한-앱-실행)를 쓴다. 개발 서비스와 이름이 같아도 해당 API와 인프라에만 연결되도록 Compose가 서비스 준비 상태를 확인한 뒤 같은 전용 네트워크에서 검사 컨테이너를 실행한다.
-
-API 문서 예제와 경합 테스트의 클라이언트는 [실행 중인 Dev Container의 이미지](infra/devcontainer-image.sh)를 사용한다. Docker의 `devcontainer.local_folder` 라벨이 `WORKSPACE_ROOT`와 일치하는 컨테이너가 정확히 하나여야 한다.
+[API 문서 예제](tests/test-api-docs.sh)와 [경합 테스트](tests/replicas/race/run.sh)는 Compose가 [검사 대상 컨테이너](../../README.md#빌드한-앱-실행)의 준비 상태를 확인한 뒤 Dev Container에서 각각 API와 Nginx로 요청한다.
 
 [복제본 검증](tests/replicas/compose.yml)은 API 설정을 재사용하고 Nginx를 통해 여러 복제본에 요청을 보낸다. `race`는 동시 요청과 장애 복구를 확인하고 `benchmark`는 k6로 사용자 API의 처리량과 지연 시간을 측정한다. [실행과 검증](../../README.md#실행과-검증)
 
@@ -78,6 +78,6 @@ await fix.httpClient.post('/users/login').body({ email: createDto.email, passwor
 
 ### 실행 가능한 API 문서
 
-개발 API가 실행 중이면 Dev Container의 저장소 루트에서 `bash apps/api/api-docs/run.sh`를 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.
+Dev Container의 저장소 루트에서 실행 중인 API에 예제를 보낸다. 개발 서버에는 `bash apps/api/api-docs/run.sh`를, [Docker로 띄운 API](../../README.md#빌드한-앱-실행)에는 `bash apps/api/api-docs/run.sh "http://api:${API_PORT:?}"`를 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.
 
-`pnpm -C apps/api run test:api-docs`는 [테스트 전용 API](tests/compose.yml)에 모든 예제를 실행한 뒤 [실행기의 실패 처리](api-docs/README.md#실패-처리와-종료-코드)를 검사한다. 예제와 [오류 처리 검사](tests/test-api-docs.sh)가 모두 통과하면 종료 코드 0을 반환한다.
+`pnpm -C apps/api run test:api-docs`는 [API 컨테이너](compose.yml)를 시작하고 모든 예제와 [실행기의 실패 처리](api-docs/README.md#실패-처리와-종료-코드)를 검사한 뒤 API 컨테이너를 내린다. 예제와 [오류 처리 검사](tests/test-api-docs.sh)가 모두 통과하고 정리에 성공하면 종료 코드 0을 반환한다.

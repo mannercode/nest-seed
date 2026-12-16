@@ -1,19 +1,19 @@
 #!/bin/bash
 set -euo pipefail
 
-if (($# == 0)); then
-    cd -- "${WORKSPACE_ROOT:?}/apps/api"
-    CLIENT_IMAGE=$(bash "${WORKSPACE_ROOT:?}/apps/api/infra/devcontainer-image.sh")
-    export CLIENT_IMAGE
-    export TEST_COMPOSE_FILE="$PWD/tests/compose.yml"
-    exec pnpm run apps:check api-docs
-fi
-if (($# != 1)) || [[ $1 != --run ]]; then
-    echo '사용법: pnpm -C apps/api run test:api-docs' >&2
-    exit 2
-fi
-
+cd -- "${WORKSPACE_ROOT:?}/apps/api"
 api_address="http://api:${API_PORT:?}/"
+docs_dir=$(mktemp -d)
+
+cleanup() {
+    local result=$?
+    rm -r -- "$docs_dir" || result=1
+    pnpm run down || result=1
+    exit "$result"
+}
+trap cleanup EXIT
+
+pnpm run up
 env -u API_PORT bash api-docs/run.sh "$api_address"
 
 check_failed_spec() {
@@ -30,15 +30,13 @@ check_failed_spec() {
     fi
 }
 
-docs_dir=$(mktemp -d)
-trap 'rm -r -- "$docs_dir" || exit 1' EXIT
 mkdir "${docs_dir}/specs"
 cp api-docs/{run.sh,common.fixture} "${docs_dir}/"
 cp api-docs/specs/health.spec "${docs_dir}/specs/"
 
-# API는 별도 컨테이너에서만 수신하므로 실행기 자신의 주소로 연결 실패를 재현한다.
+# Dev Container에서 개발 API가 실행 중이어도 연결 실패를 재현하도록 포트 0을 사용한다.
 status=0
-output=$(bash "${docs_dir}/run.sh" "http://127.0.0.1:$API_PORT" 2>&1) || status=$?
+output=$(bash "${docs_dir}/run.sh" http://127.0.0.1:0 2>&1) || status=$?
 if ((status != 1)) || [[ $output != *'curl 종료 코드'* ]]; then
     printf '%s\n' "$output" >&2
     echo '예제 실행기가 API 연결 실패를 보고하지 않았습니다.' >&2

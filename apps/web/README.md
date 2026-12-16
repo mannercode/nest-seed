@@ -26,4 +26,4 @@ await postNoContent('/users/login', { email, password })
 
 ## 브라우저 E2E
 
-[테스트 실행기](tests/run-e2e.sh)는 API의 Compose 구성에 [웹 서버](compose.yml)와 [Playwright](tests/compose.e2e.yml)를 추가한다. 개발 데이터에 영향을 주지 않도록 [빌드한 API를 실행하는 프로젝트](../../README.md#빌드한-앱-실행)에서 검사하고 종료 시 해당 컨테이너와 볼륨을 삭제한다.
+[테스트 실행기](tests/run-e2e.sh)는 API의 Compose 구성에 [웹 서버](compose.yml)와 [Playwright](tests/compose.e2e.yml)를 추가한다. [개발 DB와 S3 버킷을 공유](../../README.md#빌드한-앱-실행)하므로 검사 컨테이너를 삭제해도 가입한 사용자와 사진이 남을 수 있다.

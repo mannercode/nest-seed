@@ -37,10 +37,11 @@
 - 자원을 만든 쪽이 종료와 정리까지 책임진다. 정리 대상은 자신이 만든 자원으로 한정한다.
 
     > ```sh
-    > exec pnpm -C "${WORKSPACE_ROOT:?}/apps/api" run apps:check --use-aliases e2e "$@"
+    > trap '"${compose[@]}" down --volumes --remove-orphans --rmi local --timeout 0 || exit 1' EXIT
+    > "${compose[@]}" run --rm --build -T --user "$(id -u):$(id -g)" --use-aliases e2e "$@"
     > ```
     >
-    > [웹 E2E 실행기](apps/web/tests/run-e2e.sh)는 [`apps:check`](apps/api/package.json)로 검사에 실패해도 컨테이너용 프로젝트를 정리한다.
+    > [웹 E2E 실행기](apps/web/tests/run-e2e.sh)는 검사에 실패해도 검사에 사용한 컨테이너를 정리한다.
     >
     > ```js
     > await using setup = new AsyncDisposableStack()
@@ -244,5 +245,5 @@
 - 전체 개발·검사 명령은 루트 package script에, 앱별 실행 명령과 Compose 설정은 해당 앱에 둔다. [루트](package.json)의 `apps:up`과 `apps:down`은 [API](apps/api/package.json)와 [웹](apps/web/package.json)의 `up`과 `down`을 순서대로 호출한다. API 인프라와 초기화는 `apps/api/infra/`에, API 복제본 검증은 `apps/api/tests/replicas/`에 둔다. 각 workspace의 `dev`, `build`, `test`, `lint`는 같은 뜻으로 쓴다.
 - 짧은 실행·종료 명령은 `package.json`의 scripts에 둔다. 분기나 오류 처리로 길어지면 별도 스크립트로 분리한다.
 - Dev Container에서 이 저장소가 실행한 개발·테스트 컨테이너와 볼륨은 언제든 삭제하고 다시 만들어도 된다. 데이터 보존은 고려하지 않는다. 정리 범위는 해당 [Compose 프로젝트](README.md#환경-설정)로 한정한다.
-- API와 common의 전체 테스트는 커버리지 100%를 유지한다. 같은 환경을 쓰는 컨테이너 검사는 각 앱의 실행 명령으로 한 번에 하나씩 실행한다. 개발 서버·API Vitest·Restate 복구 검사는 인프라를 공유한다. API 컨테이너는 별도 프로젝트와 네트워크를 쓴다. [검사 명령](README.md#실행과-검증)
+- API와 common의 전체 테스트는 커버리지 100%를 유지한다. 같은 환경을 쓰는 컨테이너 검사는 각 앱의 실행 명령으로 한 번에 하나씩 실행한다. 개발 서버·API Vitest·Restate 복구 검사·API 컨테이너는 인프라를 공유한다. API 컨테이너는 별도 Compose 프로젝트에서 Dev Container의 네트워크에 연결한다. [검사 명령](README.md#실행과-검증)
 - 변경에 맞는 검사 결과와 실행하지 못한 검사의 이유를 알린다. 검증 후 이번 변경만 로컬에 커밋하고, 원격 푸시는 요청받았을 때 한다.

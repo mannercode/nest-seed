@@ -2,8 +2,6 @@ name: ${COMPOSE_PROJ_NAME:?}-api
 
 services:
     api:
-        depends_on:
-            infra-setup: { condition: service_completed_successfully }
         build:
             context: ${WORKSPACE_ROOT:?}
             dockerfile: apps/api/Dockerfile
@@ -14,7 +12,7 @@ services:
               format: raw
         environment:
             NODE_ENV: production
-            PROJECT_ID: ${PROJECT_ID:?}
+            PROJECT_ID: ${PROJECT_ID:?}-docker
             API_PORT: ${API_PORT:?}
             S3_ENDPOINT: ${S3_ENDPOINT:?}
             S3_BUCKET: ${S3_BUCKET:?}
@@ -27,8 +25,7 @@ services:
             retries: 5
             start_period: 10s
 
-# API를 컨테이너로 실행할 때는 Compose가 전용 네트워크를 만들고 정리한다.
 networks:
     default:
-        name: ${COMPOSE_PROJ_NAME:?}-api
-        external: false
+        name: ${COMPOSE_PROJ_NAME:?}
+        external: true

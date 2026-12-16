@@ -18,11 +18,11 @@ pnpm dev
 
 [Dev Container](.devcontainer/devcontainer.json)는 같은 Docker 호스트에서 개발자별로 자원을 구분하기 위해 `COMPOSE_PROJ_NAME`을 `<호스트 계정>-<저장소 폴더>`로 설정한다. 이 값은 Compose 프로젝트와 네트워크 이름에 쓰며 Dev Container의 `--name`은 따로 지정할 수 있다. Docker의 `COMPOSE_PROJECT_NAME`은 각 Compose 파일의 `name`보다 우선하므로 Dev Container에서 설정하지 않는다. 같은 계정으로 여러 복사본을 열 때는 Compose 프로젝트 이름이 서로 겹치지 않게 폴더 이름을 정한다.
 
-| Compose 프로젝트           | 사용 범위                                                              | 종료 시 동작                                                    |
-| -------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `${COMPOSE_PROJ_NAME}`     | `dev`, API의 `test:vitest`, `test:restate`                             | 서버·검사 종료 후에도 실행하며 `infra:down`으로 삭제한다.       |
-| `${COMPOSE_PROJ_NAME}-api` | `apps:up`의 API와 인프라, `test:api-docs`, `race`, `benchmark`, 웹 E2E | API를 내리거나 검사가 끝나면 컨테이너·네트워크·볼륨을 삭제한다. |
-| `${COMPOSE_PROJ_NAME}-web` | `apps:up`의 웹                                                         | 웹만 내리면 API와 인프라, 네트워크는 유지된다.                  |
+| Compose 프로젝트           | 사용 범위                                                     | 종료 시 동작                                                      |
+| -------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `${COMPOSE_PROJ_NAME}`     | 개발 서버와 앱 컨테이너, API·웹 검사가 공유하는 인프라        | `infra:down`으로 인프라와 데이터를 삭제한다.                      |
+| `${COMPOSE_PROJ_NAME}-api` | `apps:up`의 API, `test:api-docs`, `race`, `benchmark`, 웹 E2E | API를 내리거나 검사가 끝나면 해당 프로젝트의 컨테이너를 삭제한다. |
+| `${COMPOSE_PROJ_NAME}-web` | `apps:up`의 웹                                                | 웹을 내리면 웹 컨테이너만 삭제한다.                               |
 
 [Codex CLI](.devcontainer/devcontainer.json)는 Dev Container를 새로 만들 때 한 번 설치한다. 컨테이너를 다시 만들어도 설정과 인증 정보, 스킬을 유지하도록 Docker 호스트의 `~/.codex`에서 연결한다.
 
@@ -49,18 +49,18 @@ MongoDB·Redis·S3 초기화 컨테이너는 성공 후 종료된 상태로 남�
 
 ### 빌드한 앱 실행
 
-개발 환경과 빌드한 앱을 동시에 실행해도 `mongo1`, `s3` 같은 서비스 이름이 각 환경의 컨테이너만 가리키도록 네트워크를 분리한다.
+[API](apps/api/compose.yml)와 [웹](apps/web/compose.yml) 컨테이너는 Dev Container의 네트워크와 [개발 인프라](#개발-인프라-실행과-종료)를 공유한다. 인프라를 내렸다면 먼저 `pnpm -C apps/api run infra:up`을 실행한다.
 
-저장소 루트에서 `pnpm run apps:up`을 실행하면 [API 프로젝트](apps/api/compose.yml)가 `${COMPOSE_PROJ_NAME}-api` 네트워크를 만들고 인프라와 API를 시작한다. API가 준비되면 [웹 프로젝트](apps/web/compose.yml)가 이 네트워크에 연결된다. `pnpm run apps:down`은 웹부터 역순으로 종료한다.
+저장소 루트에서 `pnpm run apps:up`을 실행하면 API가 준비된 뒤 웹이 시작된다. Dev Container에서 `curl -fsS "http://api:${API_PORT:?}/health"`로 확인한다. `pnpm run apps:down`은 웹부터 역순으로 종료하며 인프라는 계속 실행된다.
 
 | 대상                      | 실행                      | 종료                        |
 | ------------------------- | ------------------------- | --------------------------- |
-| API와 인프라              | `pnpm -C apps/api run up` | `pnpm -C apps/api run down` |
+| API                       | `pnpm -C apps/api run up` | `pnpm -C apps/api run down` |
 | 실행 중인 API에 연결할 웹 | `pnpm -C apps/web run up` | `pnpm -C apps/web run down` |
 
-> **컨테이너용 데이터 삭제 주의** — `apps:up`으로 실행한 API와 컨테이너 검사는 같은 프로젝트를 쓴다. 앱을 실행 중이면 검사 전에 `pnpm run apps:down`으로 종료한다. API를 내리거나 검사가 끝나면 해당 프로젝트의 인프라와 볼륨도 삭제된다. 개발 인프라는 어느 쪽에서도 삭제하지 않는다.
+> **개발 데이터 공유** — API 문서 예제, 웹 E2E, 경합 테스트와 벤치마크가 만든 계정과 파일은 개발 DB와 S3 버킷에 남을 수 있다. `infra:up`과 `infra:down`은 이 데이터를 개발 데이터와 함께 삭제한다.
 
-`apps:up`이 실패하거나 검사를 직접 중단했다면 `pnpm run apps:down`으로 정리한다. 컨테이너 검사는 준비나 검증에 실패해도 [정리 명령](apps/api/package.json)을 실행한다. 검사와 정리 중 하나라도 실패하면 명령이 실패한다.
+`apps:up`과 컨테이너 검사는 같은 API 프로젝트를 쓰므로 검사 전에 `pnpm run apps:down`으로 앱을 종료한다. `apps:up`이 실패하거나 검사를 직접 중단했을 때도 이 명령으로 정리한다. 각 검사 실행기는 준비나 검증에 실패해도 검사에 사용한 컨테이너를 정리한다. 검사와 정리 중 하나라도 실패하면 명령이 실패한다.
 
 ## 실행과 검증
 

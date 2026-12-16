@@ -41,7 +41,7 @@ dump_diagnostics() {
     # 상태 조회가 남기는 로그에 실패 직전 기록이 밀리지 않도록 기존 로그를 먼저 수집한다.
     for service in mongo1 mongo2 mongo3; do
         echo "--- MongoDB diagnostics: ${service} ---"
-        timeout --kill-after=2s 10s "${compose[@]}" \
+        timeout --kill-after=2s 10s pnpm -C "${WORKSPACE_ROOT:?}/apps/api" run infra:compose \
             exec -T "${service}" mongosh \
             'mongodb://localhost:27017/?directConnection=true&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000&socketTimeoutMS=5000' \
             --quiet --eval '
@@ -71,45 +71,36 @@ dump_diagnostics() {
     done
 }
 
-if [[ ${1-} != --run ]]; then
-    TEST_NAME="${1:-}"
-    if [[ -z $TEST_NAME ]]; then
-        echo "Usage: pnpm -C apps/api run race <scenario>"
-        list_scenarios
-        exit 0
-    fi
-    TEST_SCRIPT="scenarios/${TEST_NAME}.js"
+TEST_NAME="${1:-}"
+if [[ -z $TEST_NAME ]]; then
+    echo "Usage: pnpm -C apps/api run race <scenario>"
+    list_scenarios
+    exit 0
+fi
+TEST_SCRIPT="scenarios/${TEST_NAME}.js"
+if [[ $TEST_NAME == */* || ! -f $TEST_SCRIPT ]]; then
+    echo "Error: no test script at ${TEST_SCRIPT}"
+    list_scenarios
+    exit 1
+fi
 
-    if [[ "$TEST_NAME" == */* || ! -f "$TEST_SCRIPT" ]]; then
-        echo "Error: no test script at ${TEST_SCRIPT}"
-        list_scenarios
-        exit 1
-    fi
-
-    if [[ $TEST_NAME == sse-fanout-race ]]; then
-        pnpm --filter @mannercode/testing run build
-    fi
-    CLIENT_IMAGE=$(bash "${WORKSPACE_ROOT:?}/apps/api/infra/devcontainer-image.sh")
-    export CLIENT_IMAGE
-    exec pnpm -C "${WORKSPACE_ROOT:?}/apps/api" exec run-s -c 'race:run {@}' replicas:cleanup -- "$TEST_NAME"
+if [[ $TEST_NAME == sse-fanout-race ]]; then
+    pnpm --filter @mannercode/testing run build
 fi
 
 compose=(pnpm -C "${WORKSPACE_ROOT:?}/apps/api" run replicas:compose)
-TEST_NAME=${2:?}
-group=$(id -g)
-args=()
-for key in "${!RACE_@}" "${!CHAOS_@}" "${!SSE_@}"; do
-    args+=(-e "$key")
-done
+environment=(SERVER_URL=http://nginx)
 if [[ $TEST_NAME == replica-chaos ]]; then
-    # Compose 설정을 해석할 환경 변수가 있는 Dev Container에서 복제본 수를 읽는다.
-    replicas=$("${compose[@]}" config --format json | jq -er '.services["replica-api"].deploy.replicas')
-    group=$(stat -Lc %g /var/run/docker.sock)
-    args+=(-v /var/run/docker.sock:/var/run/docker.sock -e COMPOSE_PROJECT_NAME -e "EXPECTED_REPLICAS=$replicas")
+    config=$("${compose[@]}" config --format json)
+    project=$(jq -er '.name' <<<"$config")
+    replicas=$(jq -er '.services["replica-api"].deploy.replicas' <<<"$config")
+    environment+=("COMPOSE_PROJECT_NAME=$project" "EXPECTED_REPLICAS=$replicas")
 fi
 
+trap 'pnpm -C "$WORKSPACE_ROOT/apps/api" run replicas:cleanup || exit 1' EXIT
+"${compose[@]}" up -d --build --wait nginx
 echo "=== $TEST_NAME ==="
-if "${compose[@]}" -f tests/compose.yml run --rm --build -T --user "$(id -u):$group" "${args[@]}" race "scenarios/$TEST_NAME.js"; then
+if env "${environment[@]}" node --test --test-reporter=spec "$TEST_SCRIPT"; then
     echo "[PASS] $TEST_NAME"
 else
     echo "[FAIL] $TEST_NAME"

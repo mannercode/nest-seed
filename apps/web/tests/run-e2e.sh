@@ -5,5 +5,7 @@ cd -- "$(dirname -- "$0")"
 
 PLAYWRIGHT_VERSION=$(node -p "require('@playwright/test/package.json').version")
 export PLAYWRIGHT_VERSION
-export TEST_COMPOSE_FILE="$PWD/compose.e2e.yml"
-exec pnpm -C "${WORKSPACE_ROOT:?}/apps/api" run apps:check --use-aliases e2e "$@"
+
+compose=(pnpm -C "${WORKSPACE_ROOT:?}/apps/api" run compose -f "$PWD/compose.e2e.yml")
+trap '"${compose[@]}" down --volumes --remove-orphans --rmi local --timeout 0 || exit 1' EXIT
+"${compose[@]}" run --rm --build -T --user "$(id -u):$(id -g)" --use-aliases e2e "$@"

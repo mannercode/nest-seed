@@ -26,5 +26,5 @@ services:
 
 networks:
     default:
-        name: ${COMPOSE_PROJ_NAME:?}-api
+        name: ${COMPOSE_PROJ_NAME:?}
         external: true
