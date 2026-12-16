@@ -29,9 +29,9 @@
         "lint": "run-p lint:**",
         "lint:types": "tsc --noEmit",
         "lint:api-docs": "bash -O dotglob -c 'cd api-docs && shfmt -d common.fixture specs/*.spec && shellcheck --shell=bash --severity=warning -ax run.sh specs/*.spec'",
-        "race": "bash tests/replicas/race/runner.sh",
+        "race": "bash tests/replicas/race/run.sh",
         "benchmark": "bash tests/replicas/benchmark/run.sh",
-        "race:run": "bash tests/replicas/race/runner.sh --run",
+        "race:run": "bash tests/replicas/race/run.sh --run",
         "benchmark:run": "bash tests/replicas/benchmark/run.sh --run",
         "replicas:compose": "pnpm run compose -f tests/replicas/compose.yml",
         "replicas:cleanup": "pnpm run replicas:compose down --volumes --remove-orphans --rmi local --timeout 0"
