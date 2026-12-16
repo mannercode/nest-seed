@@ -62,6 +62,10 @@ jobs:
                           done
                           pnpm api:up
                           api_image=$(docker compose config --images api)
+                          api=$(docker compose ps -q api)
+                          docker compose stop api
+                          pnpm infra:up
+                          test "$(docker inspect --format '{{.State.Status}}' "$api")" = exited
                           pnpm compose:clean
                           remaining=$(docker image ls -q "$api_image")
                           test -z "$remaining"

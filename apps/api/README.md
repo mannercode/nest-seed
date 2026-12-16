@@ -49,7 +49,9 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 ## 실행 환경
 
-[API의 Compose 설정](compose.yml)은 [인프라 서비스별 설정](infra/)을 불러와 MongoDB 복제 세트, Redis 클러스터, S3, NATS와 Restate를 API와 같은 프로젝트에서 관리한다. API를 실행할 때마다 초기화가 반복되지 않도록 `infra:up`에서만 인프라를 준비한다. `api:up`은 API만 추가하고 상태 확인이 끝날 때까지 기다린다. API는 Dev Container와 같은 네트워크에서 서비스 이름으로 Restate에 등록할 주소를 지정한다.
+[API의 Compose 설정](compose.yml)은 [인프라 서비스별 설정](infra/)을 불러와 MongoDB 복제 세트, Redis 클러스터, S3, NATS와 Restate를 API와 같은 프로젝트에서 관리한다. API를 실행할 때마다 초기화가 반복되지 않도록 [`infra:up`](package.json)에서만 인프라를 준비한다. 초기화에 성공하면 초기화용 컨테이너와 그 익명 볼륨만 삭제하므로 중단된 API 컨테이너의 로그를 계속 확인할 수 있다.
+
+`api:up`은 API만 추가하고 상태 확인이 끝날 때까지 기다린다. API는 Dev Container와 같은 네트워크에서 서비스 이름으로 Restate에 등록할 주소를 지정한다.
 
 개발 서버와 Vitest는 [API 초기화](src/bootstrap.ts) 중 workflow 리스너가 열린 뒤 Restate에 주소를 등록한다. 테스트마다 포트가 달라지므로 Docker가 [Dev Container](../../.devcontainer/devcontainer.json)에 부여한 호스트명과 리스너에 실제 배정된 포트로 주소를 만든다. 호스트명이 숫자로만 이루어지면 Restate가 주소를 해석하지 못해 `unknown host name`으로 등록에 실패할 수 있다.
 
