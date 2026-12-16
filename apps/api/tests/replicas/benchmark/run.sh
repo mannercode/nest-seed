@@ -43,8 +43,7 @@ run_benchmark() {
     [[ -n "${WARMUP_MS:-}" ]] && k6_arguments+=(--env "WARMUP_MS=${WARMUP_MS}")
     k6_arguments+=(crud.js)
 
-    "${compose[@]}" run --rm --no-deps --no-TTY \
-        --workdir "$PWD" --user "$(id -u):$(id -g)" \
+    "${compose[@]}" run --rm --workdir "$PWD" --user "$(id -u):$(id -g)" \
         --env K6_WEB_DASHBOARD=true --env K6_WEB_DASHBOARD_PORT=-1 \
         --env K6_WEB_DASHBOARD_PERIOD=2s --env "K6_WEB_DASHBOARD_EXPORT=${HTML_REPORT}" \
         k6 "${k6_arguments[@]}"

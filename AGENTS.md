@@ -38,7 +38,7 @@
 
     > ```sh
     > trap '"${compose[@]}" down --rmi local --timeout 0 web api || exit 1' EXIT
-    > "${compose[@]}" run --rm --build -T --user "$(id -u):$(id -g)" --use-aliases e2e "$@"
+    > "${compose[@]}" run --rm --build --user "$(id -u):$(id -g)" e2e "$@"
     > ```
     >
     > [웹 E2E 실행기](apps/web/tests/run-e2e.sh)는 검사에 실패해도 검사에 사용한 컨테이너를 정리한다.
