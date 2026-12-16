@@ -28,11 +28,12 @@ jobs:
                       command: |
                           pnpm -C apps/api run infra:up
                           project="label=com.docker.compose.project=${COMPOSE_PROJ_NAME:?}"
-                          services=$(docker ps -a --filter "$project" --format '{{.Label "com.docker.compose.service"}}')
-                          if grep -- '-setup$' <<<"$services"; then
-                              echo '초기화 컨테이너가 남아 있습니다.' >&2
-                              exit 1
-                          fi
+                          services=$(pnpm -C apps/api run infra:compose ps -a --format json)
+                          jq -se '
+                              map(select(.Service | endswith("-setup"))) |
+                              (map(.Service) | sort) == ["mongo-setup", "redis-setup", "s3-setup"] and
+                              all(.State == "exited" and .ExitCode == 0)
+                          ' <<<"$services"
                           pnpm -C apps/api run infra:down
                           containers=$(docker ps -aq --filter "$project")
                           volumes=$(docker volume ls -q --filter "$project")
