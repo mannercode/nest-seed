@@ -45,7 +45,7 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 이벤트 발행의 202는 JetStream이 메시지를 접수했다는 뜻이다. 발행한 사용자가 SSE에서 같은 이벤트 ID를 다시 받을 수 있다. 작업 제출의 202는 Restate가 작업을 접수했다는 뜻이며, 제출한 사용자는 `GET /job-demo/jobs/{jobId}`에서 진행 상태와 결과를 조회한다. [이벤트 수신 테스트](src/__tests__/infrastructure/event-demo.spec.ts) · [작업 제출·조회 예제](api-docs/specs/job-demo.spec)
 
-[빌드한 API](src/main.ts)를 실행할 때는 `RESTATE_DEPLOYMENT_URI`에 Restate가 접근할 workflow의 HTTP 또는 HTTPS 주소를 지정해야 한다. 같은 버전의 API 복제본은 주소 하나를 공유한다. 새 버전을 별도 주소에 등록하고 기존 작업이 끝날 때까지 이전 주소에서 이전 코드를 실행해야 진행 중인 작업을 복구할 수 있다. [복제본 설정](tests/replicas/compose.yml) · [재시작 후 복구 검증](infra/tests/restate-journal-recovery.test.js)
+[빌드한 API](src/main.ts)를 실행할 때는 `RESTATE_DEPLOYMENT_URI`에 Restate가 접근할 workflow의 HTTP 또는 HTTPS 주소를 지정해야 한다. 같은 버전의 API 복제본은 주소 하나를 공유한다. 새 버전을 별도 주소에 등록하고 기존 작업이 끝날 때까지 이전 주소에서 이전 코드를 실행해야 진행 중인 작업을 복구할 수 있다. [복제본 설정](tests/compose.yml) · [재시작 후 복구 검증](infra/tests/restate-journal-recovery.test.js)
 
 ## 실행 환경
 
@@ -63,9 +63,9 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 Vitest는 Dev Container에서 테스트마다 Nest 앱을 만든다. Restate 복구 검사는 같은 네트워크에서 임시 workflow를 등록하고 [개발용 Restate를 재시작해 복구를 확인한다](infra/tests/restate-journal-recovery.test.js).
 
-[API 문서 예제](api-docs/run.sh)와 [경합 테스트](tests/replicas/race/run.sh)는 Compose가 [검사 대상 컨테이너](../../README.md#빌드한-앱-실행)의 준비 상태를 확인한 뒤 Dev Container에서 각각 API와 Nginx로 요청한다.
+[API 문서 예제](api-docs/run.sh)와 [경합 테스트](tests/race/run.sh)는 Compose가 [검사 대상 컨테이너](../../README.md#빌드한-앱-실행)의 준비 상태를 확인한 뒤 Dev Container에서 각각 API와 Nginx로 요청한다.
 
-[복제본 검증](tests/replicas/compose.yml)은 API 설정을 재사용하고 Nginx를 통해 여러 복제본에 요청을 보낸다. `race`는 동시 요청과 장애 복구를 확인하고 `benchmark`는 k6로 사용자 API의 처리량과 지연 시간을 측정한다. [실행과 검증](../../README.md#실행과-검증)
+[복제본 검증](tests/compose.yml)은 API 설정을 재사용하고 Nginx를 통해 여러 복제본에 요청을 보낸다. `race`는 동시 요청과 장애 복구를 확인하고 `benchmark`는 k6로 사용자 API의 처리량과 지연 시간을 측정한다. [실행과 검증](../../README.md#실행과-검증)
 
 API 동작은 `src/__tests__/`의 Vitest 통합 테스트에 작성한다. `#test-helpers`의 `createAppTestContext()`로 실제 Nest 앱과 인프라를 연결하고 `afterEach`에서 `fix.teardown()`으로 닫는다. [테스트 앱](src/__tests__/helpers/create-app-test-context.ts) · [테스트 작성 규칙과 예제](../../AGENTS.md#테스트는-한-행동의-결과를-검증한다)
 

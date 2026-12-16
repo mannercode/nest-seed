@@ -1,7 +1,7 @@
 name: ${COMPOSE_PROJ_NAME:?}
 
 include:
-    - ../../compose.yml
+    - ../compose.yml
 
 services:
     replica-api:

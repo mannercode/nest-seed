@@ -78,7 +78,7 @@ updates:
           - '/apps/web/tests'
           - '/apps/api'
           - '/apps/api/infra'
-          - '/apps/api/tests/replicas'
+          - '/apps/api/tests'
           - '/apps/web'
       schedule:
           interval: weekly

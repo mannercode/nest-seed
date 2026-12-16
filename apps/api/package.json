@@ -22,8 +22,8 @@
         "lint": "run-p lint:**",
         "lint:types": "tsc --noEmit",
         "lint:api-docs": "bash -O dotglob -c 'cd api-docs && shfmt -d common.fixture specs/*.spec && shellcheck --shell=bash --severity=warning -ax run.sh specs/*.spec'",
-        "race": "bash tests/replicas/race/run.sh",
-        "benchmark": "bash tests/replicas/benchmark/run.sh"
+        "race": "bash tests/race/run.sh",
+        "benchmark": "bash tests/benchmark/run.sh"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "3.1189.0",

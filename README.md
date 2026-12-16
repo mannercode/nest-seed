@@ -33,7 +33,7 @@ pnpm dev
 
 `--env-file`로 읽는 파일에는 따옴표나 변수 참조 없이 `KEY=value`로 적는다. **설정 파일이 바뀌면 VS Code에서 `Dev Containers: Rebuild Container`를 실행한다.** 재생성 전에는 Dev Container에 이전 값이 남아 [API 컨테이너](apps/api/compose.yml)가 파일에서 읽은 값과 달라질 수 있다.
 
-API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/api/tests/replicas/nginx.conf)는 요청 본문을 1 MiB로 제한한다. [웹 API 프록시의 제한](apps/web/README.md)도 별도로 적용된다.
+API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/api/tests/nginx.conf)는 요청 본문을 1 MiB로 제한한다. [웹 API 프록시의 제한](apps/web/README.md)도 별도로 적용된다.
 
 ### 개발 인프라 실행과 종료
 
@@ -69,7 +69,7 @@ Dev Container의 저장소 루트에서 같은 환경을 쓰는 검사는 한 �
 
 `pnpm lint:shell`은 Git이 추적하는 셸 스크립트와 Git 훅을 검사한다. [API의 lint](apps/api/package.json)는 `pnpm -C apps/api lint:api-docs`로 [요청 예제](apps/api/api-docs/specs/)와 [공통 준비 코드](apps/api/api-docs/common.fixture)도 검사한다. [커밋할 때](.lintstagedrc.cjs)는 변경한 파일의 서식을 `shfmt`로 먼저 맞춘다.
 
-`pnpm -C apps/api race`로 실행 가능한 시나리오를 확인한다. [복제본 테스트와 벤치마크](apps/api/tests/replicas/)는 Compose 네트워크 안에서 `http://nginx`로 요청하며 호스트 포트를 열지 않는다.
+`pnpm -C apps/api race`로 실행 가능한 시나리오를 확인한다. [복제본 테스트와 벤치마크](apps/api/tests/)는 Compose 네트워크 안에서 `http://nginx`로 요청하며 호스트 포트를 열지 않는다.
 
 ## 프로젝트 구조
 

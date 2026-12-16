@@ -241,7 +241,7 @@
 ## 변경 검증과 커밋
 
 - 동작이나 보장이 바뀌면 해당 테스트를 고친다. 경로·의존성 변경은 기존 호출자의 디렉터리·옵션·입력으로 검증한다. import 별칭은 타입 검사·테스트·빌드한 배포본에서 모두 확인한다.
-- 전체 개발·검사 명령은 루트 package script에, 앱별 실행 명령과 Compose 설정은 해당 앱에 둔다. [루트](package.json)의 `apps:up`은 [API](apps/api/package.json)의 `api:up`과 [웹](apps/web/package.json)의 `up`을 순서대로 호출하고 `apps:down`은 역순으로 내린다. [API Compose 설정](apps/api/compose.yml)에서 인프라 초기화 조건을 정하고 서비스별 설정은 `apps/api/infra/`에 둔다. API 복제본 검증은 `apps/api/tests/replicas/`에 둔다. 각 workspace의 `dev`, `build`, `test`, `lint`는 같은 뜻으로 쓴다.
+- 전체 개발·검사 명령은 루트 package script에, 앱별 실행 명령과 Compose 설정은 해당 앱에 둔다. [루트](package.json)의 `apps:up`은 [API](apps/api/package.json)의 `api:up`과 [웹](apps/web/package.json)의 `up`을 순서대로 호출하고 `apps:down`은 역순으로 내린다. [API Compose 설정](apps/api/compose.yml)에서 인프라 초기화 조건을 정하고 서비스별 설정은 `apps/api/infra/`에 둔다. API 복제본 검증은 `apps/api/tests/`에 둔다. 각 workspace의 `dev`, `build`, `test`, `lint`는 같은 뜻으로 쓴다.
 - 짧은 실행·종료 명령은 `package.json`의 scripts에 둔다. 분기나 오류 처리로 길어지면 별도 스크립트로 분리한다.
 - Dev Container에서 이 저장소가 실행한 개발·테스트 컨테이너와 볼륨은 언제든 삭제하고 다시 만들어도 된다. 데이터 보존은 고려하지 않는다. 정리 범위는 해당 [Compose 프로젝트](README.md#환경-설정)로 한정한다.
 - API와 common의 전체 테스트는 커버리지 100%를 유지한다. 같은 환경을 쓰는 컨테이너 검사는 각 앱의 실행 명령으로 한 번에 하나씩 실행한다. 개발 서버·API Vitest·Restate 복구 검사·API 컨테이너는 인프라를 공유한다. API와 인프라는 같은 Compose 프로젝트를 쓰므로 API와 검사 종료 시에는 정리할 서비스를 지정한다. [검사 명령](README.md#실행과-검증)
