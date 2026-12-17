@@ -12,7 +12,7 @@
 await postNoContent('/users/login', { email, password })
 ```
 
-보호 요청이 401을 받고 갱신 쿠키가 있으면 웹 서버가 토큰을 갱신하고 원래 요청을 다시 보낸다. 같은 프로세스에 같은 쿠키로 들어온 요청은 갱신 결과를 공유하고, 갱신 직후 도착한 요청도 잠시 그 결과를 재사용한다. [쿠키 갱신과 동시 요청 테스트](tests/e2e/user-auth-flow.spec.ts)
+보호 요청이 401을 받고 갱신 쿠키가 있으면 웹 서버가 토큰을 갱신하고 원래 요청을 다시 보낸다. 같은 프로세스에 같은 쿠키로 들어온 요청은 갱신 결과를 공유하고, 갱신 직후 도착한 요청도 잠시 그 결과를 재사용한다. [쿠키 갱신과 동시 요청 테스트](tests/user-auth-flow.spec.ts)
 
 | 갱신 결과                    | 브라우저가 받는 응답                                                      |
 | ---------------------------- | ------------------------------------------------------------------------- |
@@ -22,11 +22,11 @@ await postNoContent('/users/login', { email, password })
 
 ## 사진 프록시
 
-웹 서버에는 API와 같은 `S3_ENDPOINT`와 `S3_BUCKET`을 지정한다. S3 서명에는 호스트·경로·쿼리가 포함되므로 웹 서버가 허용된 버킷인지 확인한 뒤 발급된 URL을 그대로 사용한다. 버킷이 호스트명에 들어가면 웹 서버에서도 그 이름으로 접속할 수 있어야 한다. [사진 프록시](src/app/storage/route.ts) · [S3 설정](../api/infra/compose.s3.yml) · [사진 업로드와 다운로드 테스트](tests/e2e/user-photo.spec.ts)
+웹 서버에는 API와 같은 `S3_ENDPOINT`와 `S3_BUCKET`을 지정한다. S3 서명에는 호스트·경로·쿼리가 포함되므로 웹 서버가 허용된 버킷인지 확인한 뒤 발급된 URL을 그대로 사용한다. 버킷이 호스트명에 들어가면 웹 서버에서도 그 이름으로 접속할 수 있어야 한다. [사진 프록시](src/app/storage/route.ts) · [S3 설정](../api/infra/compose.s3.yml) · [사진 업로드와 다운로드 테스트](tests/user-photo.spec.ts)
 
 ## 브라우저 E2E
 
-[`pnpm -C apps/web test`](package.json)를 실행하면 API 컨테이너가 먼저 시작된다. API가 준비되면 [테스트 실행기](tests/e2e/run.sh)가 웹 Compose 프로젝트에서 [웹 서버](compose.yml)와 [Playwright](tests/compose.yml)를 실행한다.
+[`pnpm -C apps/web test`](package.json)를 실행하면 API 컨테이너가 먼저 시작된다. API가 준비되면 [테스트 실행기](tests/run.sh)가 웹 Compose 프로젝트에서 [웹 서버](compose.yml)와 [Playwright](tests/compose.yml)를 실행한다.
 
 검사가 실패하면 로그를 확인할 수 있도록 컨테이너를 남긴다. 통과하면 테스트에 사용한 컨테이너를 정리한다. 이때 웹 Compose 프로젝트에서 이전에 종료된 E2E 컨테이너와 현재 설정에 없는 서비스의 컨테이너도 삭제한다.
 

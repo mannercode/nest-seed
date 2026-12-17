@@ -14,7 +14,7 @@ services:
         init: true
         depends_on:
             web: { condition: service_healthy }
-        working_dir: ${WORKSPACE_ROOT:?}/apps/web/tests/e2e
+        working_dir: ${WORKSPACE_ROOT:?}/apps/web/tests
         volumes: ['${WORKSPACE_ROOT:?}:${WORKSPACE_ROOT:?}']
         environment:
             API_BASE_URL: http://api:${API_PORT:?}
