@@ -26,7 +26,7 @@ await postNoContent('/users/login', { email, password })
 
 ## 브라우저 E2E
 
-[E2E Compose 설정](tests/compose.yml)은 [API 프로젝트](../api/compose.yml)에 [웹 서버](compose.yml)와 Playwright를 추가한다. [`pnpm -C apps/web test`](package.json)를 실행하면 Compose가 API의 준비 상태를 확인한 뒤 웹 서버를 시작하고, 웹 서버가 준비되면 Playwright를 실행한다.
+[E2E Compose 설정](tests/compose.yml)은 [API 프로젝트](../api/compose.yml)에 [웹 서버](compose.yml)와 Playwright를 추가한다. [`pnpm -C apps/web test`](package.json)를 실행하면 Compose가 API와 웹 서버를 병렬로 시작하고, 두 서버가 모두 준비되면 Playwright를 실행한다.
 
 검사가 실패하면 로그를 확인할 수 있도록 컨테이너를 남긴다. 통과하면 [테스트 실행기](tests/run.sh)가 API와 웹 서버 컨테이너를 정리하고, 같은 프로젝트에서 종료된 E2E 컨테이너도 모두 삭제한다.
 
