@@ -3,38 +3,25 @@ set -euo pipefail
 
 cd -- "$(dirname -- "$0")"
 
-# 경합 테스트가 성공하면 Nginx와 API 복제본을 내린다.
-# 사용: pnpm -C apps/api race <scenario-name>
-#  예) pnpm -C apps/api race sse-fanout-race
-
 list_scenarios() {
+    local scenarioPath
     echo "Scenarios:"
-    for f in scenarios/*.js; do
-        name="$(basename "$f" .js)"
-        echo "  $name"
+    for scenarioPath in scenarios/*.js; do
+        echo "  $(basename "$scenarioPath" .js)"
     done
 }
 
 dump_diagnostics() {
-    local service cid cname
+    local service
 
-    echo ""
     echo "=== container diagnostics ==="
     date -u -Iseconds
-    docker compose ps -a nginx replica-api || true
-
+    docker compose ps -a nginx replica-api
+    docker compose logs -n 200 nginx replica-api
+    docker compose ps -aq nginx replica-api |
+        xargs docker inspect -f 'name={{.Name}} state={{json .State}} restarts={{.RestartCount}}'
     for service in nginx replica-api; do
-        timeout -k 2s 10s docker compose stats -a --no-stream --format json "${service}" ||
-            echo "[diagnostics] container resource collection failed: ${service}" >&2
-    done
-
-    for cid in $(docker compose ps -aq nginx replica-api 2>/dev/null); do
-        cname=$(docker inspect -f '{{.Name}} ({{.State.Status}})' "${cid}" 2>/dev/null || echo "${cid}")
-        docker inspect -f 'name={{.Name}} state={{json .State}} restarts={{.RestartCount}}' "${cid}" ||
-            echo "[diagnostics] container state collection failed: ${cid}" >&2
-        echo "--- logs ${cname} (last 200) ---"
-        docker logs -n 200 "${cid}" 2>&1 || true
-        echo ""
+        timeout -k 2s 10s docker compose stats -a --no-stream --format json "$service"
     done
 
     # 복제 지연은 ping health만으로 알 수 없으므로 각 노드에 직접 상태를 묻는다.
@@ -48,14 +35,9 @@ dump_diagnostics() {
                 print(EJSON.stringify({ replicaSet: db.adminCommand({ replSetGetStatus: 1 }) }))
                 const s = db.serverStatus()
                 print(EJSON.stringify({ server: {
-                    host: s.host,
-                    localTime: s.localTime,
-                    uptime: s.uptime,
-                    connections: s.connections,
-                    mem: s.mem,
-                    globalLock: s.globalLock,
-                    flowControl: s.flowControl,
-                    repl: s.metrics.repl,
+                    host: s.host, localTime: s.localTime, uptime: s.uptime,
+                    connections: s.connections, mem: s.mem, globalLock: s.globalLock,
+                    flowControl: s.flowControl, repl: s.metrics.repl,
                     cache: {
                         bytes: s.wiredTiger.cache["bytes currently in the cache"],
                         maxBytes: s.wiredTiger.cache["maximum bytes configured"],
@@ -67,34 +49,34 @@ dump_diagnostics() {
                         syncMicros: s.wiredTiger.log["log sync time duration (usecs)"]
                     }
                 } }))
-            ' </dev/null || echo "[diagnostics] MongoDB state collection failed: ${service}" >&2
+            ' </dev/null
     done
 }
 
-TEST_NAME="${1:-}"
-if [[ -z $TEST_NAME ]]; then
+scenario=${1:-}
+if [[ -z $scenario ]]; then
     echo "Usage: pnpm -C apps/api race <scenario>"
     list_scenarios
     exit 0
 fi
-TEST_SCRIPT="scenarios/${TEST_NAME}.js"
-if [[ $TEST_NAME == */* || ! -f $TEST_SCRIPT ]]; then
-    echo "Error: no test script at ${TEST_SCRIPT}"
+scenarioPath="scenarios/$scenario.js"
+if [[ $scenario == */* || ! -f $scenarioPath ]]; then
+    echo "Error: no test script at $scenarioPath" >&2
     list_scenarios
     exit 1
 fi
 
-if [[ $TEST_NAME == sse-fanout-race ]]; then
+if [[ $scenario == sse-fanout-race ]]; then
     pnpm -F @mannercode/testing build
 fi
 
 docker compose up -d --build --wait nginx
-echo "=== $TEST_NAME ==="
-if SERVER_URL=http://nginx node --test --test-reporter=spec "$TEST_SCRIPT"; then
-    echo "[PASS] $TEST_NAME"
-else
-    echo "[FAIL] $TEST_NAME"
+echo "=== $scenario ==="
+SERVER_URL=http://nginx node --test --test-reporter=spec "$scenarioPath" || {
+    status=$?
+    # 일부 진단이 실패해도 나머지 로그를 수집하고 테스트 종료 코드를 반환한다.
+    set +e
     dump_diagnostics
-    exit 1
-fi
+    exit "$status"
+}
 docker compose down -t 0 --rmi local nginx replica-api

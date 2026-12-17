@@ -22,20 +22,18 @@ if [[ -t 1 ]]; then
 fi
 
 CURL() {
-    local method=$1 url=$2
+    local method=$1 url=$2 response
     shift 2
 
-    local response curl_exit=0
     # curl의 오류 메시지에는 서명 URL 전체가 포함될 수 있어 경로와 종료 코드만 출력한다.
-    response=$(curl -sX "$method" -w '%{http_code}' "$url" "$@") || curl_exit=$?
-    if ((curl_exit != 0)); then
-        local path=:external
+    response=$(curl -sX "$method" -w '%{http_code}' "$url" "$@") || {
+        local curl_exit=$? path=:external
         if [[ $url == "$base_url/"* ]]; then
             path=${url#"$base_url"}
         fi
         printf '%s %-6s %s (curl 종료 코드 %d)\n' "$FAIL" "$method" "${path%%\?*}" "$curl_exit" >&2
         exit 1
-    fi
+    }
 
     STATUS="${response: -3}"
     BODY="${response:0:-3}"
@@ -51,7 +49,7 @@ RESPONSE_BODY() {
 format_response() {
     local code=''
     if [[ $STATUS -ge 400 && -n $BODY ]]; then
-        code=$(jq -r '.code // empty' <<<"$BODY" 2>/dev/null || true)
+        code=$(jq -Rrs 'fromjson? | .code? // empty' <<<"$BODY")
     fi
     printf '%s%s' "$STATUS" "${code:+, $code}"
 }
@@ -64,7 +62,7 @@ TEST() {
     CURL "$method" "${base_url}${endpoint}" "$@"
 
     if [[ $STATUS -eq $expected_status ]]; then
-        spec_passed=$((spec_passed + 1))
+        printf . >&4
     else
         result=$FAIL
         status=3
@@ -105,27 +103,23 @@ source ./common.fixture
 PASSED_TESTS=0
 FAILED_TESTS=0
 FAILED_SETUPS=0
-trap 'exit 130' INT
-trap 'exit 143' TERM
 
 for spec in "${specs[@]}"; do
     printf '\n%s\n' "$spec"
     # 명령 치환을 || 로 감싸면 파일 안에서도 errexit가 꺼지므로 부모에서만 종료 코드를 받는다.
     set +e
-    passed=$(
+    # 예제 출력은 원래 표준 출력(3)으로 보내고, 통과할 때마다 점 하나를 집계용 출력(4)에 남긴다.
+    passes=$(
         set -e
-        # 예제 출력은 원래 표준 출력(3)으로 보내고, 중간에 실패해도 성공 건수는 반환한다.
-        spec_passed=0
-        trap 'printf "%d" "$spec_passed"' EXIT
         # shellcheck disable=SC1090 # spec 파일을 목록에서 받아 동적으로 source한다
-        source "./$spec" >&3
+        source "./$spec" 4>&1 >&3
     )
     status=$?
     set -e
-    PASSED_TESTS=$((PASSED_TESTS + passed))
+    PASSED_TESTS=$((PASSED_TESTS + ${#passes}))
     case $status in
         0)
-            if ((passed == 0)); then
+            if [[ -z $passes ]]; then
                 echo "검증을 한 건도 실행하지 않은 예제 파일: $spec" >&2
                 exit 1
             fi
