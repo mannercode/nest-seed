@@ -223,7 +223,7 @@ async function refreshAuthTokens(authPath: string, refreshToken: string): Promis
     refreshFlights.set(key, flight)
     void flight.then((result) => {
         if (result.tokens) {
-            // 먼저 회전한 토큰은 뒤늦게 도착한 보호 요청도 사용한다.
+            // 이전 쿠키로 늦게 도착한 요청에도 새 토큰을 쓸 수 있도록 갱신 결과를 잠시 보관한다.
             setTimeout(() => refreshFlights.delete(key), REFRESH_RESULT_GRACE_MS)
         } else {
             refreshFlights.delete(key)

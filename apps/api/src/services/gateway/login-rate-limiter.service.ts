@@ -34,7 +34,7 @@ export class LoginRateLimiterService {
             this.getIpKey(ip),
             this.failureWindowMs
         )
-        // 동시 요청이 사전 검사를 함께 통과해도 실패 횟수 증가 뒤 한도를 적용한다.
+        // 여러 요청이 첫 검사를 동시에 통과할 수 있어 실패 횟수를 늘린 뒤 한도를 다시 확인한다.
         if (this.ipFailureLimit < failures) this.throwRateLimited()
     }
 

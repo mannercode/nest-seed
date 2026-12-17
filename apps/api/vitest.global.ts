@@ -14,7 +14,7 @@ import {
 
 export default function setup() {
     const config = testConfig()
-    // 워커가 값을 덮어쓰기 전에 개발용 자원이 테스트 정리 대상에 포함되는지 확인한다.
+    // 테스트가 끝날 때 개발 데이터까지 지우지 않도록 워커가 설정을 바꾸기 전에 이름을 확인한다.
     if (cleanup.databasePattern.test(config.mongo.dbName)) {
         throw new Error('MONGO_DATABASE가 Vitest 워커용 데이터베이스 이름과 겹칩니다.')
     }

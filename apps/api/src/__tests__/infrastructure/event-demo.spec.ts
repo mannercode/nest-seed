@@ -196,7 +196,7 @@ describe('메시지 소비자의 입력과 종료', () => {
             expect(consumer.isRunning).toBe(false)
         })
     })
-    describe('종료 중에 대기하던 읽기가 거절되면', () => {
+    describe('다음 메시지를 기다리다가 구독 종료로 읽기에 실패하면', () => {
         beforeEach(() => {
             const pending = Promise.withResolvers<IteratorResult<DurableMessage>>()
             next.mockReturnValue(pending.promise)

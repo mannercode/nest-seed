@@ -107,8 +107,8 @@ export function isEqual(a: unknown, b: unknown): boolean {
     )
 }
 
-// Node의 비교는 유지하고, 내부 슬롯만 가진 Temporal의 값도 비교 자료에 포함한다.
-// 대상은 열거 가능한 속성과 Map/Set 원소이며 순환 구조도 유지한다.
+// Node의 기본 비교에서 빠지는 `Temporal` 값도 따로 비교한다.
+// 열거 가능한 속성과 `Map`·`Set`의 원소를 확인하고 순환 참조도 유지한다.
 function equalitySnapshot(
     value: unknown,
     seen: WeakMap<object, EqualitySnapshot>,

@@ -67,7 +67,10 @@ export class JwtAuthService {
         return tokens
     }
 
-    /** 추가 세션 검증은 서명 확인 후, 토큰 생성·Redis 교체 전에 실행하며 실패를 그대로 전달한다. */
+    /**
+     * 서명을 확인한 뒤 `validateSession`이 있으면 호출한다. 이 함수가 던진 예외는 그대로 전달한다.
+     * 이때 새 토큰을 만들거나 Redis의 토큰 해시를 바꾸지 않는다.
+     */
     async refreshAuthTokens(
         refreshToken: string,
         validateSession?: (

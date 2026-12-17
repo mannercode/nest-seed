@@ -59,7 +59,7 @@ export async function createAppTestContext({
 }
 
 export async function unregisterRestateDeployment(deploymentUrl: URL) {
-    // 완료 기록의 retention이 남아 있어도 이 테스트의 임시 deployment를 정리한다.
+    // 작업 완료 기록의 보관 기간이 남아 있어도 테스트용 Restate 배포를 삭제한다.
     deploymentUrl.searchParams.set('force', 'true')
     const response = await fetch(deploymentUrl, { method: 'DELETE' })
     if (!response.ok) {

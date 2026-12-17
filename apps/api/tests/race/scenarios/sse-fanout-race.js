@@ -26,8 +26,8 @@ const DEADLINE_MS = readPositiveInt('SSE_DEADLINE_MS', 300_000)
  * @param {object} [opts]
  * @param {string} [opts.serverUrl]
  * @param {string} opts.accessToken
- * @param {string} [opts.label] 상태 코드·handshake 에러 진단에 붙일 식별자.
- * @param {(err:Error)=>void} opts.onFailure 준비 이후의 연결 종료와 파싱 오류를 시나리오에 전달한다.
+ * @param {string} [opts.label] SSE 연결에 실패했을 때 오류 메시지에 표시할 이름.
+ * @param {(err:Error)=>void} opts.onFailure 연결 후 스트림이 끊기거나 이벤트를 읽지 못하면 호출한다.
  * @returns {{events:any[], connected:Promise<any>, close:()=>Promise<void>, getReplicaId:()=>string|undefined}}
  */
 function openEventStream(opts = {}) {
@@ -233,7 +233,7 @@ async function runInner(user, observer, iteration) {
         if (new Set(sent.map(({ id }) => id)).size !== sent.length)
             throw new Error('distinct messages shared an event ID')
         await waitForDeliveries(clients, sent, failure.signal)
-        // 상대 계정의 연결도 정상적으로 소비 중임을 그 계정이 발행한 후속 메시지로 확인한다.
+        // 다른 계정으로도 메시지를 한 번 더 보내 그 계정의 SSE 연결에서 받는지 확인한다.
         const marker = await publish(observer, `observer ${iteration}`, failure.signal)
         await waitForDeliveries([other], [marker], failure.signal)
         if (

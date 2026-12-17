@@ -181,7 +181,7 @@ describe('NatsPubSubService', () => {
             received = []
             await fix.pubSubB.subscribe(subject, (msg) => received.push(msg))
 
-            // 실제 배치에서는 연결을 전역 NatsModule이 소유하므로, 연결 종료 없이 서비스 destroy만으로 구독이 끊겨야 한다.
+            // 전역 `NatsModule`이 연결을 관리한다. 서비스를 종료하면 공유 연결을 닫지 않아도 이 서비스의 구독이 끊겨야 한다.
             await fix.pubSubB.onModuleDestroy()
         })
         it('다시 구독하면 종료 오류를 던진다', async () => {
@@ -228,7 +228,8 @@ describe('NatsPubSubService', () => {
             stopping = fix.pubSubB.onModuleDestroy().then(() => {
                 stopped = true
             })
-            // 이미 완료된 종료 훅의 then까지 실행한 뒤, handler 대기를 확인한다.
+            // 종료가 이미 끝났다면 `.then()`이 `stopped`를 바꿀 수 있도록 기다린다.
+            // 그 뒤에도 서비스가 핸들러를 기다리는지 확인한다.
             await Promise.resolve()
             expect(stopped).toBe(false)
             expect(finished).not.toHaveBeenCalled()
@@ -253,7 +254,8 @@ describe('NatsPubSubService', () => {
                 stopping = fix.pubSubB.onModuleDestroy().then(() => {
                     stopped = true
                 })
-                // 이미 완료된 종료 훅의 then까지 실행한 뒤, handler 대기를 확인한다.
+                // 종료가 이미 끝났다면 `.then()`이 `stopped`를 바꿀 수 있도록 기다린다.
+                // 그 뒤에도 서비스가 핸들러를 기다리는지 확인한다.
                 await Promise.resolve()
                 expect(stopped).toBe(false)
                 expect(finished).not.toHaveBeenCalled()
@@ -504,7 +506,7 @@ describe('createNatsPubSubServiceFixture', () => {
             const rejected = vi.fn()
             const observed = cleanup.catch(rejected)
             try {
-                // 첫 번째 거절의 반응까지 실행된 뒤에도 종료가 진행 중인지 확인한다.
+                // 첫 앱의 종료 실패를 처리한 뒤에도 두 번째 앱이 종료되기를 기다리는지 확인한다.
                 await nextTurn()
                 expect(rejected).not.toHaveBeenCalled()
                 expect(ensure(contexts[1]).closeSpy).toHaveBeenCalledTimes(1)

@@ -24,7 +24,8 @@ import { AssetErrors } from './errors.js'
 import { Asset } from './models/index.js'
 
 const CLEANUP_LOCK_KEY = 'cleanup-expired-uploads'
-// 실행 중 락이 만료되어도 삭제 상태와 멱등 삭제로 중첩 실행을 처리한다.
+// 락이 만료되면 두 정리 작업이 겹칠 수 있다.
+// 삭제 상태를 기록하고 같은 파일을 여러 번 삭제해도 결과가 같도록 한다.
 const CLEANUP_LOCK_TTL_MS = 5 * 60 * 1000
 
 @Injectable()
@@ -48,7 +49,8 @@ export class AssetsService {
             if (0 < expiredAssets.length) {
                 const assetIds = pickIds(expiredAssets)
                 await this.deleteStoredAssets(assetIds)
-                // 서명 만료 전에 시작된 POST가 뒤늦게 끝날 수 있어 첫 삭제 후에도 발급 당시 유효기간만큼 기다린다.
+                // 서명이 만료되기 전에 시작한 업로드가 파일을 지운 뒤에 끝날 수 있다.
+                // 첫 삭제 후에도 발급 당시 유효기간만큼 기다린다.
                 await this.repository.markStorageCleaned(assetIds, now)
             }
         })
@@ -60,7 +62,7 @@ export class AssetsService {
         const { checksum, mimeType, size } = createDto
         const expiresInSec = this.config.asset.uploadExpiresInSec
 
-        // checksum을 presign 조건에 넣어 신고한 값과 다른 본문을 스토리지에서 거절한다.
+        // 업로드 조건에 체크섬을 넣는다. S3는 파일의 체크섬이 미리 지정한 값과 다르면 업로드를 거부한다.
         const presigned = await this.s3Service.presignUploadPost({
             checksum,
             contentType: mimeType,
@@ -129,7 +131,8 @@ export class AssetsService {
             if (asset.ownerEntityId !== null) {
                 throw new ConflictException(AssetErrors.AlreadyOwned(assetId))
             }
-            // 만료된 무소유 자산은 정리 cron이 처리한다. 완료 실패를 삭제 명령으로 해석하지 않는다.
+            // 소유자 등록에 실패해도 파일을 바로 지우지 않는다.
+            // 기한이 지난 뒤에도 소유자가 없으면 정기 작업이 삭제한다.
             throw new NotFoundException(AssetErrors.UploadExpired(assetId, asset.claimExpiresAt))
         }
     }

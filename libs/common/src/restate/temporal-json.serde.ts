@@ -4,7 +4,10 @@ import { JsonUtil } from '#common/utils'
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
 
-/** Temporal을 기존 JSON 형식으로 기록한다. 읽은 값의 복원은 호출 경계의 DTO 스키마가 맡는다. */
+/**
+ * `Temporal` 값을 기존 형식의 JSON 문자열로 저장한다.
+ * 값을 읽는 쪽에서 DTO 스키마를 적용해 원래 타입으로 되돌린다.
+ */
 export const TemporalJsonSerde: Serde<unknown> = {
     contentType: 'application/json',
     deserialize: (data) => (data.length === 0 ? undefined : JSON.parse(decoder.decode(data))),

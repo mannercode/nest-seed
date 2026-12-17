@@ -102,7 +102,7 @@ function summarize(label, bucket) {
     return `${label}: total=${bucket.total} replicas=${replicas} completed/s=${(bucket.total / seconds).toFixed(2)} p95_ms=${p95?.toFixed(1) ?? 'n/a'} max_signup_gap_ms=${maxGap.toFixed(1)} | ${status}`
 }
 
-test('복제본 하나를 재시작하면 중단 중에도 가입에 성공하고 전체 오류율은 1% 이하이며 복구 후 모든 복제본이 응답한다', async () => {
+test('복제본 하나를 재시작하는 동안에도 가입할 수 있다. 복구 후에는 모든 복제본이 응답하고 테스트 전체 오류율은 1% 이하다', async () => {
     const { expectedReplicas, replicas } = await dockerReplicas()
     if (expectedReplicas < 2 || replicas.length !== expectedReplicas) {
         throw new Error(

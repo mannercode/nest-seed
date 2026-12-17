@@ -19,7 +19,7 @@ jobs:
         runs-on: ubuntu-26.04-arm
         steps:
             - uses: actions/checkout@v7.0.1
-            # 호스트 지표는 Dev Container 밖에서 기록해야 runner 자원 경합을 볼 수 있다.
+            # 다른 작업도 러너의 CPU나 디스크를 쓰는지 확인하려고 Dev Container 밖에서 사용량을 기록한다.
             - name: Start runner diagnostics
               id: runner_diagnostics
               run: |

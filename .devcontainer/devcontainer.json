@@ -28,7 +28,7 @@
         "COMPOSE_PROJ_NAME": "${localEnv:USER}-${localWorkspaceFolderBasename}"
     },
     "remoteUser": "node",
-    // 호스트 Docker가 bind mount의 원본 경로를 해석하므로 WORKSPACE_ROOT가 양쪽에서 같은 절대 경로를 가리키게 한다.
+    // Docker 호스트가 마운트할 폴더를 찾으므로 호스트와 컨테이너에서 저장소의 절대 경로(WORKSPACE_ROOT)를 같게 둔다.
     "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
     "workspaceFolder": "${localWorkspaceFolder}",
     "mounts": [

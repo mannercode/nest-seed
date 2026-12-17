@@ -365,7 +365,7 @@ describe('UserRegistrationService', () => {
                     return completion
                 })
                 const cleanup = assets.cleanupExpiredUploads.bind(assets)
-                // 예약이 중단된 뒤 Redis 락을 얻도록 종료와 정리를 겹친다.
+                // 앱 종료로 다음 실행 예약이 취소된 뒤에야 진행 중인 정리 작업이 Redis 락을 얻도록 한다.
                 vi.spyOn(assets, 'cleanupExpiredUploads').mockImplementationOnce(() =>
                     stopping.promise.then(cleanup)
                 )

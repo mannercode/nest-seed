@@ -74,7 +74,7 @@ TEST "로그아웃한 세션의 리프레시 토큰으로 갱신하면 401을 �
 
 USER_ACCESS_TOKEN=$(login_user)
 
-# IP별 실패 한도가 1회여도 다음 로그인에 영향을 주지 않도록 마지막에 실패를 확인한다.
+# IP별 실패 한도가 1회면 다음 로그인이 막히므로 마지막 로그인 시도에만 잘못된 비밀번호를 쓴다.
 TEST "잘못된 비밀번호로 로그인하면 401을 반환한다" \
     401 POST /users/login \
     -H 'Content-Type: application/json' \

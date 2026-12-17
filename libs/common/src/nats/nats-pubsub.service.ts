@@ -45,7 +45,7 @@ export class NatsPubSubService implements OnModuleDestroy {
 
     async publish(subject: string, message: string): Promise<void> {
         this.connection.publish(subject, message)
-        // 반환 전에 서버 왕복까지 확인한다.
+        // 메시지를 보낸 뒤 `flush()`로 서버의 응답을 확인하고 나서 `publish()`를 끝낸다.
         await this.connection.flush()
     }
 
@@ -72,7 +72,7 @@ export class NatsPubSubService implements OnModuleDestroy {
 
         state.handlers.add(handler)
         try {
-            // 동시 등록도 같은 SUB의 서버 처리 확인을 기다린다.
+            // 같은 구독에 여러 핸들러를 동시에 등록해도 모두 서버가 구독 요청을 처리할 때까지 기다린다.
             await state.ready
             if (this.subscriptions.get(key) !== state) {
                 throw new Error('NATS subscription ended before it was ready')

@@ -76,7 +76,7 @@ for (const { name, pathname } of [
                 await page.goto(`${WEB_BASE_URL}${pathname}`)
                 await page.getByLabel('비밀번호').fill(password)
             })
-            test('비밀번호 원문을 유지하고 브라우저의 길이 검사를 통과하지 못한다', async ({
+            test('입력한 비밀번호는 그대로 남고 브라우저는 길이가 잘못됐다고 판단한다', async ({
                 page
             }) => {
                 const input = page.getByLabel('비밀번호')
@@ -436,7 +436,7 @@ test.describe('로그인 후', () => {
                 })
                 expect(refresh.status()).toBe(200)
             })
-            test('보호 API 요청에 갱신 충돌을 전달하고 쿠키를 덮어쓰지 않는다', async ({
+            test('내 정보를 요청하면 갱신 오류와 409를 반환하고 기존 쿠키를 유지한다', async ({
                 page,
                 request: api
             }) => {

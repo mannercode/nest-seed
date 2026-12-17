@@ -34,7 +34,8 @@ export class UserRegistrationService implements OnModuleDestroy {
             throw new UnprocessableEntityException(RegistrationErrors.PhotoIncomplete(photoAssetId))
         }
 
-        // 계정과 사진 소유권을 함께 확정한다. 만료 정리와 다른 가입 요청도 같은 자산 쓰기와 경합한다.
+        // 다른 가입 요청이나 만료 정리 작업도 같은 사진을 수정할 수 있다.
+        // 계정과 사진 소유권을 한 트랜잭션에 저장한다.
         return this.transaction.withTransaction(async (transaction) => {
             const created = await this.users.create(user, photoAssetId, transaction)
             await this.assets.finalizeUpload(

@@ -12,7 +12,8 @@ import { AppConfigService, REDIS_CONNECTION_NAME } from '#config'
                     const redisOptions: RedisModuleOptions = {
                         nodes,
                         options: {
-                            // 장애 조치 후 슬롯 정보가 갱신될 때까지 MOVED/ASK가 반복될 수 있어 상한을 높인다.
+                            // 장애로 Redis 노드가 바뀌면 슬롯 정보가 갱신될 때까지 MOVED나 ASK가 반복될 수 있다.
+                            // 그동안 요청을 다른 노드로 보낼 수 있는 횟수를 늘린다.
                             maxRedirections: 32,
                             retryDelayOnFailover: 200,
                             retryDelayOnClusterDown: 200,

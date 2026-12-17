@@ -7,7 +7,7 @@
         "lib": ["ES2024", "ESNext.Temporal"],
         "types": ["node"],
         "strict": true,
-        // 응답 DTO와 MongoDB document 모델은 생성자 없이 필드 모양만 선언하므로 초기화 검사를 끈다.
+        // 응답 DTO와 MongoDB 문서 모델은 필드 이름과 타입만 선언한다. 생성자에서 값을 넣지 않으므로 초기화 검사를 끈다.
         "strictPropertyInitialization": false,
         "noImplicitReturns": true,
         "noFallthroughCasesInSwitch": true,

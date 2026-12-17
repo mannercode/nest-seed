@@ -36,7 +36,8 @@ export type JetStreamChannelOptions = {
     ackWaitMs: number
 }
 
-// 보존·중복 제거·명시적 ack를 사용하는 채널이다. 처리 성공과 ack의 원자성은 보장하지 않는다.
+// 메시지를 저장하고 일정 시간 안에 같은 ID로 다시 발행한 메시지를 걸러낸다.
+// 처리 후에는 확인 응답(ACK)을 보내야 한다. 서버가 ACK를 받지 못하면 처리한 메시지가 다시 올 수 있다.
 export class JetStreamChannel {
     private readonly client: JetStreamClient
     private initialization: Promise<void> | undefined

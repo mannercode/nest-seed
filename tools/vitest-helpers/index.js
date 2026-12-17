@@ -95,7 +95,8 @@ async function dropMatchingBuckets(s3Client, pattern) {
 /** @typedef {{client: MongoClient, dbName: string}} WorkerMongoConnection */
 
 /**
- * 연결 생성은 호출부에 맡기고 Vitest 워커별 Mongo/S3 준비·정리 순서만 공통화한다.
+ * 호출자가 MongoDB 연결 함수와 S3 클라이언트 생성 함수를 넘긴다.
+ * 이 도구는 Vitest 워커마다 같은 순서로 DB와 버킷을 준비하고 정리한다.
  *
  * @param {object} options
  * @param {(workerId: string) => Promise<WorkerMongoConnection>} options.connectMongo

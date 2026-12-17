@@ -156,7 +156,7 @@ describe('CacheService', () => {
                 const beforeExpiration = await fix.cacheService.get('key')
                 expect(beforeExpiration).toEqual('value')
 
-                // TTL에 500ms 안전 마진을 더한다. 짧은 TTL에서는 비례 마진(10%)이 부하 상황에 부족하다.
+                // 부하가 크면 짧은 TTL의 10%만큼 더 기다려도 부족해서 500ms를 더 기다린다.
                 await sleep(ttl + 500)
 
                 const afterExpiration = await fix.cacheService.get('key')
@@ -571,7 +571,7 @@ describe('CacheService', () => {
 
         describe('다른 호출자의 락이 만료되기를 기다리는 동안', () => {
             beforeEach(async () => {
-                // 락을 짧게 선점해 첫 시도를 실패시켜야 pollMs가 쓰이는 재시도 경로가 실행된다.
+                // `pollMs` 간격으로 재시도하도록 미리 락을 걸어 첫 시도를 실패시킨다.
                 await fix.cacheService.set(jobLockKey, 'other', 200)
             })
             describe('pollMs가 0이면', () => {

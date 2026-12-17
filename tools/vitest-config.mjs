@@ -32,7 +32,7 @@ export function createTypeScriptTransform(tsconfigPath) {
     return {
         name: 'nest-typescript-transform',
         enforce: 'pre',
-        // 각 Vitest 실행 환경의 기본 조건에 tsconfig가 지정한 소스 조건을 더한다.
+        // Vitest가 패키지의 소스 파일을 찾도록 환경별 모듈 탐색 조건에 tsconfig의 customConditions를 추가한다.
         configEnvironment() {
             const conditions = parsed.options.customConditions
             if (conditions) return { resolve: { conditions } }

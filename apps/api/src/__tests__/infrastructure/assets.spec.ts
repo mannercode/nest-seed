@@ -165,7 +165,7 @@ describe('AssetsService', () => {
         })
     })
 
-    describe('만료 전에 시작한 소유권 부여가 DB 쓰기를 기다리는 동안 만료 정리가 시작됐으면', () => {
+    describe('기한 안에 소유자 등록을 요청했지만 DB에 저장하기 전에 기한이 지나 정리가 시작되면', () => {
         let uploaded: UploadedFile
         let ownerGate: ReturnType<typeof pauseNextMongoFindOneAndUpdate> | undefined
         let storageGate: ReturnType<typeof pauseNextStorageDelete> | undefined
@@ -660,7 +660,7 @@ describe('AssetsService', () => {
                 }
             })
 
-            describe('삭제할 ID에 없는 에셋이 섞여 있으면', () => {
+            describe('존재하지 않는 에셋의 ID가 삭제 목록에 섞여 있으면', () => {
                 let assetIds: Parameters<typeof assetsService.deleteMany>[0]
                 beforeEach(() => {
                     assetIds = [ensure(assets[0]).id, nullObjectId]

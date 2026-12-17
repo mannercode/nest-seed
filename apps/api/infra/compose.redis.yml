@@ -65,7 +65,8 @@ services:
                 if [ "$$fresh" = true ]; then
                     redis-cli --cluster create "$$@" --cluster-replicas 0 --cluster-yes
                 else
-                    # 재시작 후 nodes.conf의 IP가 달라질 수 있다. 슬롯과 노드 ID를 유지한 채 서로의 새 IP를 알려 준다.
+                    # 재시작하면 노드 IP가 nodes.conf에 저장된 주소와 달라질 수 있다.
+                    # 슬롯과 노드 ID는 유지하면서 각 노드에 다른 노드의 새 IP를 알려 준다.
                     for peer do
                         address=$$(getent hosts "$${peer%:*}")
                         ip=$${address%%[[:space:]]*}
@@ -77,7 +78,8 @@ services:
                     done
                 fi
 
-                # cluster-require-full-coverage가 꺼져 있어 전체 슬롯도 별도로 확인한다.
+                # cluster-require-full-coverage가 꺼져 있어 일부 슬롯이 빠져도 클러스터가 정상으로 표시될 수 있다.
+                # 슬롯 16,384개가 모두 준비됐는지 따로 확인한다.
                 ready() {
                     info=$$(cluster "$$1" info) || return 1
                     printf '%s\n' "$$info" | grep -qx 'cluster_state:ok[[:space:]]*' &&

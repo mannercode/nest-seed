@@ -118,7 +118,7 @@ describe('AppConfigService.mongo', () => {
 })
 
 describe('AppConfigService.log', () => {
-    describe('주입된 프로젝트 ID와 원시 환경 값이 다르면', () => {
+    describe('생성자에 넘긴 프로젝트 ID가 환경 변수 PROJECT_ID와 다르면', () => {
         const config = new AppConfigService(
             new ConfigService({ PROJECT_ID: 'raw', NODE_ENV: 'test', LOG_CONSOLE_LEVEL: 'silent' }),
             'injected'

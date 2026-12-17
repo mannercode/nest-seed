@@ -105,7 +105,7 @@ describe('JobDemoService', () => {
         })
         // 이 테스트는 전송 전에 실패를 주입했으므로 남겨 둔 배포를 지울 수 있다.
         afterEach(() => unregisterRestateDeployment(fix.deploymentUrl))
-        it('500을 반환하고 앱 종료 시 배포를 보존하며 접수 오류를 전달한다', async () => {
+        it('제출 요청에 500을 반환한다. 앱을 종료할 때는 배포를 남겨 두고 접수 오류를 전달한다', async () => {
             await fix.httpClient
                 .post('/job-demo/jobs')
                 .headers({ Authorization: 'Bearer ' + token })
@@ -193,7 +193,7 @@ describe('JobDemoService', () => {
             }
         })
     })
-    describe('다른 사용자가 접수한 작업이면', () => {
+    describe('다른 사용자가 제출한 작업이면', () => {
         let jobId: string
         let otherToken: string
         beforeEach(async () => {

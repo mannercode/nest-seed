@@ -49,7 +49,8 @@ export class LatLong {
         const deltaLat = toLat - fromLat
         const deltaLng = toLng - fromLng
 
-        // 정반대 좌표의 반올림 오차가 제곱근의 정의역을 벗어나지 않게 한다.
+        // 두 지점이 지구 정반대에 있으면 반올림 오차로 계산값이 1을 넘을 수 있다.
+        // 음수의 제곱근을 구하지 않도록 값을 0 이상 1 이하로 제한한다.
         const halfChordSquared = Math.min(
             1,
             Math.max(

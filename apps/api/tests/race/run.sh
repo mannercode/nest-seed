@@ -24,7 +24,7 @@ dump_diagnostics() {
         timeout -k 2s 10s docker compose stats -a --no-stream --format json "$service"
     done
 
-    # 복제 지연은 ping health만으로 알 수 없으므로 각 노드에 직접 상태를 묻는다.
+    # ping으로는 복제 지연을 알 수 없어 MongoDB 노드마다 복제 상태를 확인한다.
     for service in mongo1 mongo2 mongo3; do
         echo "--- MongoDB diagnostics: ${service} ---"
         timeout -k 2s 10s docker compose \

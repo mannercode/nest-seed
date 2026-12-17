@@ -270,7 +270,7 @@ export abstract class MongoDocumentRepository<
         let docs: ProjectedDocument<Doc, Projection>[]
         let foundIds: Set<string>
         if (this.projection && (this.projection._id === 0 || this.projection._id === false)) {
-            // 한 번 읽은 결과에서 원래 ID로 누락을 판별하고, 도메인 변환에는 요청한 필드만 전달한다.
+            // 빠진 문서를 확인하려고 `_id`도 함께 조회한다. `toDomainDocument`에 넘기기 전에 `_id`를 뺀다.
             const { _id, ...projection } = this.projection
             const rows = await this.findStoredDocuments(uniqueIds, transaction, signal, projection)
             foundIds = new Set(rows.map((row) => row._id.toHexString()))

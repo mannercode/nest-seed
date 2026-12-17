@@ -90,7 +90,7 @@ describe('PaginationDto', () => {
             const zeroPageQuery = { page: 0, size: 10 }
 
             it('400을 반환한다', async () => {
-                // 저장소는 size만 가드하므로 비양수 page는 DTO 검증이 유일한 방어선이다.
+                // 저장소는 `size`만 검사하므로 `page`가 0 이하인 요청은 DTO에서 거부해야 한다.
                 await fix.httpClient.get('/pagination').query(zeroPageQuery).badRequest()
             })
         })

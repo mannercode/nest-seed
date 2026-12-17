@@ -8,7 +8,7 @@
 !/libs/common/tsconfig.json
 !/libs/common/tsconfig.build.json
 !/libs/common/src/
-# workspace link를 해석하는 데 필요하다.
+# pnpm이 워크스페이스 패키지를 연결할 때 libs/testing/package.json도 필요하다.
 !/libs/testing/package.json
 
 !/apps/api/package.json

@@ -72,7 +72,7 @@ class TestController {
 
     @Get('throw-string')
     getThrowString() {
-        // @Catch(Error)가 Error 이외의 thrown 값을 건너뛰는지 검증하려고 문자열을 던진다.
+        // 문자열을 던졌을 때 `@Catch(Error)`가 처리하지 않는지 확인한다.
         throw 'literal string thrown'
     }
 }

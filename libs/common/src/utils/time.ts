@@ -15,7 +15,7 @@ export class TimeUtil {
         let remainingMs = Math.abs(milliseconds)
 
         const days = Math.floor(remainingMs / (24 * 60 * 60 * 1000))
-        // toMs가 복원할 밀리초 값과 같은 방식으로 계산해 빼야, 큰 수를 왕복 변환할 때 나머지가 유실되지 않는다.
+        // 큰 값을 다시 밀리초로 바꿀 때 나머지를 잃지 않도록 `toMs`와 같은 방식으로 각 단위의 밀리초를 계산해 뺀다.
         remainingMs -= days * (24 * 60 * 60 * 1000)
         const hours = Math.floor(remainingMs / (60 * 60 * 1000))
         remainingMs -= hours * (60 * 60 * 1000)

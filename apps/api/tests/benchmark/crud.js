@@ -13,7 +13,7 @@ const SETTLE_MS = 10_000
 
 if (!SERVER_URL) throw new Error('SERVER_URL must be set')
 
-// 두 읽기 전용 사례는 같은 크기의 프로필로 실제 압축 전송을 비교한다.
+// 같은 크기의 프로필을 조회해 gzip을 쓸 때와 쓰지 않을 때의 성능을 비교한다.
 const compressionProfileName = 'Benchmark profile '.repeat(64)
 
 const CASES = [

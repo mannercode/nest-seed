@@ -46,7 +46,7 @@ export class ByteUtil {
 
     /**
      * 바이트 수를 `1MB 512KB`처럼 큰 단위부터 공백으로 이어 붙인 문자열로 변환한다.
-     * `fromString`이 그대로 읽어 같은 값이 되도록(왕복 변환) 음수는 각 토큰에 부호를 붙인다.
+     * `fromString`으로 읽었을 때 원래 값이 되도록 음수는 `-1MB -512KB`처럼 각 단위에 `-`를 붙인다.
      */
     static toString(bytes: number): string {
         if (bytes === 0) {

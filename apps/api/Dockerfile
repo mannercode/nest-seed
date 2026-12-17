@@ -22,7 +22,7 @@ COPY libs/common/ libs/common/
 COPY apps/api/nest-cli.json apps/api/rspack.config.cjs apps/api/tsconfig*.json apps/api/
 COPY apps/api/src/ apps/api/src/
 RUN pnpm --filter './apps/api' --fail-if-no-match build
-# pnpm의 isolated node_modules 링크를 평탄화하지 않고 API 전용 production tree로 배포한다.
+# pnpm의 node_modules 링크 구조를 유지한 채 API 실행에 필요한 패키지만 배포한다.
 RUN --mount=type=cache,id=nest-seed-pnpm,target=$pnpm_config_store_dir,sharing=locked \
     HUSKY=0 pnpm --filter './apps/api' --fail-if-no-match deploy --prod --legacy /workspace/deploy/api
 

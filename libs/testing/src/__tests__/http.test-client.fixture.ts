@@ -56,7 +56,7 @@ class HttpTestClientController {
     splitUtf8Event(@Res() res: Response) {
         this.splitEventResponse = res
         res.type('text/event-stream')
-        // ready 수신이 확인된 뒤에만 나머지 바이트를 보내 청크 분할을 보장한다.
+        // 한글 한 글자가 두 번에 나뉘어 도착하도록 클라이언트가 `ready`를 받은 뒤에야 나머지 바이트를 보낸다.
         res.write(
             Buffer.concat([
                 Buffer.from('data: ready\n\ndata: '),
@@ -127,7 +127,7 @@ class HttpTestClientController {
             throw new BadRequestException('both body fragments are required')
         }
 
-        // 요청에 들어온 임의 값을 반사하지 않고, 검증 결과만 JSON으로 응답한다.
+        // 요청에서 확인한 `first`와 `second` 두 필드의 검증 결과만 JSON으로 반환한다.
         return { first: true, second: true }
     }
 
@@ -180,7 +180,7 @@ export async function receiveRawEvents({ httpClient }: HttpTestClientFixture): P
 
     httpClient.post('/raw-events').sse((data) => {
         if (data === 'fixture-ready') {
-            // 첫 청크를 실제로 수신한 뒤 나머지를 보내 TCP 분할을 보장한다.
+            // 응답을 나눠 받기 위해 클라이언트가 `fixture-ready`를 받은 뒤에 나머지 데이터를 요청한다.
             continuationRequest = new HttpTestClient(httpClient.serverUrl)
                 .post('/complete-raw-events')
                 .created()

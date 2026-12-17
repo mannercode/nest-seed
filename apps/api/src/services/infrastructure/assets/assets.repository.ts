@@ -24,8 +24,8 @@ export class AssetsRepository extends MongoDocumentRepository<Asset> {
         now: Temporal.Instant,
         transaction?: TransactionContext
     ) {
-        // 최초 소유권은 만료 전 무소유 자산에만 부여한다. 같은 소유자의 완료 재시도는
-        // 업로드 만료와 관계없이 허용하고, 다른 소유자로 덮어쓰지는 않는다.
+        // 파일 소유자는 기한 안에 한 번만 등록할 수 있다. 등록한 소유자는 바꿀 수 없다.
+        // 같은 소유자라면 기한이 지나도 완료 요청을 다시 보낼 수 있다.
         const doc = await this.findAndUpdateDocument(
             this.activeFilter({
                 ...this.idFilter(assetId),

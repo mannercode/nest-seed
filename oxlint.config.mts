@@ -96,7 +96,8 @@ export default defineConfig({
                 pattern: `src/services/${layer}/*`,
                 capture: ['domain']
             })),
-            // 계층 barrel은 공개 API를 모으지만, 도메인이 자기 계층 barrel을 참조하면 순환한다.
+            // 계층의 index.ts는 각 도메인의 공개 API를 모아 내보낸다.
+            // 도메인이 다시 자기 계층의 index.ts에서 가져오면 순환 의존이 생긴다.
             ...layers
                 .filter((layer) => layer !== 'gateway')
                 .map((layer) => ({ type: `${layer}-barrel`, pattern: `src/services/${layer}` }))

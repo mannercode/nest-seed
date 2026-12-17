@@ -20,7 +20,7 @@ export default defineConfig({
         baseURL: WEB_BASE_URL,
         screenshot: 'only-on-failure',
         trace: 'retain-on-failure',
-        // localhost 도메인을 Docker web에 연결해 Web Crypto를 표준 secure context에서 사용한다.
+        // 브라우저에서 Web Crypto를 쓸 수 있도록 web.localhost를 Docker의 web 서비스에 연결한다.
         launchOptions: { args: ['--host-resolver-rules=MAP web.localhost web'] }
     },
     projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }]

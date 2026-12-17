@@ -14,8 +14,7 @@ class SiblingConsumer {
     constructor(@Inject(getNatsConnectionToken('forRoot')) readonly connection: NatsConnection) {}
 }
 
-// NatsModule을 import하지 않는 형제 모듈이다.
-// 여기서 연결 토큰 주입이 성립하면 forRoot의 전역 노출이 증명된다.
+// `NatsModule`을 가져오지 않은 모듈에서도 `forRoot()`로 등록한 연결을 주입받을 수 있는지 확인한다.
 @Module({ providers: [SiblingConsumer] })
 class SiblingModule {}
 
