@@ -41,6 +41,7 @@ JSON을 읽을 때 날짜나 시각으로 바꿀 필드를 DTO 스키마에 지�
 
 Nest 서비스 테스트에는 `createTestContext`를, HTTP 테스트에는 `createHttpTestContext`를 쓴다. [초기화에 성공하면](testing/src/__tests__/create-test-context-cleanup.spec.ts) 호출자가 `await close()`로 앱을 닫는다.
 
-- **HTTP 상태** — `HttpTestClient`의 `ok()` 같은 메서드를 쓰려면 [Vitest 설정](../tools/vitest-config.mjs)에서 `test.globals`를 `true`로 지정해 전역 `expect`를 켠다. `sendRaw()`는 전역 `expect` 없이 쓸 수 있다. 이때는 테스트에서 상태 코드를 직접 확인한다. 두 방식 모두 리디렉션을 따라가지 않고 첫 응답을 사용한다.
+- **HTTP 상태** — `HttpTestClient`에서 예상하는 상태 코드에 맞는 메서드를 쓴다. 200은 `ok()`, 429는 `tooManyRequests()`, 503은 `serviceUnavailable()`로 확인한다. [Vitest 설정](../tools/vitest-config.mjs)에서 `test.globals`를 `true`로 지정해 전역 `expect`를 켠다.
+- **직접 검증** — 동시 요청처럼 어떤 요청이 성공할지 미리 알 수 없을 때는 `sendRaw()`를 쓰고 각 응답의 상태 코드를 직접 확인한다. `sendRaw()`는 전역 `expect` 없이도 쓸 수 있다. 상태 코드별 메서드와 `sendRaw()` 모두 리디렉션을 따라가지 않고 첫 응답을 사용한다.
 - **[응답 비교](testing/src/__tests__/http.test-client.spec.ts)** — `request.ok({ schema, expected })`는 응답을 DTO로 바꿔 `expected`와 비교한다. `request.ok({ expected })`는 응답 JSON을 그대로 `expected`와 비교한다.
 - **[SSE](testing/src/__tests__/http.test-client.spec.ts)** — `request.sse()`의 `readyHandler`가 호출된 뒤 별도 클라이언트로 메시지를 발행한다. `finally`에서 `request.abort()`로 구독을 닫는다.

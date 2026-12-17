@@ -120,6 +120,7 @@ export class HttpTestClient {
     async sendRaw(): Promise<superagent.Response> {
         return this.currentRequest.redirects(0).ok(() => true)
     }
+    serviceUnavailable = this.status(HttpStatus.SERVICE_UNAVAILABLE)
     sse(
         messageHandler: (data: string) => void,
         errorHandler: (reason: any) => void,
@@ -168,6 +169,7 @@ export class HttpTestClient {
 
         return this
     }
+    tooManyRequests = this.status(HttpStatus.TOO_MANY_REQUESTS)
     unauthorized = this.status(HttpStatus.UNAUTHORIZED)
     unprocessableEntity = this.status(HttpStatus.UNPROCESSABLE_ENTITY)
     unsupportedMediaType = this.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)

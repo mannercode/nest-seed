@@ -113,14 +113,17 @@ describe('HttpTestClient', () => {
         })
 
         describe('서버가 200을 반환하면', () => {
-            const okPath = '/always-200'
-
-            it('badRequest 검증은 실패한다', async () => {
-                await expect(fix.httpClient.get(okPath).badRequest()).rejects.toThrow()
-            })
-
-            it('internalServerError 검증은 실패한다', async () => {
-                await expect(fix.httpClient.get(okPath).internalServerError()).rejects.toThrow()
+            it.each([
+                ['badRequest', 400],
+                ['tooManyRequests', 429],
+                ['internalServerError', 500],
+                ['serviceUnavailable', 503]
+            ] as const)('%s() 검증에 실패한다 (예상 상태 코드 %i)', async (method, expected) => {
+                await expect(fix.httpClient.get('/always-200')[method]()).rejects.toMatchObject({
+                    name: 'AssertionError',
+                    actual: 200,
+                    expected
+                })
             })
         })
     })

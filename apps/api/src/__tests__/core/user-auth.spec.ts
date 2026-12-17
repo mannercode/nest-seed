@@ -293,7 +293,7 @@ describe('UserAuthentication', () => {
                     .post('/users/login')
                     .headers({ 'X-Forwarded-For': blockedIp })
                     .body(credentials)
-                    .send(HttpStatus.TOO_MANY_REQUESTS, { expected: LOGIN_RATE_LIMITED_ERROR })
+                    .tooManyRequests({ expected: LOGIN_RATE_LIMITED_ERROR })
             })
             it('다른 IP에서는 같은 계정으로 로그인할 수 있다', async () => {
                 await fix.httpClient
@@ -338,7 +338,7 @@ describe('UserAuthentication', () => {
                     .post('/users/login')
                     .headers({ 'X-Forwarded-For': ip })
                     .body(wrongPassword)
-                    .send(HttpStatus.TOO_MANY_REQUESTS, { expected: LOGIN_RATE_LIMITED_ERROR })
+                    .tooManyRequests({ expected: LOGIN_RATE_LIMITED_ERROR })
             })
         })
 
@@ -365,7 +365,7 @@ describe('UserAuthentication', () => {
                     .httpClient.post('/replica/users/login')
                     .headers({ 'X-Forwarded-For': '203.0.113.2' })
                     .body(credentials)
-                    .send(HttpStatus.TOO_MANY_REQUESTS, { expected: LOGIN_RATE_LIMITED_ERROR })
+                    .tooManyRequests({ expected: LOGIN_RATE_LIMITED_ERROR })
             })
         })
     })

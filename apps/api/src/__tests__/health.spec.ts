@@ -56,7 +56,7 @@ describe('Health', () => {
                 await fix.module.get(MessageConsumer).onModuleDestroy()
             })
             it('503과 NATS 소비 중단 사유를 반환한다', async () => {
-                const { body } = await fix.httpClient.get('/health').send(503)
+                const { body } = await fix.httpClient.get('/health').serviceUnavailable()
                 expect(body.error).toEqual({
                     nats: { status: 'down', reason: 'JetStream message consumer is stopped' }
                 })
@@ -69,7 +69,7 @@ describe('Health', () => {
             })
 
             it('503과 MongoDB 실패 정보를 반환한다', async () => {
-                const { body } = await fix.httpClient.get('/health').send(503)
+                const { body } = await fix.httpClient.get('/health').serviceUnavailable()
                 const info = {
                     redis: { status: 'up' },
                     nats: { status: 'up' },
