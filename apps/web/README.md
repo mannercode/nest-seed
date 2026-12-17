@@ -23,11 +23,3 @@ await postNoContent('/users/login', { email, password })
 ## 사진 프록시
 
 웹 서버에는 API와 같은 `S3_ENDPOINT`와 `S3_BUCKET`을 지정한다. S3 서명에는 호스트·경로·쿼리가 포함되므로 웹 서버가 허용된 버킷인지 확인한 뒤 발급된 URL을 그대로 사용한다. 버킷이 호스트명에 들어가면 웹 서버에서도 그 이름으로 접속할 수 있어야 한다. [사진 프록시](src/app/storage/route.ts) · [S3 설정](../api/infra/compose.s3.yml) · [사진 업로드와 다운로드 테스트](tests/user-photo.spec.ts)
-
-## 브라우저 E2E
-
-[E2E Compose 설정](tests/compose.yml)은 [API 프로젝트](../api/compose.yml)에 [웹 서버](compose.yml)와 Playwright를 추가한다. [`pnpm -C apps/web test`](package.json)를 실행하면 Compose가 API와 웹 서버를 병렬로 시작하고, 두 서버가 모두 준비되면 Playwright를 실행한다.
-
-검사가 실패하면 로그를 확인할 수 있도록 컨테이너를 남긴다. 통과하면 [테스트 실행기](tests/run.sh)가 API와 웹 서버 컨테이너를 정리하고, 같은 프로젝트에서 종료된 E2E 컨테이너도 모두 삭제한다.
-
-[개발 DB와 S3 버킷을 공유](../../README.md#빌드한-앱-실행)하므로 컨테이너를 삭제해도 가입한 사용자와 사진이 남을 수 있다.

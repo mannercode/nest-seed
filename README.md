@@ -69,6 +69,8 @@ Dev Container의 저장소 루트에서 같은 환경을 쓰는 검사는 한 �
 | 복제본 동시 가입 검증                  | `pnpm -C apps/api race user-signup-race`   |
 | 사용자 API 벤치마크                    | `pnpm -C apps/api benchmark`               |
 
+웹 E2E가 실패하면 로그를 확인할 수 있도록 컨테이너를 남긴다. 통과하면 [테스트 실행기](apps/web/tests/run.sh)가 같은 Compose 프로젝트의 API·웹 서버 컨테이너와 종료된 E2E 컨테이너를 모두 삭제한다.
+
 `pnpm -C apps/api race`로 실행 가능한 시나리오를 확인한다. [복제본 테스트와 벤치마크](apps/api/tests/)는 Compose 네트워크 안에서 `http://nginx`로 요청하며 호스트 포트를 열지 않는다.
 
 ## 프로젝트 구조
