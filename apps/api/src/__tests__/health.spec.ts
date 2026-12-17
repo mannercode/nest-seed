@@ -123,7 +123,6 @@ describe('API 시작', () => {
                 admin,
                 uri
             ) {
-                // 테스트가 요청한 0번 포트를 이 리스너에 실제 배정된 포트로 바꾼다.
                 const target = new URL(uri)
                 if (target.port === '0') target.port = String(this.port)
                 deployment = await register.call(this, admin, target.href)

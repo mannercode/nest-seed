@@ -172,7 +172,6 @@ describe('LatLong', () => {
             const queryWithTrailingDot = { location: '37.,127' }
 
             it('정수 좌표로 해석한다', async () => {
-                // 정규식의 \d+(?:\.\d*)? 분기가 "37."을 받아주므로 정상 파싱된다.
                 await fix.httpClient
                     .get('/latLong')
                     .query(queryWithTrailingDot)
@@ -196,7 +195,6 @@ describe('LatLong', () => {
             const exponentialQuery = { location: '1.23e-5,127' }
 
             it('400을 반환한다', async () => {
-                // 정규식이 e를 허용하지 않으므로 거부된다.
                 await fix.httpClient
                     .get('/latLong')
                     .query(exponentialQuery)

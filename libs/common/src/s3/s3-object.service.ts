@@ -23,8 +23,8 @@ import {
     S3UploadCompleteOptions
 } from './s3-object.types.js'
 
-// S3가 content-length-range의 상한을 요구하므로 하한 전용 정책에는 1 TiB를 sentinel 상한으로 쓴다.
-const UNBOUNDED_CONTENT_LENGTH = 1024 * 1024 * 1024 * 1024 // 1 TiB
+// S3의 content-length-range에는 상한이 필수라서 하한만 지정하면 상한을 1 TiB로 둔다.
+const UNBOUNDED_CONTENT_LENGTH = 1024 * 1024 * 1024 * 1024
 
 @Injectable()
 export class S3ObjectService implements OnModuleDestroy {
@@ -222,11 +222,7 @@ export class S3ObjectService implements OnModuleDestroy {
     }
 }
 
-/**
- * Content-Type 비교는 기본 타입만 본다.
- * `; charset=utf-8` 같은 부가 파라미터는 무시한다.
- * 예: `application/json`과 `application/json; charset=utf-8`은 같다고 본다.
- */
+// Content-Type 비교에서는 매개변수를 무시한다.
 function normalizeContentType(v?: string) {
     return v?.replace(/;.*/, '').trim().toLowerCase()
 }

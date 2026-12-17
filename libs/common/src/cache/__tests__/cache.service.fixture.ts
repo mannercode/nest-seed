@@ -18,7 +18,6 @@ class TestInjectCacheService {
 }
 
 export async function createCacheServiceFixture() {
-    // cacheA/cacheB는 앱의 실제 배치처럼 prefix는 같고 name만 다른 등록이다. 네임스페이스 격리 검증용.
     const prefix = withTestId('cache')
     const redisConfig = registerAs('redis', () => ({
         type: 'single' as const,

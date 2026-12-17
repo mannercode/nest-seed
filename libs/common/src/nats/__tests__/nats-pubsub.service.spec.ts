@@ -21,11 +21,6 @@ import {
     type DurableMessages
 } from '#common/nats'
 
-/**
- * 픽스처가 연결을 flush해 두므로 측정 구간에는 순수 메시지 왕복만 들어온다.
- * NatsPubSubService.subscribe()도 flush 후 반환하므로 구독과 발행 사이의 경합도 없다.
- * 500ms 초과는 실제 지연 회귀 신호로 본다.
- */
 async function waitFor(predicate: () => boolean, timeoutMs = 500) {
     const start = performance.now()
     while (!predicate()) {
@@ -462,7 +457,6 @@ describe('NatsPubSubService', () => {
         const received: string[] = []
 
         await fix.pubSubB.subscribe(subject, (msg) => received.push(msg))
-        // subscribe()가 flush까지 기다리므로 직후 발행한 메시지는 누락 없이 도달한다.
         await fix.pubSubA.publish(subject, 'immediate')
 
         await waitFor(() => received.length > 0)

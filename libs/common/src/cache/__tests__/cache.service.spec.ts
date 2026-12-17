@@ -278,15 +278,12 @@ describe('CacheService', () => {
             const ttl = 1000
 
             const result = await fix.cacheService.withLock('job', ttl, async () => {
-                // TTL에 500ms 안전 마진을 더해 콜백이 락보다 오래 살아남는 상황을 만든다.
                 await sleep(ttl + 500)
                 expect(await fix.cacheService.get(jobLockKey)).toBeNull()
 
-                // 만료로 비워진 자리를 다른 호출자가 새로 잡는다.
                 await fix.cacheService.set(jobLockKey, 'other-runner', 10_000)
             })
 
-            // 콜백이 끝나면 원래 호출자의 해제가 실행되지만, 토큰이 달라 새 락은 남는다.
             expect(result.ran).toBe(true)
             const value = await fix.cacheService.get(jobLockKey)
             expect(value).toBe('other-runner')
@@ -355,7 +352,6 @@ describe('CacheService', () => {
                     'rejected'
                 )
 
-                // 락이 해제되어 다음 호출이 즉시 획득할 수 있다.
                 const next = await fix.cacheService.withLock('job', 5_000, async () => 'ok')
                 expect(next).toEqual({ ran: true, result: 'ok' })
             })
@@ -560,7 +556,6 @@ describe('CacheService', () => {
 
         describe('다른 호출자의 락이 대기 중에 만료되면', () => {
             beforeEach(async () => {
-                // 다른 보유자가 짧게 보유하다 해제하면 같은 호출이 락을 획득해 정상 동작한다.
                 await fix.cacheService.set(jobLockKey, 'other', 100)
             })
             it('콜백을 실행하고 결과를 반환한다', async () => {
@@ -635,7 +630,6 @@ describe('CacheService', () => {
             await fix.cacheA.set('key', 'value-a')
             expect(await fix.cacheB.get('key')).toBeNull()
 
-            // 반대 방향도 격리되고, 뒤에 쓴 값이 먼저 쓴 값을 덮지 않는다.
             await fix.cacheB.set('key', 'value-b')
             expect(await fix.cacheA.get('key')).toBe('value-a')
             expect(await fix.cacheB.get('key')).toBe('value-b')

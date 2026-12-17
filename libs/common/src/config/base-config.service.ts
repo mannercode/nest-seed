@@ -1,7 +1,6 @@
 import { InternalServerErrorException } from '@nestjs/common'
 import type { ConfigService } from '@nestjs/config'
 
-// ConfigService가 돌려주는 환경 변수 문자열은 boolean/number getter에서 변환하고 검증한다.
 export abstract class BaseConfigService {
     constructor(private readonly configService: ConfigService) {}
 

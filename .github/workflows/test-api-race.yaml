@@ -2,7 +2,6 @@ name: Test API Race
 on:
     workflow_dispatch:
     schedule:
-        # UTC 기준 6시간마다 실행한다.
         - cron: '27 */6 * * *'
 permissions:
     contents: read

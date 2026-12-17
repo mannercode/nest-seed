@@ -305,8 +305,8 @@ export abstract class MongoDocumentRepository<
         signal: AbortSignal | undefined = undefined
     ): Promise<Doc> {
         signal?.throwIfAborted()
-        // Driver 7.5의 공개 write option 타입에는 signal이 빠져 있지만 내부 operation은 이를
-        // 소비한다. 옵션 객체로 전달해 Restate 시도 취소가 시작된 쓰기에도 이어지게 한다.
+        // 드라이버는 공개 쓰기 옵션 타입에 없는 `signal`도 처리한다.
+        // 진행 중인 쓰기에도 Restate의 취소 신호가 전달되도록 옵션 객체에 담는다.
         const options = { session: this.getSession(transaction), signal }
         await this.collection.insertOne(withoutPublicId({ ...doc, _id: objectId(doc.id) }), options)
         return doc

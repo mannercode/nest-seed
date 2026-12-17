@@ -25,7 +25,6 @@ dump_diagnostics() {
     done
 
     # 복제 지연은 ping health만으로 알 수 없으므로 각 노드에 직접 상태를 묻는다.
-    # 상태 조회가 남기는 로그에 실패 직전 기록이 밀리지 않도록 기존 로그를 먼저 수집한다.
     for service in mongo1 mongo2 mongo3; do
         echo "--- MongoDB diagnostics: ${service} ---"
         timeout -k 2s 10s docker compose \

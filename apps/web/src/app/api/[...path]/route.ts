@@ -120,8 +120,7 @@ async function proxy(request: NextRequest, context: RouteContext): Promise<NextR
             return response
         }
 
-        // 다른 BFF 인스턴스가 먼저 갱신해 발급한 새 쿠키를, 늦게 도착한 실패 응답이 지우면 안 된다.
-        // 토큰이 이미 교체됐다는 409만 전달하고 쿠키는 유지한다.
+        // 늦게 도착한 실패 응답이 다른 BFF 인스턴스가 발급한 새 쿠키를 지우면 안 된다.
         if (refreshed.conflict) {
             return jsonResponse(refreshed.conflict, refreshed.status)
         }
@@ -138,7 +137,7 @@ function isBlockedAuthEndpoint(path: string[], method: string): boolean {
     const isAuthEndpoint =
         namespace === AUTH_PREFIX && operation !== undefined && AUTH_OPERATIONS.has(operation)
 
-    // login/logout은 POST만 허용하고, refresh는 내부 회전에서만 호출한다.
+    // 토큰 갱신은 웹 서버 내부에서만 요청한다.
     return isAuthEndpoint && (operation === 'refresh' || method !== 'POST')
 }
 
@@ -201,7 +200,6 @@ async function callApi(
     const clientIp = resolveForwardedClientIp(request.headers, TRUST_PROXY_HEADERS)
     if (accept) headers.set('Accept', accept)
     if (contentType) headers.set('Content-Type', contentType)
-    // 신뢰하도록 설정한 프록시가 실제 접속 IP를 X-Forwarded-For의 맨 뒤에 넣는 환경에서만 전달한다.
     if (clientIp) headers.set('X-Forwarded-For', clientIp)
     if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
 

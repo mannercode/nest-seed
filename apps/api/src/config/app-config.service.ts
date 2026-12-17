@@ -147,7 +147,6 @@ export class AppConfigService extends BaseConfigService {
         }
     }
 
-    // 명시하지 않으면 Nest가 부모 constructor의 주입 메타데이터를 읽지 못한다.
     constructor(
         configService: ConfigService,
         @Inject(PROJECT_ID_TOKEN) readonly projectId: string

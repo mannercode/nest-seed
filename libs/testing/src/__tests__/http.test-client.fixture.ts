@@ -146,7 +146,6 @@ class HttpTestClientController {
         })
     }
 
-    // 이벤트를 연속 발행해 각각 빠짐없이 분리해 파싱하는지 검증한다.
     @Sse('events')
     events(): Observable<{ data: { sagaId: string; status: string } }> {
         return new Observable((subscriber) => {
@@ -167,7 +166,6 @@ class HttpTestClientController {
 
     @Get('not-found-text')
     notFoundText(@Res() res: Response) {
-        // SSE 클라이언트가 비-SSE 응답(한 줄 JSON)을 받는 시나리오이다.
         res.status(404).json({ error: 'Not Found', message: 'Cannot GET' })
     }
 

@@ -338,7 +338,6 @@ describe('S3ObjectService', () => {
             describe('파일 크기가 하한보다 크면', () => {
                 let form: ReturnType<typeof buildPresignedPostForm>
                 beforeEach(() => {
-                    // 상한을 생략하면 서비스가 1 TiB로 설정하므로, 그보다 작은 본문으로 검증한다.
                     const largeBody = Buffer.alloc(minContentLength * 20, 'a')
                     form = buildPresignedPostForm(presigned.fields, largeBody, 'text/plain')
                 })

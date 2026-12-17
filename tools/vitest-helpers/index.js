@@ -31,8 +31,7 @@ function generateTestId() {
 async function cleanCollections(mongoClient, dbName) {
     const db = mongoClient.db(dbName)
     const collections = await db.collections()
-    // 여러 collection을 동시에 비우면 연결 풀이 여러 연결을 한꺼번에 준비해야 한다.
-    // 정리 작업은 처리 속도보다 연결 부하를 줄이는 것이 중요하므로 하나씩 비운다.
+    // 연결 풀에 부하가 몰리지 않도록 컬렉션을 하나씩 비운다.
     for (const collection of collections) {
         await collection.deleteMany({})
     }

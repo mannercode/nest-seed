@@ -41,15 +41,13 @@ export class RestateEndpoint implements OnApplicationBootstrap, OnApplicationShu
         await new Promise<void>((resolve, reject) => {
             server.once('error', reject)
             server.listen(this.servicePort, '0.0.0.0', () => {
+                // 시작 후 HTTP/2 서버 오류가 발생하면 프로세스가 종료되도록 리스너를 제거한다.
                 server.off('error', reject)
                 resolve()
             })
         })
 
         this.boundPort = (server.address() as { port: number }).port
-
-        // 시작 이후 HTTP/2 server의 error listener는 일부러 두지 않는다. 서버 오류로
-        // 프로세스가 종료되면 Restate가 invocation을 다른 복제본에서 재시도한다.
     }
 
     async register(adminUrl: string, uri: string): Promise<URL> {

@@ -3,7 +3,6 @@ services:
         extends: { file: ./compose.common.yml, service: common-options }
         image: $NATS_IMAGE
         # JetStream 상태는 named volume에 둬 컨테이너 재시작 후에도 유지한다.
-        # healthcheck는 `-m 8222`로 연 모니터링 HTTP 포트의 `/healthz`를 사용한다.
         command: >
             --name nats
             -js

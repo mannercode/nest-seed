@@ -2,14 +2,12 @@ import { randomBytes, randomInt } from 'node:crypto'
 import http from 'node:http'
 import { setTimeout as delay } from 'node:timers/promises'
 
-// race 시나리오는 run.sh가 띄운 4-replica API 테스트 스택을 전제한다.
-// 기본값으로 단일 dev 서버에 조용히 붙으면 경쟁이 재현되지 않아 결과가 왜곡되므로 필수로 받는다.
+// 단일 개발 서버에서는 복제본 간 경합을 재현할 수 없어 서버 주소를 필수로 받는다.
 const SERVER_URL = process.env.SERVER_URL
 if (!SERVER_URL) {
     throw new Error('SERVER_URL must be set (pnpm -C apps/api race <scenario>로 실행한다)')
 }
 
-// 빈 값은 기본값을 쓰되 잘못된 입력은 즉시 거절한다.
 function readPositiveInt(name, defaultValue, minimum = 1) {
     const raw = process.env[name]
     if (raw === undefined || raw === '') return defaultValue
@@ -108,8 +106,7 @@ function request(method, path, opts = {}) {
             resolve(value)
         }
 
-        // 소켓 inactivity가 아니라 요청 시작부터 응답 body 종료까지의 절대 기한이다.
-        // 상대가 조금씩 데이터를 보내며 연결만 붙들어도 이 타이머는 연장되지 않는다.
+        // 응답이 조금씩 도착해도 요청 기한을 연장하지 않는다.
         deadline = setTimeout(
             () => fail(new Error(`${diagnostic} timed out after ${HTTP_REQUEST_TIMEOUT_MS}ms`)),
             HTTP_REQUEST_TIMEOUT_MS
@@ -145,8 +142,6 @@ function request(method, path, opts = {}) {
                             try {
                                 parsed = JSON.parse(raw)
                             } catch {
-                                // JSON이 아니면 raw 문자열을 그대로 돌려준다.
-                                // 예: 일부 NGINX 에러 페이지, 빈 응답이 아닌 평문 응답.
                                 parsed = raw
                             }
                         }
@@ -167,7 +162,6 @@ function request(method, path, opts = {}) {
     })
 }
 
-/** predicate가 참이 될 때까지 폴링한다. 기한 안에 참이 되면 true, 넘기면 false. */
 async function waitUntil(predicate, { timeoutMs, intervalMs = 50, signal } = {}) {
     const start = performance.now()
     while (true) {

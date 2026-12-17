@@ -32,7 +32,6 @@ export class HealthService {
     ) {}
 
     async check() {
-        // 이벤트 전달(NATS)과 사가(Restate)도 핵심 기능이므로, 끊겨 있으면 healthy로 보고하지 않는다.
         const results: HealthCheckResult[] = await Promise.all([
             this.mongoHealth.isHealthy('mongodb', this.mongo),
             this.redisHealth.isHealthy('redis', this.redisConnection),

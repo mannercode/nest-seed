@@ -1,5 +1,3 @@
-# 먼저 모든 파일을 제외하고, Docker 이미지 빌드에 필요한 파일만 다시 포함한다.
-# 패턴이 `/`로 시작해야 루트 파일만 가리켜 다른 폴더의 파일이 잘못 포함되지 않는다.
 *
 
 !/package.json
@@ -27,7 +25,6 @@
 !/apps/web/tsconfig.json
 !/apps/web/src/
 
-# 앱 이미지가 workspace 패키지와 공용 TypeScript 설정을 읽는다.
 !/tools/package.json
 !/tools/tsconfig.base.json
 

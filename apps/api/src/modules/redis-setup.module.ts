@@ -12,19 +12,16 @@ import { AppConfigService, REDIS_CONNECTION_NAME } from '#config'
                     const redisOptions: RedisModuleOptions = {
                         nodes,
                         options: {
-                            // 한 명령이 MOVED/ASK redirection을 반복할 때 적용되는 ioredis 기본 상한은 16이다.
-                            // failover 뒤 topology가 수렴하는 동안의 일시적인 redirection에 여유를 두려고 32로 높인다.
+                            // 장애 조치 후 슬롯 정보가 갱신될 때까지 MOVED/ASK가 반복될 수 있어 상한을 높인다.
                             maxRedirections: 32,
                             retryDelayOnFailover: 200,
                             retryDelayOnClusterDown: 200,
                             slotsRefreshTimeout: 5000,
-                            // TCP keep-alive를 켜고 첫 probe까지의 idle 지연을 30초로 고정한다.
-                            // 이후 probe 간격은 OS TCP 설정이 결정한다.
                             redisOptions: {
+                                // 첫 TCP keep-alive 패킷을 보내기 전까지의 유휴 시간이다.
                                 keepAlive: 30_000,
                                 connectTimeout: 10_000,
-                                // `null`이면 연결이 복구될 때까지 pending 명령이 무기한 대기해 요청이 쌓일 수 있다.
-                                // 20회 연결 재시도마다 pending queue를 MaxRetriesPerRequestError로 비운다.
+                                // `null`이면 연결이 복구될 때까지 대기 중인 명령이 무한정 쌓일 수 있다.
                                 maxRetriesPerRequest: 20
                             }
                         },

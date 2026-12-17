@@ -1,8 +1,3 @@
-/**
- * 요청을 보내는 중 복제본 하나를 종료·재시작해 NGINX가 남은 복제본으로 요청을 보내는지와 재시작 후 복구를 검증한다.
- * 장애 구간에 시작한 가입이 성공해야 한다. 전체 전송 오류와 5xx 응답의 비율은 1% 이하여야 하고 복구 구간에는 설정한 복제본이 모두 응답해야 한다.
- */
-
 import { execFile } from 'node:child_process'
 import { test } from 'node:test'
 import { promisify } from 'node:util'

@@ -47,7 +47,7 @@ export class MessageConsumer implements OnModuleInit, OnModuleDestroy {
             return
         }
         try {
-            // NATS의 전달 확인 뒤 ack한다. 재전달 때 같은 id가 다시 올 수 있다.
+            // 발행 후 JetStream이 ACK를 받지 못하면 같은 ID의 이벤트가 다시 발행될 수 있다.
             await this.events.deliver(event)
             message.acknowledge()
         } catch (error) {

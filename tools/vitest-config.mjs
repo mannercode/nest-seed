@@ -6,10 +6,6 @@ import ts from 'typescript'
 const TYPESCRIPT_FILE = /\.[cm]?tsx?$/
 const DECLARATION_FILE = /\.d\.[cm]?ts$/
 
-/**
- * Vitest의 Vite 경로에서 TypeScript 자체 변환기를 사용한다.
- * Nest DI가 의존하는 legacy decorator metadata를 보존하면서 Oxc/SWC 변환은 사용하지 않는다.
- */
 export function createTypeScriptTransform(tsconfigPath) {
     const configFile = ts.readConfigFile(tsconfigPath, (path) => readFileSync(path, 'utf8'))
     if (configFile.error) throw new Error(ts.formatDiagnostics([configFile.error], diagnosticHost))
@@ -134,7 +130,7 @@ function isGeneratedDecoratorMetadataFallback(node) {
 
 export function createVitestBase({ tsconfigPath }) {
     return {
-        // Vite 8의 Oxc metadata 지원은 부분적이므로 TypeScript compiler transform만 사용한다.
+        // Nest DI에 필요한 데코레이터 메타데이터를 보존하려고 TypeScript로 변환한다.
         oxc: false,
         plugins: [createTypeScriptTransform(tsconfigPath)],
         test: {

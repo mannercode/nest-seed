@@ -208,9 +208,6 @@ describe('UsersService', () => {
 
                     expect(createdCount).toBe(1)
                     expect(conflictCount).toBe(count - 1)
-                    // 동시 삽입의 중복 키 오류는 409로 변환되어야 한다.
-                    // 500이 새어 나오면 변환 누락이므로
-                    // 201/409 외 상태가 하나도 없음을 함께 단언한다.
                     expect(otherStatuses).toEqual([])
                     const { user } = await loginUser(fix, {
                         email: 'race@mail.com',

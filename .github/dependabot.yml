@@ -1,11 +1,5 @@
-# registry에서 직접 설치하는 dependencies/devDependencies는 버전을 정확히 지정한다.
-# peerDependencies의 호환 범위와 로컬 workspace 연결(`workspace:*`)은 예외다.
-# 고정한 버전도 계속 갱신하도록 npm 패키지, GitHub Actions, Docker 이미지의 minor/patch를 주 1회 확인한다.
-# major 갱신은 관련 빌드 도구와 런타임을 한 PR에서 함께 검토해야 하므로 정기 갱신 대상에서 제외한다.
-# npm 패키지는 manifest에 명시한 직접 의존성만 갱신하며, 함께 버전을 올려야 하는 패키지만 묶는다.
-# 관련 없는 간접 의존성까지 한 PR에 묶으면 하나의 실패가 나머지 갱신을 막고 설치 스크립트 검토 범위도 커진다.
-# `allow.update-types`는 보안 갱신에는 적용되지 않아 major 보안 수정 PR도 생성된다.
-# lint와 test가 통과하면 후속 workflow가 검사를 통과한 커밋과 PR의 최신 커밋이 같은지 확인한 뒤 자동 병합한다.
+# major 갱신은 빌드 도구와 런타임을 함께 검토해야 하므로 정기 갱신에서 제외한다.
+# 보안 갱신에는 `allow.update-types`가 적용되지 않아 major PR도 생성될 수 있다.
 version: 2
 updates:
     - package-ecosystem: npm
@@ -52,8 +46,7 @@ updates:
           actions-minor-patch:
               patterns: ['*']
               update-types: ['minor', 'patch']
-    # Dev Container와 두 앱은 같은 Node major.minor-slim 태그를 사용한다.
-    # 같은 이미지의 태그 변경을 디렉터리별로 나누지 않고 한 PR에서 갱신한다.
+    # Dev Container와 두 앱이 같은 Node 이미지를 쓰도록 한 PR에서 갱신한다.
     - package-ecosystem: docker
       directories:
           - '/.devcontainer'
