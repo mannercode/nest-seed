@@ -14,7 +14,7 @@ pnpm dev
 
 다른 터미널에서 `curl -ifsS "http://localhost:${API_PORT:?}/health"`로 HTTP 200과 `"status":"ok"`를 확인한다. `echo "$WEB_PORT"`로 확인한 웹 포트를 VS Code 포트 패널에서 전달해 브라우저로 연다.
 
-`pnpm dev`로 시작하면 한 서버가 종료될 때 다른 서버도 종료된다. 따로 관리하려면 터미널 두 개에서 각각 `pnpm -C apps/api dev`와 `pnpm -C apps/web dev`를 실행한다.
+API와 웹을 따로 실행하려면 터미널 두 개에서 각각 `pnpm -C apps/api dev`와 `pnpm -C apps/web dev`를 실행한다.
 
 ### 환경 설정
 
@@ -41,13 +41,15 @@ API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [복제본 앞의 Nginx](apps/a
 
 개발 서버와 컨테이너, 각 검사는 Docker 호스트에서 실행되는 개발 인프라를 공유한다. Dev Container를 닫아도 인프라가 남을 수 있다. 인프라를 내렸다면 먼저 `pnpm -C apps/api infra:up`을 실행한다.
 
-저장소 루트에서 앱을 실행한 뒤 `curl -ifsS "http://api:${API_PORT:?}/health"`로 HTTP 200과 `"status":"ok"`를 확인한다.
+저장소 루트에서 `pnpm apps:up`을 실행하면 API와 웹이 모두 준비될 때까지 기다린다. 시작에 실패하면 일부 컨테이너가 남을 수 있으므로 `pnpm apps:down`으로 정리한다.
+
+API를 실행한 뒤 `curl -ifsS "http://api:${API_PORT:?}/health"`로 HTTP 200과 `"status":"ok"`를 확인한다.
 
 | 대상                                              | 실행                      | 종료                        |
 | ------------------------------------------------- | ------------------------- | --------------------------- |
 | API와 웹                                          | `pnpm apps:up`            | `pnpm apps:down`            |
-| [API](apps/api/compose.yml)                       | `pnpm -C apps/api api:up` | `pnpm -C apps/api api:down` |
-| 실행 중인 API에 연결할 [웹](apps/web/compose.yml) | `pnpm -C apps/web run up` | `pnpm -C apps/web down`     |
+| [API](apps/api/compose.yml)                       | `pnpm -C apps/api app:up` | `pnpm -C apps/api app:down` |
+| 실행 중인 API에 연결할 [웹](apps/web/compose.yml) | `pnpm -C apps/web app:up` | `pnpm -C apps/web app:down` |
 
 ## 실행과 검증
 

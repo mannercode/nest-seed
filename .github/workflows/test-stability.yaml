@@ -59,7 +59,7 @@ jobs:
                               remaining=$(docker volume ls -qf "name=$volume")
                               test -z "$remaining"
                           done
-                          pnpm api:up
+                          pnpm app:up
                           api_image=$(docker compose config --images api)
                           api=$(docker compose ps -q api)
                           docker compose stop api
