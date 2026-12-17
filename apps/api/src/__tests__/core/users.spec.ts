@@ -197,7 +197,7 @@ describe('UsersService', () => {
                             const response = await client
                                 .post('/users')
                                 .body(buildCreateUserDto({ email }))
-                                .sendRaw()
+                                .send()
                             return response.status
                         })
                     )
@@ -320,7 +320,7 @@ describe('UsersService', () => {
                             .patch('/users/me')
                             .headers(attempt.headers)
                             .body({ email: attempt.email })
-                            .sendRaw()
+                            .send()
                         return { ...attempt, response }
                     })
                 )

@@ -183,7 +183,7 @@ describe('UserRegistrationService', () => {
                     fix.httpClient
                         .post('/users')
                         .body({ ...input, photoAssetId: assetId })
-                        .sendRaw()
+                        .send()
                 )
             )
             expect(results.map((result) => result.status).sort()).toEqual([201, 409])

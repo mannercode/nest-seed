@@ -94,11 +94,14 @@ export class HttpTestClient {
         this.currentRequest.query(query)
         return this
     }
-    async send<T = Response['body']>(
+    send(): Promise<Response>
+    send<T = Response['body']>(
         status: number,
-        { schema, expected }: ResponseOptions<T> = {}
-    ): Promise<TypedResponse<T>> {
-        const response = await this.sendRaw()
+        options?: ResponseOptions<T>
+    ): Promise<TypedResponse<T>>
+    async send<T>(status?: number, { schema, expected }: ResponseOptions<T> = {}) {
+        const response = await this.currentRequest.redirects(0).ok(() => true)
+        if (status === undefined) return response
 
         if (response.status !== status) {
             console.log(JSON.stringify(response.body))
@@ -115,10 +118,6 @@ export class HttpTestClient {
         }
 
         return response
-    }
-    /** 오류와 리디렉션 응답도 반환한다. 호출자가 상태 코드를 직접 검사한다. */
-    async sendRaw(): Promise<superagent.Response> {
-        return this.currentRequest.redirects(0).ok(() => true)
     }
     serviceUnavailable = this.status(HttpStatus.SERVICE_UNAVAILABLE)
     sse(

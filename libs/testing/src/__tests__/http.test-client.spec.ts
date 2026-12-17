@@ -96,9 +96,15 @@ describe('HttpTestClient', () => {
     })
 
     describe('상태 코드 단언', () => {
+        it('인자 없이 send()를 호출하면 404와 오류 본문을 그대로 반환한다', async () => {
+            const response = await fix.httpClient.get('/not-found-text').send()
+            expect(response.status).toBe(404)
+            expect(response.body).toEqual({ error: 'Not Found', message: 'Cannot GET' })
+        })
+
         describe('리디렉션 대상이 200을 반환하면', () => {
-            it('sendRaw는 302와 이동할 주소를 반환한다', async () => {
-                const response = await fix.httpClient.get('/redirect').sendRaw()
+            it('인자 없이 send()를 호출하면 302와 이동할 주소를 반환한다', async () => {
+                const response = await fix.httpClient.get('/redirect').send()
                 expect(response.status).toBe(302)
                 expect(response.headers.location).toBe('/always-200')
             })

@@ -659,7 +659,7 @@ describe('UserAuthentication', () => {
                     .post('/users/login')
                     .headers({ 'X-Forwarded-For': '203.0.113.1' })
                     .body({ ...credentials, password: 'incorrect password' })
-                    .sendRaw()
+                    .send()
             )
             try {
                 await Promise.race([
