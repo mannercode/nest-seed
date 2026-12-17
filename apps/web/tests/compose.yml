@@ -1,10 +1,13 @@
-name: ${COMPOSE_PROJ_NAME:?}-web
+name: ${COMPOSE_PROJ_NAME:?}
 
 include:
+    - ${WORKSPACE_ROOT:?}/apps/api/compose.yml
     - ../compose.yml
 
 services:
     web:
+        depends_on:
+            api: { condition: service_healthy }
         environment:
             BFF_COOKIE_SECURE: 'false'
             BFF_TRUST_PROXY_HEADERS: 'true'
