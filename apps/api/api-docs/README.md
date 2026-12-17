@@ -9,7 +9,7 @@ bash run.sh localhost:3000
 bash run.sh https://api.example.com
 ```
 
-[실행기](run.sh)는 [specs/](specs/) 바로 아래에서 숨김 파일을 제외한 `.spec` 파일을 파일명 순으로 실행하고 예제 설명, 기대한 HTTP 상태와 실제 상태, 성공·실패 건수를 콘솔에 출력한다.
+[실행기](run.sh)는 [요청 예제](specs/)별로 설명과 기대한 HTTP 상태, 실제 HTTP 상태를 출력하고 마지막에 성공·실패 건수를 보여 준다.
 
 인증이 필요한 요청에는 `Authorization` 헤더를 직접 적는다. [작업 예제](specs/job-demo.spec)에서 작업을 제출한 사용자와 다른 사용자의 토큰으로 같은 작업을 조회할 때의 차이를 확인할 수 있다.
 

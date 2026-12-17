@@ -49,7 +49,7 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 ## 실행 환경
 
-[API의 Compose 설정](compose.yml)은 [인프라 서비스별 설정](infra/)을 불러와 MongoDB 복제 세트, Redis 클러스터, S3, NATS와 Restate를 API와 같은 프로젝트에서 관리한다. API를 실행할 때마다 초기화가 반복되지 않도록 [`infra:up`](package.json)에서만 인프라를 준비한다. 초기화에 성공하면 초기화용 컨테이너와 그 익명 볼륨만 삭제하므로 중단된 API 컨테이너의 로그를 계속 확인할 수 있다.
+[API의 Compose 설정](compose.yml)은 [인프라 서비스별 설정](infra/)을 불러와 MongoDB 복제 세트, Redis 클러스터, S3, NATS와 Restate를 API와 같은 프로젝트에서 관리한다. API를 실행할 때마다 초기화가 반복되지 않도록 [`infra:up`](package.json)에서만 인프라를 준비한다.
 
 `api:up`은 API만 추가하고 상태 확인이 끝날 때까지 기다린다. API는 Dev Container와 같은 네트워크에서 서비스 이름으로 Restate에 등록할 주소를 지정한다.
 
@@ -57,7 +57,7 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 개발 서버와 Docker로 실행한 API는 [개발 인프라](../../README.md#개발-인프라-실행과-종료)의 DB와 버킷을 공유한다. Redis 세션, NATS 이벤트와 Restate 작업이 서로 섞이지 않도록 개발 서버, API 컨테이너, 복제본 그룹에 서로 다른 `PROJECT_ID`를 쓴다.
 
-`pnpm dev`는 [Dev Container가 설정한 환경 변수](../../README.md#환경-설정)로 Nest를 감시 모드로 실행한다. 코드 변경으로 Nest가 다시 시작되거나 종료되어도 인프라는 계속 실행된다. 빌드한 API를 실행하는 `pnpm start`는 환경 변수로 지정한 서비스에 연결한다.
+`pnpm dev`는 [Dev Container가 설정한 환경 변수](../../README.md#환경-설정)로 Nest를 감시 모드로 실행한다. 빌드한 API를 실행하는 `pnpm start`는 환경 변수로 지정한 서비스에 연결한다.
 
 ## 테스트
 
@@ -67,7 +67,7 @@ Vitest는 Dev Container에서 테스트마다 Nest 앱을 만든다. Restate 복
 
 [복제본 검증](tests/compose.yml)은 API 설정을 재사용하고 Nginx를 통해 여러 복제본에 요청을 보낸다. `race`는 동시 요청과 장애 복구를 확인하고 `benchmark`는 k6로 사용자 API의 처리량과 지연 시간을 측정한다. [실행과 검증](../../README.md#실행과-검증)
 
-API 동작은 `src/__tests__/`의 Vitest 통합 테스트에 작성한다. `#test-helpers`의 `createAppTestContext()`로 실제 Nest 앱과 인프라를 연결하고 `afterEach`에서 `fix.teardown()`으로 닫는다. [테스트 앱](src/__tests__/helpers/create-app-test-context.ts) · [테스트 작성 규칙과 예제](../../AGENTS.md#테스트는-한-행동의-결과를-검증한다)
+`src/__tests__/`의 Vitest 통합 테스트는 [테스트 앱](src/__tests__/helpers/create-app-test-context.ts)을 실제 인프라에 연결해 API 동작을 검증한다. [테스트 작성 규칙과 예제](../../AGENTS.md#테스트는-한-행동의-결과를-검증한다)
 
 [Vitest 초기화](vitest.setup.ts)에서 앱 모듈을 불러오기 전에 워커별 DB와 버킷을 지정하고, 각 테스트를 시작할 때 `PROJECT_ID`를 지정한다. [전역 설정](vitest.global.ts)은 개발용 DB·버킷·프로젝트 ID가 [테스트 정리 범위](src/__tests__/helpers/resources.ts)와 겹치면 실행을 중단한다. [Compose](infra/compose.s3.yml)에 워커별 DNS 별칭이 없으므로 Vitest에서는 S3 주소의 경로에 버킷 이름을 넣는다.
 
@@ -81,7 +81,3 @@ await fix.httpClient.post('/users/login').body({ email: createDto.email, passwor
 ### 실행 가능한 API 문서
 
 Dev Container의 저장소 루트에서 실행 중인 API에 예제를 보낸다. 개발 서버에는 `bash apps/api/api-docs/run.sh`를, [Docker로 띄운 API](../../README.md#빌드한-앱-실행)에는 `bash apps/api/api-docs/run.sh "http://api:${API_PORT:?}"`를 실행한다. 다른 개발팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 그대로 전달한다.
-
-[`pnpm -C apps/api test:api-docs`](package.json)는 [API 컨테이너](compose.yml)를 시작하고 [예제](api-docs/README.md#실패-처리와-종료-코드)가 모두 통과하면 컨테이너를 내린다. 어느 단계에서든 실패하면 해당 단계의 종료 코드를 반환한다.
-
-API 시작이나 예제 실행에 실패하면 로그를 확인할 수 있도록 생성된 컨테이너를 남긴다. 원인을 수정한 뒤 같은 명령을 바로 다시 실행할 수 있다. 검사를 마치고 남은 컨테이너를 정리할 때는 `pnpm -C apps/api api:down`을 실행한다.
