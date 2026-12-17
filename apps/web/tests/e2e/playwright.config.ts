@@ -12,11 +12,10 @@ export const S3_ENDPOINT = requiredEnvironment('S3_ENDPOINT')
 export const S3_BUCKET = requiredEnvironment('S3_BUCKET')
 
 export default defineConfig({
-    testDir: './e2e',
-    outputDir: './_output/test-results',
+    outputDir: '../_output/test-results',
     forbidOnly: true,
     workers: 1,
-    reporter: [['list'], ['html', { outputFolder: './_output/report', open: 'never' }]],
+    reporter: [['list'], ['html', { outputFolder: '../_output/report', open: 'never' }]],
     use: {
         baseURL: WEB_BASE_URL,
         screenshot: 'only-on-failure',

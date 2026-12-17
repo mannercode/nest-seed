@@ -26,7 +26,7 @@ await postNoContent('/users/login', { email, password })
 
 ## 브라우저 E2E
 
-[`pnpm -C apps/web test`](package.json)를 실행하면 API 컨테이너가 먼저 시작된다. API가 준비되면 [테스트 실행기](tests/run-e2e.sh)가 웹 Compose 프로젝트에서 [웹 서버](compose.yml)와 [Playwright](tests/compose.yml)를 실행한다.
+[`pnpm -C apps/web test`](package.json)를 실행하면 API 컨테이너가 먼저 시작된다. API가 준비되면 [테스트 실행기](tests/e2e/run.sh)가 웹 Compose 프로젝트에서 [웹 서버](compose.yml)와 [Playwright](tests/compose.yml)를 실행한다.
 
 검사가 실패하면 로그를 확인할 수 있도록 컨테이너를 남긴다. 통과하면 테스트에 사용한 컨테이너를 정리한다. 이때 웹 Compose 프로젝트에서 이전에 종료된 E2E 컨테이너와 현재 설정에 없는 서비스의 컨테이너도 삭제한다.
 

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { mock } from 'node:test'
 import { NextRequest } from 'next/server.js'
 
-import { API_BASE_URL, WEB_BASE_URL } from '../playwright.config'
+import { API_BASE_URL, WEB_BASE_URL } from './playwright.config'
 import { GET } from '@/app/api/[...path]/route'
 
 const PASSWORD = 'DevPassword1234!'

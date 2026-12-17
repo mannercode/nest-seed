@@ -10,7 +10,7 @@
         "up": "docker compose up -d --build --wait web",
         "down": "docker compose down -v --rmi local",
         "pretest": "pnpm -C ../api api:up",
-        "test": "bash tests/run-e2e.sh",
+        "test": "bash tests/e2e/run.sh",
         "posttest": "pnpm -C ../api api:down",
         "playwright:version": "node -p \"require('@playwright/test/package.json').version\"",
         "prelint": "next typegen",
