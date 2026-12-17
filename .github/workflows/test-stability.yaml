@@ -16,7 +16,7 @@ jobs:
                 include:
                     - name: libs
                       repeat: 38
-                      command: pnpm -r --filter './libs/**' --fail-if-no-match test --coverage.enabled=false
+                      command: pnpm -r -F './libs/**' --fail-if-no-match test --coverage.enabled=false
                     - name: api
                       repeat: 30
                       setup: |
@@ -50,14 +50,14 @@ jobs:
                               all(.State == "exited" and .ExitCode == 0)
                           ' <<<"$services"
                           mongo=$(docker compose ps -aq mongo-setup)
-                          mounts=$(docker inspect --format '{{json .Mounts}}' "$mongo")
+                          mounts=$(docker inspect -f '{{json .Mounts}}' "$mongo")
                           volumes=$(jq -er '.[] | select(.Type == "volume") | .Name' <<<"$mounts")
                           infra=$(jq -s 'map(select(.State == "running") | .ID) | sort' <<<"$services")
                           pnpm infra:up
                           services=$(docker compose ps -a --format json)
                           jq -se --argjson infra "$infra" 'all(.State == "running") and (map(.ID) | sort) == $infra' <<<"$services"
                           for volume in $volumes; do
-                              remaining=$(docker volume ls -q --filter "name=$volume")
+                              remaining=$(docker volume ls -qf "name=$volume")
                               test -z "$remaining"
                           done
                           pnpm api:up
@@ -65,7 +65,7 @@ jobs:
                           api=$(docker compose ps -q api)
                           docker compose stop api
                           pnpm infra:up
-                          test "$(docker inspect --format '{{.State.Status}}' "$api")" = exited
+                          test "$(docker inspect -f '{{.State.Status}}' "$api")" = exited
                           pnpm compose:clean
                           remaining=$(docker image ls -q "$api_image")
                           test -z "$remaining"
@@ -87,8 +87,8 @@ jobs:
                               all(.State == "running" and .Health == "healthy")
                           ' <<<"$services"
                           pnpm compose:clean
-                          containers=$(docker ps -aq --filter "$project")
-                          volumes=$(docker volume ls -q --filter "$project")
+                          containers=$(docker ps -aqf "$project")
+                          volumes=$(docker volume ls -qf "$project")
                           if [[ -n $containers || -n $volumes ]]; then
                               echo '개발 인프라 종료 후 컨테이너나 볼륨이 남아 있습니다.' >&2
                               exit 1

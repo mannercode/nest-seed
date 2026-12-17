@@ -28,7 +28,7 @@
     },
     "scripts": {
         "build": "tsc -p tsconfig.build.json",
-        "dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+        "dev": "tsc -p tsconfig.build.json -w --preserveWatchOutput",
         "test": "vitest run --coverage",
         "lint": "run-p lint:**",
         "lint:build": "tsc --noEmit -p tsconfig.build.json",

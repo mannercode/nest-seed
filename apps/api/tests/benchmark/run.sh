@@ -18,39 +18,39 @@ run_benchmark() {
     commit=$(git rev-parse HEAD)
     changes=$(git status --porcelain)
     if [[ -n "$changes" ]]; then dirty=true; fi
-    engine=$(docker info --format '{{.OSType}}/{{.Architecture}} {{.NCPU}} CPUs {{.MemTotal}} bytes, Docker {{.ServerVersion}}')
+    engine=$(docker info -f '{{.OSType}}/{{.Architecture}} {{.NCPU}} CPUs {{.MemTotal}} bytes, Docker {{.ServerVersion}}')
     containers=$(docker compose ps -q)
     if [[ -z "$containers" ]]; then
         echo 'No running benchmark services' >&2
         exit 1
     fi
     images=$(printf '%s\n' "$containers" |
-        xargs docker inspect --format '{{index .Config.Labels "com.docker.compose.service"}} {{.Image}}' | sort)
+        xargs docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.Image}}' | sort)
     k6_image=$(docker compose config --images k6)
 
     k6_arguments=(
         run
-        --env "SERVER_URL=${SERVER_URL}"
-        --env "SUMMARY_PATH=${JSON_SUMMARY}"
-        --env "BENCHMARK_COMMIT=${commit}"
-        --env "BENCHMARK_DIRTY=${dirty}"
-        --env "BENCHMARK_ENGINE=${engine}"
-        --env "BENCHMARK_IMAGES=${images}"
-        --env "BENCHMARK_K6_IMAGE=${k6_image}"
+        -e "SERVER_URL=${SERVER_URL}"
+        -e "SUMMARY_PATH=${JSON_SUMMARY}"
+        -e "BENCHMARK_COMMIT=${commit}"
+        -e "BENCHMARK_DIRTY=${dirty}"
+        -e "BENCHMARK_ENGINE=${engine}"
+        -e "BENCHMARK_IMAGES=${images}"
+        -e "BENCHMARK_K6_IMAGE=${k6_image}"
     )
-    [[ -n "${DURATION_MS:-}" ]] && k6_arguments+=(--env "DURATION_MS=${DURATION_MS}")
-    [[ -n "${WARMUP_MS:-}" ]] && k6_arguments+=(--env "WARMUP_MS=${WARMUP_MS}")
+    [[ -n "${DURATION_MS:-}" ]] && k6_arguments+=(-e "DURATION_MS=${DURATION_MS}")
+    [[ -n "${WARMUP_MS:-}" ]] && k6_arguments+=(-e "WARMUP_MS=${WARMUP_MS}")
     k6_arguments+=(crud.js)
 
-    docker compose run --rm --workdir "$PWD" --user "$(id -u):$(id -g)" \
-        --env K6_WEB_DASHBOARD=true --env K6_WEB_DASHBOARD_PORT=-1 \
-        --env K6_WEB_DASHBOARD_PERIOD=2s --env "K6_WEB_DASHBOARD_EXPORT=${HTML_REPORT}" \
+    docker compose run --rm -w "$PWD" -u "$(id -u):$(id -g)" \
+        -e K6_WEB_DASHBOARD=true -e K6_WEB_DASHBOARD_PORT=-1 \
+        -e K6_WEB_DASHBOARD_PERIOD=2s -e "K6_WEB_DASHBOARD_EXPORT=${HTML_REPORT}" \
         k6 "${k6_arguments[@]}"
 
     echo "HTML: ${PWD}/${HTML_REPORT}"
     echo "JSON: ${PWD}/${JSON_SUMMARY}"
 }
 
-trap 'docker compose down --rmi local --timeout 0 nginx replica-api || exit 1' EXIT
+trap 'docker compose down -t 0 --rmi local nginx replica-api || exit 1' EXIT
 docker compose up -d --build --wait nginx
 run_benchmark

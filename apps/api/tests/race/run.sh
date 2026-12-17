@@ -20,20 +20,20 @@ dump_diagnostics() {
 
     echo ""
     echo "=== container diagnostics ==="
-    date --utc --iso-8601=seconds
+    date -u -Iseconds
     docker compose ps -a nginx replica-api || true
 
     for service in nginx replica-api; do
-        timeout --kill-after=2s 10s docker compose stats --all --no-stream --format json "${service}" ||
+        timeout -k 2s 10s docker compose stats -a --no-stream --format json "${service}" ||
             echo "[diagnostics] container resource collection failed: ${service}" >&2
     done
 
     for cid in $(docker compose ps -aq nginx replica-api 2>/dev/null); do
-        cname=$(docker inspect --format '{{.Name}} ({{.State.Status}})' "${cid}" 2>/dev/null || echo "${cid}")
-        docker inspect --format 'name={{.Name}} state={{json .State}} restarts={{.RestartCount}}' "${cid}" ||
+        cname=$(docker inspect -f '{{.Name}} ({{.State.Status}})' "${cid}" 2>/dev/null || echo "${cid}")
+        docker inspect -f 'name={{.Name}} state={{json .State}} restarts={{.RestartCount}}' "${cid}" ||
             echo "[diagnostics] container state collection failed: ${cid}" >&2
         echo "--- logs ${cname} (last 200) ---"
-        docker logs --tail 200 "${cid}" 2>&1 || true
+        docker logs -n 200 "${cid}" 2>&1 || true
         echo ""
     done
 
@@ -41,7 +41,7 @@ dump_diagnostics() {
     # 상태 조회가 남기는 로그에 실패 직전 기록이 밀리지 않도록 기존 로그를 먼저 수집한다.
     for service in mongo1 mongo2 mongo3; do
         echo "--- MongoDB diagnostics: ${service} ---"
-        timeout --kill-after=2s 10s docker compose \
+        timeout -k 2s 10s docker compose \
             exec -T "${service}" mongosh \
             'mongodb://localhost:27017/?directConnection=true&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000&socketTimeoutMS=5000' \
             --quiet --eval '
@@ -85,10 +85,10 @@ if [[ $TEST_NAME == */* || ! -f $TEST_SCRIPT ]]; then
 fi
 
 if [[ $TEST_NAME == sse-fanout-race ]]; then
-    pnpm --filter @mannercode/testing build
+    pnpm -F @mannercode/testing build
 fi
 
-trap 'docker compose down --rmi local --timeout 0 nginx replica-api || exit 1' EXIT
+trap 'docker compose down -t 0 --rmi local nginx replica-api || exit 1' EXIT
 docker compose up -d --build --wait nginx
 echo "=== $TEST_NAME ==="
 if SERVER_URL=http://nginx node --test --test-reporter=spec "$TEST_SCRIPT"; then

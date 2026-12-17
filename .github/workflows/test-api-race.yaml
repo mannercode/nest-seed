@@ -25,7 +25,7 @@ jobs:
               id: runner_diagnostics
               run: |
                   command -v vmstat
-                  date --utc --iso-8601=seconds > "${RUNNER_TEMP}/api-race-started-at"
+                  date -u -Iseconds > "${RUNNER_TEMP}/api-race-started-at"
                   vmstat -w -t 1 > "${RUNNER_TEMP}/api-race-vmstat.log" 2>&1 &
                   echo "$!" > "${RUNNER_TEMP}/api-race-vmstat.pid"
                   vmstat -d -t 1 > "${RUNNER_TEMP}/api-race-disks.log" 2>&1 &
@@ -47,7 +47,7 @@ jobs:
                   RACE_OUTCOME: ${{ steps.race.outcome }}
               run: |
                   if [ "${RACE_OUTCOME}" != "success" ]; then
-                      echo "=== runner resources $(date --utc --iso-8601=seconds) ==="
+                      echo "=== runner resources $(date -u -Iseconds) ==="
                       head -n 3 "${RUNNER_TEMP}/api-race-vmstat.log"
                       tail -n 180 "${RUNNER_TEMP}/api-race-vmstat.log"
                       echo "--- disk I/O ---"
@@ -63,8 +63,8 @@ jobs:
                       done
                       # DB 복제 지연과 호스트의 장치 오류·백그라운드 작업을 대조한다.
                       echo "--- runner system journal ---"
-                      sudo journalctl --since "$(cat "${RUNNER_TEMP}/api-race-started-at")" \
-                          --no-pager --output short-iso -n 300
+                      sudo journalctl -S "$(cat "${RUNNER_TEMP}/api-race-started-at")" \
+                          --no-pager -o short-iso -n 300
                   fi
                   kill "$(cat "${RUNNER_TEMP}/api-race-vmstat.pid")" \
                       "$(cat "${RUNNER_TEMP}/api-race-disks.pid")"

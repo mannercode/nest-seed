@@ -88,7 +88,7 @@ SETUP() {
     fi
 }
 
-shopt -s nullglob dotglob
+shopt -s nullglob
 specs=(specs/*.spec)
 if ((${#specs[@]} == 0)); then
     echo '실행할 .spec 파일이 없습니다.' >&2

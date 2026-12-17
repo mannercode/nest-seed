@@ -80,7 +80,7 @@ test(
                 'interruptible step did not start'
             )
 
-            execFileSync('docker', ['kill', '--signal', 'SIGKILL', restateContainerId], {
+            execFileSync('docker', ['kill', '-s', 'SIGKILL', restateContainerId], {
                 stdio: 'inherit'
             })
             restateStopped = true
@@ -192,12 +192,7 @@ function findRestateContainer() {
 
     const service = execFileSync(
         'docker',
-        [
-            'inspect',
-            '--format',
-            '{{index .Config.Labels "com.docker.compose.service"}}',
-            containerId
-        ],
+        ['inspect', '-f', '{{index .Config.Labels "com.docker.compose.service"}}', containerId],
         { encoding: 'utf8' }
     ).trim()
     assert.equal(service, 'restate', 'refusing to restart a container other than Restate')

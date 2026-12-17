@@ -7,5 +7,5 @@ PLAYWRIGHT_VERSION=$(node -p "require('@playwright/test/package.json').version")
 export PLAYWRIGHT_VERSION
 
 compose=(docker compose -f "${WORKSPACE_ROOT:?}/apps/api/compose.yml" -f "$PWD/compose.e2e.yml")
-trap '"${compose[@]}" down --rmi local --timeout 0 web api || exit 1' EXIT
-"${compose[@]}" run --rm --build --user "$(id -u):$(id -g)" e2e "$@"
+trap '"${compose[@]}" down -t 0 --rmi local web api || exit 1' EXIT
+"${compose[@]}" run --rm --build -u "$(id -u):$(id -g)" e2e "$@"

@@ -37,7 +37,7 @@ async function dockerReplicas() {
 async function inspectHealth(containerId) {
     const { stdout } = await execFileAsync('docker', [
         'inspect',
-        '--format',
+        '-f',
         '{{.State.Health.Status}}',
         containerId
     ])

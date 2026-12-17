@@ -1,13 +1,13 @@
-const shell = ['shfmt -w', 'shellcheck --severity=warning -ax']
+const shell = ['shfmt -w', 'shellcheck -S warning -ax']
 
 module.exports = {
-    '*.{cjs,js,mjs,mts,ts,tsx}': ['oxlint --fix', 'prettier --write'],
-    '*.{json,md,yml,yaml}': ['prettier --write'],
+    '*.{cjs,js,mjs,mts,ts,tsx}': ['oxlint --fix', 'prettier -w'],
+    '*.{json,md,yml,yaml}': ['prettier -w'],
     '*.sh': shell,
     '.husky/*': shell,
-    'apps/api/api-docs/specs/*.spec': ['shfmt -w', 'shellcheck --shell=bash --severity=warning'],
+    'apps/api/api-docs/specs/*.spec': ['shfmt -w', 'shellcheck -s bash -S warning'],
     'apps/api/api-docs/common.fixture': [
         'shfmt -w',
-        () => 'shellcheck --severity=warning -ax apps/api/api-docs/run.sh'
+        () => 'shellcheck -S warning -ax apps/api/api-docs/run.sh'
     ]
 }

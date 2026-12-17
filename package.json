@@ -8,21 +8,21 @@
     },
     "scripts": {
         "prepare": "husky",
-        "dev": "run-p --race dev:**",
+        "dev": "run-p -r dev:**",
         "dev:api": "pnpm -C apps/api dev",
         "dev:web": "pnpm -C apps/web dev",
         "apps:up": "pnpm -C apps/api api:up && pnpm -C apps/web run up",
         "apps:down": "pnpm -C apps/web down && pnpm -C apps/api api:down",
-        "build:libs": "pnpm --filter './libs/**' build",
+        "build:libs": "pnpm -F './libs/**' build",
         "pretest": "pnpm build:libs",
         "test": "pnpm -r --workspace-concurrency=1 --if-present test",
         "prelint": "pnpm build:libs",
         "lint": "run-p lint:**",
         "lint:workspaces": "pnpm -r --if-present lint",
-        "lint:format": "prettier --check .",
+        "lint:format": "prettier -c .",
         "lint:code": "oxlint .",
         "lint:md": "docker run --rm -v \"${WORKSPACE_ROOT:?}:/workspace\" lycheeverse/lychee --offline --include-fragments --hidden --extensions=md /workspace",
-        "lint:shell": "set -o pipefail && git ls-files -z -- '*.sh' '.husky/*' | xargs -0 bash -c 'shfmt -d -- \"$@\" && shellcheck --severity=warning -ax -- \"$@\"' --"
+        "lint:shell": "set -o pipefail && git ls-files -z -- '*.sh' '.husky/*' | xargs -0 bash -c 'shfmt -d -- \"$@\" && shellcheck -S warning -ax -- \"$@\"' --"
     },
     "devDependencies": {
         "@aws-sdk/client-s3": "3.1189.0",

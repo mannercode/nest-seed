@@ -36,8 +36,8 @@
 - 자원을 만든 쪽이 종료와 정리까지 책임진다. 정리 대상은 자신이 만든 자원으로 한정한다.
 
     > ```sh
-    > trap '"${compose[@]}" down --rmi local --timeout 0 web api || exit 1' EXIT
-    > "${compose[@]}" run --rm --build --user "$(id -u):$(id -g)" e2e "$@"
+    > trap '"${compose[@]}" down -t 0 --rmi local web api || exit 1' EXIT
+    > "${compose[@]}" run --rm --build -u "$(id -u):$(id -g)" e2e "$@"
     > ```
     >
     > [웹 E2E 실행기](apps/web/tests/run-e2e.sh)는 검사에 실패해도 검사에 사용한 컨테이너를 정리한다.
