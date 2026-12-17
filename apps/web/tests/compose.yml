@@ -1,3 +1,8 @@
+name: ${COMPOSE_PROJ_NAME:?}-web
+
+include:
+    - ../compose.yml
+
 services:
     web:
         environment:
