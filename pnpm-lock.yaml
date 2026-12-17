@@ -271,8 +271,8 @@ importers:
         specifier: 1.97.0
         version: 1.97.0
       prettier:
-        specifier: 3.10.1
-        version: 3.10.1
+        specifier: 3.10.3
+        version: 3.10.3
       reflect-metadata:
         specifier: 0.2.2
         version: 0.2.2
@@ -366,10 +366,10 @@ importers:
         version: link:../../tools
       '@nestjs/cli':
         specifier: 12.0.15
-        version: 12.0.15(@rspack/core@2.3.7(@swc/helpers@0.5.24))(@types/node@26.6.12)(fork-ts-checker-webpack-plugin@9.2.4(typescript@6.0.3)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.6(@types/node@26.6.12))(uglify-js@3.19.3)))(prettier@3.10.1)(ts-loader@9.6.2(typescript@6.0.3)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.6(@types/node@26.6.12))(uglify-js@3.19.3)))(tsconfig-paths-webpack-plugin@4.2.0)(webpack-node-externals@3.0.0)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.6(@types/node@26.6.12))(uglify-js@3.19.3))
+        version: 12.0.15(@rspack/core@2.3.7(@swc/helpers@0.5.24))(@types/node@26.6.12)(fork-ts-checker-webpack-plugin@9.2.4(typescript@6.0.3)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.6(@types/node@26.6.12))(uglify-js@3.19.3)))(prettier@3.10.3)(ts-loader@9.6.2(typescript@6.0.3)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.6(@types/node@26.6.12))(uglify-js@3.19.3)))(tsconfig-paths-webpack-plugin@4.2.0)(webpack-node-externals@3.0.0)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.6(@types/node@26.6.12))(uglify-js@3.19.3))
       '@nestjs/schematics':
         specifier: 12.0.17
-        version: 12.0.17(chokidar@5.0.0)(prettier@3.10.1)(typescript@6.0.3)
+        version: 12.0.17(chokidar@5.0.0)(prettier@3.10.3)(typescript@6.0.3)
       '@nestjs/testing':
         specifier: 12.6.3
         version: 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.6.3)(@nestjs/platform-express@12.6.3)
@@ -4377,8 +4377,8 @@ packages:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
 
-  prettier@3.10.1:
-    resolution: {integrity: sha512-70vp3ZUYoPlFbF9uiTdXHUUCGEIp7d4+6p+8DYbkm2jP7x/3i/paXVF6dopSI3zd/CEitrZN1rc4i85xWmmXlg==}
+  prettier@3.10.3:
+    resolution: {integrity: sha512-BTnIlluKDaNehpeqxmLdnGWzqQymkp9A7bk0oPcKBeXaTGreVa0Kc/Wmu/T1baKNCbxvDPBVCaRP4ZGCfL16QA==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -6043,13 +6043,13 @@ snapshots:
       '@nats-io/nkeys': 2.1.0
       '@nats-io/nuid': 3.1.0
 
-  '@nestjs/cli@12.0.15(@rspack/core@2.3.7(@swc/helpers@0.5.24))(@types/node@26.6.12)(fork-ts-checker-webpack-plugin@9.2.4(typescript@6.0.3)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.6(@types/node@26.6.12))(uglify-js@3.19.3)))(prettier@3.10.1)(ts-loader@9.6.2(typescript@6.0.3)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.6(@types/node@26.6.12))(uglify-js@3.19.3)))(tsconfig-paths-webpack-plugin@4.2.0)(webpack-node-externals@3.0.0)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.6(@types/node@26.6.12))(uglify-js@3.19.3))':
+  '@nestjs/cli@12.0.15(@rspack/core@2.3.7(@swc/helpers@0.5.24))(@types/node@26.6.12)(fork-ts-checker-webpack-plugin@9.2.4(typescript@6.0.3)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.6(@types/node@26.6.12))(uglify-js@3.19.3)))(prettier@3.10.3)(ts-loader@9.6.2(typescript@6.0.3)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.6(@types/node@26.6.12))(uglify-js@3.19.3)))(tsconfig-paths-webpack-plugin@4.2.0)(webpack-node-externals@3.0.0)(webpack@5.113.0(lightningcss@1.33.0)(postcss@8.5.33)(sharp@0.35.6(@types/node@26.6.12))(uglify-js@3.19.3))':
     dependencies:
       '@angular-devkit/core': 22.2.7(chokidar@5.0.0)
       '@angular-devkit/schematics': 22.2.7(chokidar@5.0.0)
       '@angular-devkit/schematics-cli': 22.2.7(@types/node@26.6.12)(chokidar@5.0.0)
       '@inquirer/prompts': 8.7.5(@types/node@26.6.12)
-      '@nestjs/schematics': 12.0.17(chokidar@5.0.0)(prettier@3.10.1)(typescript@6.0.3)
+      '@nestjs/schematics': 12.0.17(chokidar@5.0.0)(prettier@3.10.3)(typescript@6.0.3)
       ansis: 4.5.0
       chokidar: 5.0.0
       cli-table3: 0.6.5
@@ -6131,7 +6131,7 @@ snapshots:
       '@nestjs/core': 12.6.3(@nestjs/common@12.6.3(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/platform-express@12.6.3)(reflect-metadata@0.2.2)(rxjs@7.8.2)
       cron: 4.4.0
 
-  '@nestjs/schematics@12.0.17(chokidar@5.0.0)(prettier@3.10.1)(typescript@6.0.3)':
+  '@nestjs/schematics@12.0.17(chokidar@5.0.0)(prettier@3.10.3)(typescript@6.0.3)':
     dependencies:
       '@angular-devkit/core': 22.2.7(chokidar@5.0.0)
       '@angular-devkit/schematics': 22.2.7(chokidar@5.0.0)
@@ -6140,7 +6140,7 @@ snapshots:
       pluralize: 8.0.0
       typescript: 6.0.3
     optionalDependencies:
-      prettier: 3.10.1
+      prettier: 3.10.3
     transitivePeerDependencies:
       - chokidar
 
@@ -8829,7 +8829,7 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier@3.10.1: {}
+  prettier@3.10.3: {}
 
   process-nextick-args@2.0.1: {}
 
