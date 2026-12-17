@@ -4,8 +4,8 @@ NestJS 백엔드 프로젝트를 시작하기 위한 템플릿이다. Next.js �
 
 ## 시작하기
 
-> **[Dev Container](.devcontainer/devcontainer.json)를 시작할 때마다 [해당 Compose 프로젝트](#환경-설정)의 개발 데이터가 삭제된다.**
-> 컨테이너는 Docker 호스트의 Codex(`~/.codex`)와 GitHub CLI(`~/.config/gh`) 디렉터리를 공유한다. 두 경로에 저장된 인증 정보도 공유된다.
+> **[Dev Container](.devcontainer/devcontainer.json)를 시작할 때마다 [이 프로젝트](#환경-설정)의 개발 데이터가 모두 초기화된다.**
+> Docker 호스트와 컨테이너는 인증 정보가 담긴 Codex(`~/.codex`)와 GitHub CLI(`~/.config/gh`) 폴더를 공유한다.
 
 VS Code Remote SSH로 Docker 호스트의 저장소를 열고 `Reopen in Container`를 실행한다. 인프라가 준비되면 저장소 루트에서 API와 웹을 함께 시작한다.
 
