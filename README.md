@@ -58,16 +58,18 @@ Dev Container의 저장소 루트에서 같은 환경을 쓰는 검사는 한 �
 - API 문서 예제, 웹 E2E, 경합 테스트와 벤치마크가 만든 계정과 파일은 개발 DB와 S3 버킷에 남을 수 있다.
 - [Restate 복구 검사](apps/api/infra/tests/restate-journal-recovery.test.js)는 개발용 Restate를 강제 종료하고 재시작하므로 개발 서버의 작업 처리가 일시적으로 중단될 수 있다.
 
-| 대상                                   | 명령                                       |
-| -------------------------------------- | ------------------------------------------ |
-| 전체 lint와 테스트 (CI)                | `pnpm lint && pnpm test`                   |
-| 셸 스크립트와 Git 훅 검사              | `pnpm lint:shell`                          |
-| API 요청 예제와 공통 준비 코드 검사    | `pnpm -C apps/api lint:api-docs`           |
-| API 통합 테스트·문서 예제·Restate 복구 | `pnpm build:libs && pnpm -C apps/api test` |
-| API 문서의 전체 curl 예제              | `pnpm -C apps/api test:api-docs`           |
-| 웹 브라우저 E2E                        | `pnpm -C apps/web test`                    |
-| 복제본 동시 가입 검증                  | `pnpm -C apps/api race user-signup-race`   |
-| 사용자 API 처리량과 지연 시간 측정     | `pnpm -C apps/api benchmark`               |
+[API](apps/api/package.json)에서 `dev`, `build`, `lint`, `test`를 실행하면 필요한 라이브러리를 자동으로 빌드한다. 빌드 결과가 최신이면 그대로 사용한다.
+
+| 대상                                   | 명령                                     |
+| -------------------------------------- | ---------------------------------------- |
+| 전체 lint와 테스트 (CI)                | `pnpm lint && pnpm test`                 |
+| 셸 스크립트와 Git 훅 검사              | `pnpm lint:shell`                        |
+| API 요청 예제와 공통 준비 코드 검사    | `pnpm -C apps/api lint:api-docs`         |
+| API 통합 테스트·문서 예제·Restate 복구 | `pnpm -C apps/api test`                  |
+| API 문서의 전체 curl 예제              | `pnpm -C apps/api test:api-docs`         |
+| 웹 브라우저 E2E                        | `pnpm -C apps/web test`                  |
+| 복제본 동시 가입 검증                  | `pnpm -C apps/api race user-signup-race` |
+| 사용자 API 처리량과 지연 시간 측정     | `pnpm -C apps/api benchmark`             |
 
 웹 E2E가 실패하면 로그를 확인할 수 있도록 컨테이너를 남긴다. 통과하면 [테스트 실행기](apps/web/tests/run.sh)가 같은 Compose 프로젝트의 API·웹 서버 컨테이너와 종료된 E2E 컨테이너를 모두 삭제한다.
 
