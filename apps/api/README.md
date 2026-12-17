@@ -67,3 +67,12 @@ Dev Container의 저장소 루트에서 실행 중인 API에 [예제 요청](api
 
 - 개발 서버 — `bash apps/api/api-docs/run.sh`
 - [API 컨테이너](../../README.md#빌드한-앱-실행) — `bash apps/api/api-docs/run.sh "http://api:${API_PORT:?}"`
+
+### 경합 테스트와 벤치마크
+
+Dev Container의 저장소 루트에서 필요한 검사를 따로 실행한다.
+
+- [경합 테스트](tests/race/run.sh) — `pnpm -C apps/api race user-signup-race`로 동시 가입을 검증한다. 시나리오 이름을 생략하면 목록이 표시된다.
+- [벤치마크](tests/benchmark/run.sh) — `pnpm -C apps/api benchmark`로 사용자 API의 처리량과 지연 시간을 측정한다.
+
+두 검사 모두 호스트 포트를 열지 않고 [Compose 네트워크](tests/compose.yml) 안에서 `http://nginx`로 요청한다. [복제본 앞의 Nginx](tests/nginx.conf)는 API의 `HTTP_REQUEST_PAYLOAD_LIMIT`와 별개로 요청 본문을 1 MiB로 제한한다.
