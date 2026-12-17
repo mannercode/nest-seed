@@ -59,7 +59,7 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 [Vitest 통합 테스트](src/__tests__/helpers/create-app-test-context.ts)는 실제 인프라에서 워커별로 DB와 S3 버킷을, 테스트별로 `PROJECT_ID`를 분리한다. 개발 DB·버킷·프로젝트 ID가 [테스트 정리 범위](src/__tests__/helpers/resources.ts)와 겹치면 [실행을 중단한다](vitest.global.ts).
 
-[검사 명령과 주의사항](../../README.md#실행과-검증) · [테스트 작성 규칙과 예제](../../AGENTS.md#테스트는-한-행동의-결과를-검증한다)
+[검사 명령과 주의사항](../../README.md#실행과-검증) · [테스트 작성 규칙](../../AGENTS.md#테스트는-한-행동의-결과를-검증한다)
 
 ### 실행 가능한 API 문서
 
