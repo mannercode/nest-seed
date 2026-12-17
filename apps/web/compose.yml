@@ -12,8 +12,7 @@ services:
             PORT: ${WEB_PORT:?}
         logging: { driver: json-file, options: { max-size: '1m', max-file: '1' } }
         healthcheck:
-            test: >-
-                node -e "process.exit((await fetch('http://localhost:' + process.env.PORT)).ok ? 0 : 1)"
+            test: node -e "process.exit((await fetch('http://localhost:'+process.env.PORT)).ok?0:1)"
             interval: 2s
             timeout: 5s
             retries: 60
