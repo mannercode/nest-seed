@@ -118,7 +118,7 @@ function requireStatus(response, expected, path) {
 }
 
 export function setup() {
-    // k6는 겹치지 않는 시나리오에 VU를 재배치한다. 각 전역 VU ID마다 압축 비교용과 수정 가능한 계정을 준비한다.
+    // k6가 가상 사용자를 재사용하므로 압축 비교용 계정과 수정용 계정을 분리한다.
     const maxVus = Math.max(...CASES.map(({ readVus, writeVus }) => readVus + writeVus))
     const runId = randomHex()
     const accounts = Array.from({ length: maxVus * 2 }, (_, index) => ({

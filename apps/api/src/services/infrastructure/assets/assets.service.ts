@@ -113,8 +113,7 @@ export class AssetsService {
         { owner }: FinalizeAssetDto,
         transaction?: TransactionContext
     ): Promise<void> {
-        // 만료 판정과 소유 부여를 조건부 원자 갱신 하나로 처리한다.
-        // 시각을 먼저 검사하고 나중에 소유를 쓰면, 그 틈에 정리 cron이 같은 자산의 S3 객체를 지울 수 있다.
+        // 만료 확인과 소유권 부여를 나누면 그사이 정리 작업이 S3 객체를 지울 수 있다.
         const updatedAsset = await this.repository.assignOwner(
             assetId,
             owner,

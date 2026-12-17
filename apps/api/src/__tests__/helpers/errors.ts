@@ -1,4 +1,3 @@
-// HTTP 클라이언트가 받는 오류의 코드·본문이 바뀌면 통합 테스트에서 드러나야 한다.
 export const expectedErrors = {
     unauthorized: { code: 'ERR_AUTH_UNAUTHORIZED', message: 'Unauthorized' },
     refreshTokenInvalid: {

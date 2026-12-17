@@ -28,7 +28,6 @@ function parseOrderBy(value: unknown): null | OrderBy | undefined {
     }
 
     if (typeof value === 'object') {
-        // 객체로 전달된 정렬 조건도 필드 이름과 방향을 검증한다.
         const { direction, name } = value as Partial<OrderBy>
         if (
             Array.isArray(value) ||

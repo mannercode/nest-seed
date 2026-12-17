@@ -127,7 +127,6 @@ export class DateUtil {
         return Temporal.Instant.fromEpochMilliseconds(Temporal.Now.instant().epochMilliseconds)
     }
 
-    /** MongoDB·JWT·AWS SDK 등 외부 API가 Date 객체를 요구할 때 Instant를 변환한다. */
     static toDate(instant: Temporal.Instant): Date {
         return new Date(instant.epochMilliseconds)
     }

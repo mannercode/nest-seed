@@ -396,9 +396,7 @@ describe('UserAuthentication', () => {
                         Authorization: `Bearer ${authTokens.refreshToken}`
                     }
 
-                    // 두 토큰은 iss/aud가 같아 secret 분리만이 방벽이다 — 이 검증이 무너지면
-                    // 수명이 긴 리프레시 토큰이 로그아웃으로도 회수되지 않는 액세스 토큰으로 동작한다.
-
+                    // 두 토큰은 발급자와 대상이 같아 서명 키로 구분한다.
                     await fix.httpClient
                         .get('/users/me')
                         .headers(refreshTokenHeaders)

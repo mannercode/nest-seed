@@ -14,7 +14,7 @@
         "noUnusedLocals": true,
         "noUnusedParameters": true,
         "noUncheckedIndexedAccess": true,
-        // Rspack의 transpileOnly처럼 파일별로 변환해도 안전한 import/type 경계를 타입 검사에서 보장한다.
+        // Rspack과 Vitest는 TypeScript 파일을 하나씩 변환한다.
         "isolatedModules": true,
         "experimentalDecorators": true,
         "emitDecoratorMetadata": true,

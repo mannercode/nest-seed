@@ -80,8 +80,7 @@ export class JwtAuthService {
         await validateSession?.(userId, payload)
         const tokens = await this.createTokens(omit(payload, ['sessionId']), sessionId)
 
-        // 새 토큰을 준비한 뒤 현재 해시와 원자 교체한다. 로그아웃이 먼저 세션을 지웠으면
-        // 교체에 실패하므로, 폐기 표시나 유예 타이머 없이도 세션이 되살아나지 않는다.
+        // 로그아웃한 세션이 되살아나지 않도록 해시 확인과 교체를 한 번에 처리한다.
         const keys = userSessionKeys(this.prefix, userId)
         const result = await this.redis.eval(
             ROTATE_SESSION_SCRIPT,

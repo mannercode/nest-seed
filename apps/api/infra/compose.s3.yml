@@ -20,7 +20,7 @@ services:
             default:
                 aliases: ['${S3_BUCKET:?}.s3']
         healthcheck:
-            # VersityGW health endpoint는 GET만 받으므로 wget의 HEAD 기반 --spider를 쓰지 않는다.
+            # VersityGW 상태 검사는 GET만 받는다.
             test: 'wget -q -O /dev/null http://localhost:7070/_/health'
 
     s3-setup:

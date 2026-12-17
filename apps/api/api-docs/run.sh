@@ -106,9 +106,9 @@ FAILED_SETUPS=0
 
 for spec in "${specs[@]}"; do
     printf '\n%s\n' "$spec"
-    # 명령 치환을 || 로 감싸면 파일 안에서도 errexit가 꺼지므로 부모에서만 종료 코드를 받는다.
+    # 명령 치환에 ||를 붙이면 .spec 안에서도 set -e가 무시된다.
     set +e
-    # 예제 출력은 원래 표준 출력(3)으로 보내고, 통과할 때마다 점 하나를 집계용 출력(4)에 남긴다.
+    # 3번은 예제 출력용, 4번은 통과 건수 집계용이다.
     passes=$(
         set -e
         # shellcheck disable=SC1090 # spec 파일을 목록에서 받아 동적으로 source한다

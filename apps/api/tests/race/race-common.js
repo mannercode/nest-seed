@@ -61,9 +61,7 @@ function secureRandomIndex(length) {
 }
 
 /**
- * HTTP 요청 하나를 보내고 응답을 정규화해 돌려준다.
- *
- * @param {string} method HTTP 메서드 (GET, POST, ...)
+ * @param {string} method
  * @param {string} path 상대 경로(쿼리 포함 가능). SERVER_URL과 합쳐 절대 URL이 된다.
  * @param {object} [opts]
  * @param {*}      [opts.body] 객체면 JSON으로 직렬화돼 application/json으로 보낸다. undefined면 body 없이 보낸다.

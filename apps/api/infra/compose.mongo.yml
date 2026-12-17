@@ -1,10 +1,7 @@
 x-mongo-base: &mongo-base
     extends: { file: ./compose.common.yml, service: common-options }
     image: ${MONGO_IMAGE}
-    # 테스트 데이터가 많으면 MongoDB 메모리 캐시가 부족해 조회가 느려진다.
-    # 데이터를 메모리에 더 오래 둘 수 있도록 컨테이너와 캐시 용량을 늘린다.
     deploy: { resources: { limits: { memory: 2g } } }
-    # MongoDB 복제 묶음을 만들고 테스트를 동시에 돌릴 때 열 수 있는 파일 수가 부족하지 않도록 한도를 넉넉하게 둔다.
     ulimits: { nofile: { soft: 65536, hard: 65536 } }
     # 개발 및 테스트용 MongoDB 복제 묶음(Replica Set)이다.
     # 운영용 보안 설정보다는 테스트 속도와 설정 단순성을 우선한다.
@@ -33,8 +30,7 @@ services:
             }
         command: |
             sh -euc '
-                # `rs.initiate`에 등록한 host는 드라이버가 이후 Replica Set 멤버를 찾아갈 때 그대로 사용한다.
-                # devcontainer도 같은 compose 네트워크에 있으므로 서비스 이름(mongo1/mongo2/mongo3)을 등록한다.
+                # Dev Container의 드라이버도 등록된 주소로 접속하므로 Compose 서비스 이름을 쓴다.
                 seed="mongodb://mongo1:27017"
                 url="$$seed/?directConnection=true"
 
@@ -52,9 +48,8 @@ services:
                     }
                 "
 
-                # `rs.initiate`를 mongo1에 보냈어도 첫 선출은 mongo2/3가 이길 수 있다.
-                # PRIMARY 하나만 생긴 시점에는 나머지가 STARTUP/RECOVERING이라 곧바로 시작한 majority write가 타임아웃 날 수 있다.
-                # PRIMARY 1대와 SECONDARY 2대가 모두 준비된 뒤 실제 majority write까지 성공해야 setup을 끝낸다.
+                # mongo1이 PRIMARY가 된다는 보장은 없다.
+                # 선출 직후에는 복제가 준비되지 않아 majority 쓰기에서 타임아웃이 날 수 있다.
                 i=0
                 until mongosh "$$url" --quiet --eval "
                     const members = rs.status().members

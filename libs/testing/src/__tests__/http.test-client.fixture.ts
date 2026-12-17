@@ -31,7 +31,6 @@ class HttpTestClientController {
     private rawEventData: RawEvents
 
     setRawEvents(events: RawEvents) {
-        // 응답할 테스트 데이터는 HTTP 요청이 아니라 fixture에서 설정한다.
         this.rawEventData = events
     }
 
@@ -83,8 +82,7 @@ class HttpTestClientController {
         this.pendingEvents.next({ data: { status: 'succeeded' } })
     }
 
-    // 64비트 정수가 원본 JSON으로 그대로 전달되도록 직접 응답을 작성한다.
-    // note는 문자열 리터럴 안의 숫자가 변형되지 않는지 검증하는 용도다.
+    // 64비트 정수의 정밀도를 잃지 않도록 JSON을 직접 쓴다.
     @Get('big-int')
     @Header('Content-Type', 'application/json')
     getBigInt(@Res() res: Response) {

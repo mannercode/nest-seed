@@ -67,7 +67,7 @@ export function createTypeScriptTransform(tsconfigPath) {
     }
 }
 
-// 단일 파일 emit이 타입 존재 여부를 몰라 추가한 metadata fallback만 coverage에서 제외한다.
+// TypeScript가 데코레이터 메타데이터에 추가한 분기만 커버리지에서 제외한다.
 function ignoreGeneratedDecoratorMetadataFallbacks(context) {
     const visit = (node) => {
         const visited = ts.visitEachChild(node, visit, context)

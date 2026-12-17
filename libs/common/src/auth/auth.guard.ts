@@ -18,11 +18,7 @@ export type AuthGuardOptions = {
     bearer: BearerAuthOptions
     /** true이면 `Authorization` 헤더가 없을 때도 통과시키고 `req.user`를 null로 둔다. */
     optional?: boolean
-    /**
-     * 인증 실패 시 `UnauthorizedException`에 담을 응답 본문이다.
-     * 미지정 시 NestJS 기본 응답을 사용한다(`{ statusCode: 401, message: 'Unauthorized' }`).
-     * 앱마다 통일된 에러 코드(`ERR_AUTH_UNAUTHORIZED` 등)를 쓰려면 여기에 지정한다.
-     */
+    /** 인증 실패 시 사용할 401 응답 본문. 생략하면 Nest 기본 응답을 쓴다. */
     errorBody?: string | object
 }
 

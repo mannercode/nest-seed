@@ -51,7 +51,7 @@ export class TimeUtil {
         const timeTokenRegex = /(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(ms|s|m|h|d)/g
         let totalMilliseconds = 0
 
-        // fromMs는 큰 단위부터 출력한다. 역순으로 더해 작은 값이 큰 값에 더해질 때마다 반올림되는 것을 줄인다.
+        // 반올림 오차를 줄이려고 fromMs의 출력을 작은 단위부터 더한다.
         for (const [, amount, unit] of Array.from(
             timeExpression.matchAll(timeTokenRegex)
         ).reverse()) {

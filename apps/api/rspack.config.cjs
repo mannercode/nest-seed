@@ -1,5 +1,3 @@
-// Nest CLI의 기본 Rspack 규칙은 builtin:swc-loader를 사용한다.
-// 이 프로젝트는 TypeScript compiler가 decorator metadata를 생성하도록 TS 규칙을 통째로 교체한다.
 const path = require('node:path')
 
 module.exports = (options) => {
@@ -7,6 +5,7 @@ module.exports = (options) => {
     const entryDir = path.dirname(options.entry)
     const appDir = __dirname
     const tsconfigPath = path.resolve(appDir, 'tsconfig.build.json')
+    // Nest가 주입할 생성자 매개변수의 타입을 기록하려고 TypeScript를 쓴다.
     const typescriptRule = options.module.rules.find((rule) =>
         rule.use?.some((loader) => loader.loader === 'builtin:swc-loader')
     )
@@ -27,9 +26,7 @@ module.exports = (options) => {
                                   loader: require.resolve('ts-loader'),
                                   options: {
                                       configFile: tsconfigPath,
-                                      // transpileOnly의 TypeScript isolated transform은 NodeNext의 package type을
-                                      // 읽지 못한다. 번들러 경로만 ESM emit을 명시하고
-                                      // 전체 NodeNext 타입 검사는 Nest의 checker에 남겨 둔다.
+                                      // transpileOnly에서 NodeNext를 쓰면 import가 require로 바뀐다.
                                       compilerOptions: {
                                           module: 'ESNext',
                                           moduleResolution: 'Bundler'
@@ -48,8 +45,7 @@ module.exports = (options) => {
             path: path.resolve(appDir, '_output/dist'),
             filename: '[name].js'
         },
-        // 번들이 단일 파일이라 소스맵이 없으면 운영 에러 스택이 index.js의 수만 번째 줄로 찍힌다.
-        // node --enable-source-maps(Dockerfile CMD)가 이 맵을 읽어 TS 소스 위치로 되돌린다.
+        // Dockerfile의 --enable-source-maps가 이 소스맵을 사용한다.
         devtool: 'source-map'
     }
 }

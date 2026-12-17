@@ -55,7 +55,6 @@ services:
                     redis-cli -e -h "$${endpoint%:*}" -p "$${endpoint##*:}" cluster "$$@"
                 }
 
-                # 세 노드 모두 슬롯이 비어 있을 때만 새 클러스터를 만든다.
                 fresh=true
                 for node do
                     info=$$(cluster "$$node" info)

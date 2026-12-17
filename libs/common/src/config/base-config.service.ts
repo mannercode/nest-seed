@@ -35,7 +35,7 @@ export abstract class BaseConfigService {
             })
         }
 
-        // Number('')는 0이라 빈 문자열이 조용히 0으로 통과한다. 명시적으로 거절한다.
+        // Number()는 빈 문자열과 공백만 있는 문자열도 0으로 변환한다.
         if (
             (typeof value !== 'number' && typeof value !== 'string') ||
             (typeof value === 'string' && value.trim().length === 0)

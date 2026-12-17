@@ -9,7 +9,7 @@ services:
         environment:
             PROJECT_ID: ${PROJECT_ID:?}-replicas
             RESTATE_DEPLOYMENT_URI: http://replica-nginx:${NGINX_RESTATE_PORT:?}
-            # 비밀번호 해싱과 파일 작업이 같은 작업 스레드를 사용하므로 동시 요청을 위해 16개로 늘린다.
+            # 비밀번호 해싱과 파일 작업이 같은 스레드 풀을 쓴다.
             UV_THREADPOOL_SIZE: '16'
         deploy: { replicas: 4 }
 

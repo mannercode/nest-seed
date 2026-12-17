@@ -73,7 +73,7 @@ docker compose up -d --build --wait nginx
 echo "=== $scenario ==="
 SERVER_URL=http://nginx node --test --test-reporter=spec "$scenarioPath" || {
     status=$?
-    # 일부 진단이 실패해도 나머지 로그를 수집하고 테스트 종료 코드를 반환한다.
+    # 일부 진단이 실패해도 나머지 로그를 수집한다.
     set +e
     dump_diagnostics
     exit "$status"

@@ -2,7 +2,6 @@ services:
     nats:
         extends: { file: ./compose.common.yml, service: common-options }
         image: $NATS_IMAGE
-        # JetStream 상태는 named volume에 둬 컨테이너 재시작 후에도 유지한다.
         command: >
             --name nats
             -js

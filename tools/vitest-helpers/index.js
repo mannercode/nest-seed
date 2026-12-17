@@ -226,8 +226,7 @@ function assertScopedRedisKeyPattern(keyPattern, redisKeyScope) {
 async function redisWriteTargets(redis) {
     if (typeof redis.nodes !== 'function') return [redis]
 
-    // Redis Cluster 연결 직후에는 nodes()가 빈 배열을 반환할 수 있다.
-    // 삭제할 노드를 하나도 찾지 못한 채 정리를 끝내지 않도록 ready를 기다린다.
+    // Redis Cluster가 ready 상태가 되기 전에는 nodes()가 빈 배열을 반환할 수 있다.
     if (redis.status !== 'ready') {
         await once(redis, 'ready')
     }

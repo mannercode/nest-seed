@@ -24,8 +24,8 @@ const DEADLINE_MS = readPositiveInt('SSE_DEADLINE_MS', 300_000)
  * `/event-demo/event-stream` SSE 연결 하나를 열고, 도착하는 이벤트를 파싱해 `events`에 쌓는다.
  *
  * @param {object} [opts]
- * @param {string} [opts.serverUrl] 구독할 서버의 주소.
- * @param {string} opts.accessToken 사용자 액세스 토큰.
+ * @param {string} [opts.serverUrl]
+ * @param {string} opts.accessToken
  * @param {string} [opts.label] 상태 코드·handshake 에러 진단에 붙일 식별자.
  * @param {(err:Error)=>void} opts.onFailure 준비 이후의 연결 종료와 파싱 오류를 시나리오에 전달한다.
  * @returns {{events:any[], connected:Promise<any>, close:()=>Promise<void>, getReplicaId:()=>string|undefined}}
@@ -142,8 +142,7 @@ function openEventStream(opts = {}) {
         }
         if (!req || req.closed) return
         const disconnected = new Promise((resolve) => req.once('close', resolve))
-        // SSE 응답은 끝나지 않으므로 구독을 TCP reset으로 취소한다.
-        // 매 회차 새 구독을 여는 클라이언트가 TIME_WAIT로 임시 포트를 소진하지 않게 한다.
+        // 구독을 반복할 때 TIME_WAIT로 임시 포트가 소진되지 않도록 TCP 연결을 리셋한다.
         if (res && !res.complete && !res.destroyed && res.socket && !res.socket.destroyed) {
             res.socket.resetAndDestroy()
         } else {

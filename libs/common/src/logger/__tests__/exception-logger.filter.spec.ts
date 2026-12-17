@@ -121,8 +121,7 @@ describe('HttpExceptionLoggerFilter', () => {
             const firstCall = fix.spyWarn.mock.calls[0]
             if (!firstCall) throw new Error('Logger.warn must be called')
             const [, log] = firstCall
-            // 핸들러는 50ms 기다린 뒤 예외를 던진다. 요청 시작 시각을 기록하지 않으면 duration이 0ms가 된다.
-            // 부하가 있으면 시간이 더 길어질 수 있으므로, 타이머 오차를 감안한 최소 시간만 확인한다.
+            // 핸들러가 50ms를 기다리므로 타이머 오차를 감안해 하한만 확인한다.
             expect(parseInt(log.duration)).toBeGreaterThanOrEqual(40)
         })
 
