@@ -39,7 +39,7 @@ export type S3ObjectSummary = {
 }
 
 export type S3PresignDownloadOptions = {
-    /** 다운로드할 때 강제로 쓸 파일 이름. */
+    /** `responseContentDisposition`을 지정하지 않았을 때 쓸 다운로드 파일 이름. */
     filename?: string
     /** `Content-Disposition` 헤더를 직접 지정한다. */
     responseContentDisposition?: string

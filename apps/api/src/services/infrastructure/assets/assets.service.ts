@@ -89,7 +89,6 @@ export class AssetsService {
     }
 
     private async deleteStoredAssets(assetIds: string[]): Promise<void> {
-        // S3 삭제는 모두 시도하되 하나라도 실패하면 재시도 기준인 DB 행을 남긴다.
         const results = await Promise.allSettled(
             assetIds.map((assetId) => this.s3Service.deleteObject(assetId))
         )

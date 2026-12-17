@@ -28,8 +28,7 @@ function parseOrderBy(value: unknown): null | OrderBy | undefined {
     }
 
     if (typeof value === 'object') {
-        // RPC 경로가 넘기는 {name, direction} 객체만 허용한다.
-        // HTTP 쿼리의 `orderby[a]=b` 같은 임의 객체·배열이 그대로 통과하면 정렬 단계에서 500이 된다.
+        // 객체로 전달된 정렬 조건도 필드 이름과 방향을 검증한다.
         const { direction, name } = value as Partial<OrderBy>
         if (
             Array.isArray(value) ||

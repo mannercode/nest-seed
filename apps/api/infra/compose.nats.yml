@@ -10,7 +10,7 @@ services:
             -m 8222
         volumes:
             - nats_data:/data
-        # `?js-enabled-only=true`를 붙여 서버뿐 아니라 JetStream 초기화까지 확인한다.
+        # JetStream 활성화 여부만 확인하고 스트림 복구 상태는 검사하지 않는다.
         healthcheck:
             test: 'wget -qO- "http://localhost:8222/healthz?js-enabled-only=true" || exit 1'
 

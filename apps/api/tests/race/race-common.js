@@ -70,7 +70,7 @@ function secureRandomIndex(length) {
  * @param {object} [opts.headers] 추가/덮어쓸 헤더.
  * @param {AbortSignal} [opts.signal] 시나리오가 실패하면 진행 중인 요청도 취소한다.
  * @returns {Promise<{status:number, replicaId:string|undefined, body:any}>}
- *   body는 JSON parse 성공 시 객체, 실패 시 raw 문자열, 빈 응답이면 null이다.
+ *   body는 JSON이면 파싱한 값, 파싱에 실패하면 원문, 빈 응답이면 null이다.
  */
 function request(method, path, opts = {}) {
     const { body, headers, signal } = opts

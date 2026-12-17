@@ -2,7 +2,6 @@
     "compilerOptions": {
         "module": "nodenext",
         "moduleResolution": "nodenext",
-        // Nest CLI의 path transformer가 `#alias`를 소스 `.ts` 경로로 바꾸므로 ESM 산출물에서 `.js`로 다시 쓴다.
         "rewriteRelativeImportExtensions": true,
         "target": "ES2024",
         "lib": ["ES2024", "ESNext.Temporal"],

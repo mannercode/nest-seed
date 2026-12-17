@@ -507,7 +507,6 @@ describe('HttpTestClient', () => {
                 .body({ second: true })
                 .created()
 
-            // superagent.send는 같은 contentType이면 두 번째 호출의 객체를 병합한다.
             expect(response.body).toEqual({ first: true, second: true })
             expect(response.type).toBe('application/json')
             expect(response.text).not.toContain('<script>')

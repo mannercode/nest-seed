@@ -15,7 +15,6 @@ COPY libs/common/package.json libs/common/
 COPY libs/testing/package.json libs/testing/
 COPY tools/ tools/
 
-# install 결과는 image layer에 남고, registry fetch 재시도는 pnpm의 기본 정책에 맡긴다.
 RUN --mount=type=cache,id=nest-seed-pnpm,target=$pnpm_config_store_dir,sharing=locked \
     HUSKY=0 pnpm install --frozen-lockfile --filter './apps/api...' --filter './libs/common'
 

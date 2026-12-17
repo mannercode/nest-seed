@@ -38,7 +38,6 @@ describe('LatLong', () => {
             it('지구 둘레의 절반을 반환한다', () => {
                 const distance = LatLong.distanceInMeters(northPole, southPole)
 
-                // 극점 사이 거리는 지구 반지름 × π(약 20015km)로, 지구 둘레의 절반이다.
                 expect(distance).toBeCloseTo(Math.PI * 6_371_000, -3)
             })
         })

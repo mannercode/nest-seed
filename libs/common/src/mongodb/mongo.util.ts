@@ -52,7 +52,6 @@ export function encodeMongoValues(value: unknown): unknown {
     )
 }
 
-/** Temporal 값을 변환한 결과에만 MongoDB의 Document 타입을 적용한다. */
 export function encodeMongoDocument(value: object): Document {
     return encodeMongoValues(value) as Document
 }

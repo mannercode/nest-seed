@@ -42,8 +42,6 @@ module.exports = (options) => {
                     : rule
             )
         },
-        // Rspack native tsconfig resolver 하나만 사용한다. Nest 기본값이 함께 넣는
-        // Webpack resolver plugin은 같은 paths를 중복 해석하므로 이 경로에서는 필요 없다.
         resolve: { ...options.resolve, tsConfig: tsconfigPath, plugins: [] },
         output: {
             ...options.output,

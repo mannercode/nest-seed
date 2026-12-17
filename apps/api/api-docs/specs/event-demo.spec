@@ -14,7 +14,6 @@ TEST "메시지가 빈 문자열이면 400을 반환한다" \
     -H "Authorization: Bearer ${USER_ACCESS_TOKEN}" \
     -H 'Content-Type: application/json' -d '{ "message": "" }'
 
-# 두 터미널에서 같은 API의 SSE 수신을 확인한다.
 # 두 터미널에서 예시 주소를 실제 서버 주소로 바꾸고 USER_ACCESS_TOKEN에 같은 사용자의 accessToken을 넣는다.
 #
 # 첫 번째 터미널에서 SSE 연결을 열어 둔다.

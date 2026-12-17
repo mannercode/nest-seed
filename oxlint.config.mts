@@ -72,10 +72,6 @@ function testImportRestrictions(allowedHelperIndexes: string[] = []) {
 }
 
 export default defineConfig({
-    // ESLint에서는 검사했지만 현재 Oxlint 구성으로 대체하지 못한 안전장치다.
-    // - TypeScript 7 + oxlint-tsgolint가 필요한 promise 처리, exhaustive switch,
-    //   consistent return, 불필요한 조건·타입 단언 등의 타입 기반 검사
-    // - enum·테스트 위치 등을 제한하던 범용 AST selector와 Perfectionist식 import/export 정렬
     plugins: ['typescript', 'unicorn', 'oxc'],
     jsPlugins: ['eslint-plugin-boundaries', 'eslint-plugin-allowed-dependencies'],
     categories: { correctness: 'error' },

@@ -358,7 +358,6 @@ describe('CacheService', () => {
         })
 
         it('같은 프로세스에서 잇따라 락을 얻어도 토큰이 서로 다르다', async () => {
-            // 락을 쥔 동안 락 키에 저장된 값이 이번 획득의 토큰이다.
             const captureToken = () =>
                 fix.cacheService.withLock('job', 5_000, () => fix.cacheService.get(jobLockKey))
 
