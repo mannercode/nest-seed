@@ -28,7 +28,7 @@ flowchart TB
 - [홈 화면 조회](src/services/view/web/home/home-view.service.ts)는 계정 정보와 사진 다운로드 URL을 화면에 맞게 조합하므로 View에 둔다.
 - [업로드 완료 판정과 소유권 부여](src/services/infrastructure/assets/assets.service.ts)는 앱 정책이므로 Infrastructure가 맡고, S3 요청 서명은 여러 앱이 공유하는 [common](../../libs/README.md)이 맡는다.
 
-Gateway 컨트롤러는 [`AppModule`](src/app.module.ts)에 등록한다. 사용자 컨트롤러를 `UsersModule`에 등록하면 `Users → UserRegistration → Users` 순환 의존이 생긴다. 다른 모듈의 서비스는 공개 진입점(`index.ts`)에서 가져온다. 루트의 [`pnpm lint:code`](../../oxlint.config.mts)로 의존 방향과 비공개 모듈 접근을 검사한다.
+Gateway 컨트롤러는 [`AppModule`](src/app.module.ts)에 등록한다. 사용자 컨트롤러를 `UsersModule`에 등록하면 `Users → UserRegistration → Users` 순환 의존이 생긴다. 다른 모듈의 서비스는 공개 진입점(`index.ts`)에서 가져온다. [Oxlint](../../oxlint.config.mts)가 의존 방향과 비공개 모듈 접근을 검사한다.
 
 ### 데이터와 서비스 계약
 
@@ -63,9 +63,7 @@ HTTP 입력은 Zod 스키마로 검증하고 DTO 타입은 스키마에서 추�
 
 ### 실행 가능한 API 문서
 
-실행 중인 API에 예제를 보내려면 Dev Container의 저장소 루트에서 대상에 맞는 명령을 실행한다.
+Dev Container의 저장소 루트에서 실행 중인 API에 [예제 요청](api-docs/README.md)을 보낸다.
 
 - 개발 서버 — `bash apps/api/api-docs/run.sh`
 - [API 컨테이너](../../README.md#빌드한-앱-실행) — `bash apps/api/api-docs/run.sh "http://api:${API_PORT:?}"`
-
-다른 팀에는 [실행 방법과 결과 해석](api-docs/README.md)이 포함된 [api-docs/](api-docs/) 폴더를 통째로 전달한다.

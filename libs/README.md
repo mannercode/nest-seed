@@ -1,11 +1,9 @@
 # 공유 라이브러리
 
-- `@mannercode/common`은 MongoDB·Redis·NATS·S3·Restate 연결과 SDK 호출을 맡는다. 접속 설정과 도메인 쿼리·인덱스·이벤트 내용·워크플로 단계는 앱이 정한다. [공개 API](common/src/index.ts)
-- `@mannercode/testing`은 Nest 테스트 앱과 HTTP 클라이언트를 제공한다. 사용하는 앱의 개발 의존성에 둔다. [공개 API](testing/src/index.ts)
+- [`@mannercode/common`](common/src/index.ts)은 MongoDB·Redis·NATS·S3·Restate 연결과 SDK 호출을 맡는다. 접속 설정과 도메인 쿼리·인덱스·이벤트 내용·워크플로 단계는 앱이 정한다. [다른 모듈에서 S3 설정을 주입하는 예제](common/src/s3/__tests__/s3-object.service.spec.ts)
+- [`@mannercode/testing`](testing/src/index.ts)은 Nest 테스트 앱과 HTTP 클라이언트를 제공한다. 사용하는 앱의 개발 의존성에 둔다.
 
 다른 프로젝트에서 가져갈 때는 패키지에 선언된 peer dependency를 설치하고 앱과 테스트의 Nest 버전을 맞춘다. Nest core를 두 번 로드하면 같은 클래스도 서로 다른 DI 토큰이 될 수 있다. [common 의존성](common/package.json) · [testing 의존성](testing/package.json)
-
-연결 설정을 다른 Nest 모듈에서 가져오려면 `forRootAsync`나 `register`의 `imports`에 해당 모듈을, `inject`에 그 모듈이 export한 토큰을 넣는다. [S3 설정 주입 예제](common/src/s3/__tests__/s3-object.service.spec.ts)
 
 ## 저장소와 트랜잭션
 
