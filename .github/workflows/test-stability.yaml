@@ -40,7 +40,6 @@ jobs:
                       setup: |
                           cd apps/api
                           project="label=com.docker.compose.project=${COMPOSE_PROJ_NAME:?}"
-                          trap 'pnpm compose:clean || exit 1' EXIT
                           pnpm compose:clean
                           docker compose run --rm infra
                           services=$(docker compose ps -a --format json)

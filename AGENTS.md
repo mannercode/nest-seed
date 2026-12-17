@@ -33,28 +33,6 @@
 
 - 검토할 때는 지원하는 사용 방식에서 문제가 생기는 조건과 영향을 확인한다. 기존 동작으로 충분하면 그대로 둔다. 변경의 이득이 추가되는 의존성·실행 단계·호환성 유지 비용보다 클 때만 수정을 권하고, 원인을 해결하는 데 필요한 만큼만 고친다.
 - 역할과 실행 조건이 같은 코드·설정·명령은 이름과 표기, 배치 순서를 맞춘다. 실행 환경이나 동작에 필요한 차이는 유지한다.
-- 자원을 만든 쪽이 종료와 정리까지 책임진다. 정리 대상은 자신이 만든 자원으로 한정한다.
-
-    > ```sh
-    > trap '"${compose[@]}" down -t 0 --rmi local web api || exit 1' EXIT
-    > "${compose[@]}" run --rm --build -u "$(id -u):$(id -g)" e2e "$@"
-    > ```
-    >
-    > [웹 E2E 실행기](apps/web/tests/run-e2e.sh)는 검사에 실패해도 검사에 사용한 컨테이너를 정리한다.
-    >
-    > ```js
-    > await using setup = new AsyncDisposableStack()
-    > // ...
-    > const results = await Promise.allSettled(
-    >     definitions.map(async (container) => setup.use(await container.start()))
-    > )
-    > // ...
-    > const containers = setup.move()
-    > return () => containers.disposeAsync()
-    > ```
-    >
-    > [시작한 컨테이너를 등록하고 정리 함수를 반환하는 common의 Vitest 전역 설정](libs/common/vitest.global.cjs)
-
 - 주소·경로·ID는 정한 쪽에서 받아 쓴다. 같은 자원을 가리키는 값을 여러 곳에서 계산해야 하면 생성 함수를 공유한다.
 
     > ```ts
@@ -66,7 +44,7 @@
     > return name === event.streamName && subject === event.subjects.queued
     > ```
     >
-    > [스트림 설정](apps/api/src/services/infrastructure/event-demo/event-demo.service.ts) · [정리 대상 판별](apps/api/src/__tests__/helpers/resources.ts) · [공유하는 생성 함수](apps/api/src/services/infrastructure/event-demo/event-demo.resources.ts)
+    > [스트림 설정](apps/api/src/services/infrastructure/event-demo/event-demo.service.ts) · [테스트가 만든 스트림 판별](apps/api/src/__tests__/helpers/resources.ts) · [공유하는 생성 함수](apps/api/src/services/infrastructure/event-demo/event-demo.resources.ts)
 
 - 환경이나 서비스가 독립적으로 정하는 값은 해당 환경이나 서비스에서 얻는다.
 
@@ -210,7 +188,7 @@
 
 - 기존 사용자처럼 미리 필요한 상태는 준비 훅에서 테스트마다 새로 만든다. 같은 조건의 테스트는 훅을 공유한다. [기존 사용자의 이메일로 가입하는 테스트](apps/api/src/__tests__/core/users.spec.ts)
 - Vitest에서 준비가 다르면 `describe.each`, 호출 인자만 다르면 `it.each`로 묶을 수 있다. 실행 순서나 검증 방법이 다르면 나눈다. [비밀번호별 가입 준비](apps/api/src/__tests__/core/users.spec.ts) · [단위 변환의 입력과 결과](libs/common/src/utils/__tests__/byte.spec.ts)
-- 순서가 필요한 시나리오만 순서를 명시해 상태를 공유한다. Promise나 실제 상태로 완료를 확인하고 앱과 연결을 닫는다. TTL 만료 테스트에서는 만료 시각까지 기다릴 수 있다.
+- 순서가 필요한 시나리오만 순서를 명시해 상태를 공유한다. Promise나 실제 상태로 완료를 확인한다. TTL 만료 테스트에서는 만료 시각까지 기다릴 수 있다.
 
 ## 문서 작성과 배치
 
@@ -235,14 +213,14 @@
     > [사진 첨부 가입 설계](apps/api/README.md#어디에-책임을-둘까) · [가입 서비스](apps/api/src/services/application/user-registration/user-registration.service.ts)
 
 - 사용 순서와 성공·실패는 실행 예제로 보여 준다. API 예제 테스트는 독자에게 준 예제로 요청 순서와 HTTP 상태를 확인한다. 응답 본문·상태 변경·실패 처리는 실제 모듈과 인프라를 연결한 통합 테스트에서 검증한다. README에는 명령과 기대 결과를 쓴다. [가입 예제](apps/api/api-docs/specs/users.spec) · [API 테스트 안내](apps/api/README.md#테스트)
-- 반복하는 빌드·준비·정리는 명령에, 자동 검사할 규칙은 테스트나 설정에 둔다. 기본값·옵션·내부 호출 순서는 원본으로 연결한다. 데이터 삭제처럼 실행 전 알아야 할 영향, 호환성 제약, 호출자에게 보장하는 동작은 명시한다.
+- 반복하는 빌드와 준비 작업은 명령에, 자동 검사할 규칙은 테스트나 설정에 둔다. 기본값·옵션·내부 호출 순서는 원본으로 연결한다. 데이터 삭제처럼 실행 전 알아야 할 영향, 호환성 제약, 호출자에게 보장하는 동작은 명시한다.
 - 문서·주석·테스트 이름에는 문맥에서 알기 어려운 조건·결과·이유를 쓴다. 문장을 다듬어도 조건·보장·예외는 보존한다. 사용법·계약·제약·선택 이유가 바뀌면 설명·명령·링크도 고친다.
 
 ## 변경 검증과 커밋
 
 - 동작이나 보장이 바뀌면 해당 테스트를 고친다. 경로·의존성 변경은 기존 호출자의 디렉터리·옵션·입력으로 검증한다. import 별칭은 타입 검사·테스트·빌드한 배포본에서 모두 확인한다.
-- 전체 개발·검사 명령은 루트 package script에, 앱별 실행 명령과 Compose 설정은 해당 앱에 둔다. [루트](package.json)의 `apps:up`은 [API](apps/api/package.json)의 `api:up`과 [웹](apps/web/package.json)의 `up`을 순서대로 호출하고 `apps:down`은 역순으로 내린다. [API Compose 설정](apps/api/compose.yml)에서 인프라 초기화 조건을 정하고 서비스별 설정은 `apps/api/infra/`에 둔다. API 복제본 검증은 `apps/api/tests/`에 둔다. 각 workspace의 `dev`, `build`, `test`, `lint`는 같은 뜻으로 쓴다.
-- 짧은 실행·종료 명령은 `package.json`의 scripts에 둔다. 분기나 오류 처리로 길어지면 별도 스크립트로 분리한다.
-- Dev Container에서 이 저장소가 실행한 개발·테스트 컨테이너와 볼륨은 언제든 삭제하고 다시 만들어도 된다. 데이터 보존은 고려하지 않는다. 정리 범위는 해당 [Compose 프로젝트](README.md#환경-설정)로 한정한다.
-- API와 common의 전체 테스트는 커버리지 100%를 유지한다. 같은 환경을 쓰는 컨테이너 검사는 각 앱의 실행 명령으로 한 번에 하나씩 실행한다. 개발 서버·API Vitest·Restate 복구 검사·API 컨테이너는 인프라를 공유한다. API와 인프라는 같은 Compose 프로젝트를 쓰므로 API와 검사 종료 시에는 정리할 서비스를 지정한다. [검사 명령](README.md#실행과-검증)
+- 전체 개발·검사 명령은 [루트](package.json)에, 앱별 실행 명령과 Compose 설정은 [API](apps/api/package.json)와 [웹](apps/web/package.json)에 각각 둔다. [API Compose 설정](apps/api/compose.yml)에서 인프라 초기화 조건을 정하고 서비스별 설정은 `apps/api/infra/`에 둔다. API 복제본 검증은 `apps/api/tests/`에 둔다. 각 workspace의 `dev`, `build`, `test`, `lint`는 같은 뜻으로 쓴다.
+- 짧은 명령은 `package.json`의 scripts에 둔다. 분기나 오류 처리로 길어지면 별도 스크립트로 분리한다.
+- 개발·테스트 컨테이너와 볼륨에 대한 작업은 해당 [Compose 프로젝트](README.md#환경-설정)로 한정한다.
+- API와 common의 전체 테스트는 커버리지 100%를 유지한다. 같은 환경을 쓰는 컨테이너 검사는 각 앱의 실행 명령으로 한 번에 하나씩 실행한다. 개발 서버·API Vitest·Restate 복구 검사·API 컨테이너는 인프라를 공유한다. API와 인프라는 같은 Compose 프로젝트를 쓴다. [검사 명령](README.md#실행과-검증)
 - 변경에 맞는 검사 결과와 실행하지 못한 검사의 이유를 알린다. 검증 후 이번 변경만 로컬에 커밋하고, 원격 푸시는 요청받았을 때 한다.

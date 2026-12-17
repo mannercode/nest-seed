@@ -3,7 +3,7 @@ set -euo pipefail
 
 cd -- "$(dirname -- "$0")"
 
-# API 테스트 스택 기동, 단일 race 시나리오 실행과 정리를 한 번에 수행한다.
+# 경합 테스트가 성공하면 Nginx와 API 복제본을 내린다.
 # 사용: pnpm -C apps/api race <scenario-name>
 #  예) pnpm -C apps/api race sse-fanout-race
 
@@ -88,7 +88,6 @@ if [[ $TEST_NAME == sse-fanout-race ]]; then
     pnpm -F @mannercode/testing build
 fi
 
-trap 'docker compose down -t 0 --rmi local nginx replica-api || exit 1' EXIT
 docker compose up -d --build --wait nginx
 echo "=== $TEST_NAME ==="
 if SERVER_URL=http://nginx node --test --test-reporter=spec "$TEST_SCRIPT"; then
@@ -98,3 +97,4 @@ else
     dump_diagnostics
     exit 1
 fi
+docker compose down -t 0 --rmi local nginx replica-api

@@ -42,7 +42,7 @@ run_benchmark() {
     [[ -n "${WARMUP_MS:-}" ]] && k6_arguments+=(-e "WARMUP_MS=${WARMUP_MS}")
     k6_arguments+=(crud.js)
 
-    docker compose run --rm -w "$PWD" -u "$(id -u):$(id -g)" \
+    docker compose run -w "$PWD" -u "$(id -u):$(id -g)" \
         -e K6_WEB_DASHBOARD=true -e K6_WEB_DASHBOARD_PORT=-1 \
         -e K6_WEB_DASHBOARD_PERIOD=2s -e "K6_WEB_DASHBOARD_EXPORT=${HTML_REPORT}" \
         k6 "${k6_arguments[@]}"
@@ -51,6 +51,7 @@ run_benchmark() {
     echo "JSON: ${PWD}/${JSON_SUMMARY}"
 }
 
-trap 'docker compose down -t 0 --rmi local nginx replica-api || exit 1' EXIT
 docker compose up -d --build --wait nginx
 run_benchmark
+docker compose ps -aq --status exited k6 | xargs -r docker rm
+docker compose down -t 0 --rmi local nginx replica-api
