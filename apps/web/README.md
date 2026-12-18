@@ -37,3 +37,15 @@ pnpm -C apps/web test:monkey "$RANDOM" 50
 [Playwright 테스트](tests/monkey.ts)는 회원가입 화면에서 시작해 현재 화면에서 가능한 행동을 하나씩 고른다. 입력, 사진 선택과 취소, 연속 제출, 로그인과 로그아웃, 화면 이동 등을 섞으면서 중복 요청, 인증 상태와 화면의 불일치, 처리되지 않은 자바스크립트 예외와 HTTP 5xx 응답을 확인한다.
 
 실행 로그 첫머리에 출력된 시드와 횟수로 다시 실행하면 같은 화면 상태에서 같은 행동을 고른다. 가입 이메일은 실행마다 새로 만든다. 실패한 단계는 행동 로그와 `apps/web/tests/_output/test-results/` 아래의 `trace.zip`에서 확인한다.
+
+## Playwright UI
+
+Dev Container의 저장소 루트에서 [몽키 테스트](#몽키-테스트) 명령 끝에 `--ui`를 붙인다. 일반 웹 E2E는 `pnpm -C apps/web test --ui`로 연다.
+
+```bash
+pnpm -C apps/web test:monkey 319 50 --ui
+```
+
+터미널에 표시된 주소(`http://127.0.0.1:9323`)를 로컬 브라우저에서 열고 `Run all`을 누른다. 타임라인에서 각 행동 전후의 화면을 확인할 수 있다. 종료할 때는 터미널에서 `Ctrl+C`를 누른다.
+
+Remote SSH에서 [Dev Container](../../.devcontainer/devcontainer.json)를 열면 VS Code가 두 포트를 전달한다. [UI 시작 스크립트](tests/ui.ts)는 이 설정에서 포트 번호를 읽는다. `9323`으로 접속하면 테스트 실행기(`9324`)로 이동하고, 타임라인의 화면은 `9323`을 통해 불러온다. VS Code의 포트 패널에서 각 포트의 로컬 번호와 원격 번호가 같은지 확인한다.

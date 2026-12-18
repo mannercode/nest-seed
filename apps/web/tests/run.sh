@@ -13,10 +13,23 @@ if [[ ${1-} == --monkey ]]; then
     shift 3
 fi
 
+service=e2e
+for option in "$@"; do
+    if [[ $option == --ui ]]; then
+        service=e2e-ui
+        # Ctrl+C로 UI를 닫을 때도 Compose가 종료한 뒤 컨테이너를 정리한다.
+        trap ':' INT
+        break
+    fi
+done
+
 PLAYWRIGHT_VERSION=$(pnpm playwright:version)
 export PLAYWRIGHT_VERSION
 
-docker compose run --build -u "$(id -u):$(id -g)" "${options[@]}" e2e "$@"
+docker compose run --build -u "$(id -u):$(id -g)" "${options[@]}" "$service" "$@" || {
+    status=$?
+    if [[ $service != e2e-ui || $status != 130 ]]; then exit "$status"; fi
+}
 
-docker compose ps -aq --status exited e2e | xargs docker rm
+docker compose ps -aq --status exited e2e e2e-ui | xargs -r docker rm
 docker compose down --rmi local web api

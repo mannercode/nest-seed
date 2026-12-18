@@ -19,3 +19,11 @@ services:
             S3_ENDPOINT: ${S3_ENDPOINT:?}
             S3_BUCKET: ${S3_BUCKET:?}
         entrypoint: ['${WORKSPACE_ROOT:?}/apps/web/node_modules/.bin/playwright', 'test']
+
+    e2e-ui:
+        extends: { service: e2e }
+        # VS Code가 Dev Container의 루프백에서 Playwright UI를 전달한다.
+        network_mode: container:${COMPOSE_PROJ_NAME:?}
+        environment:
+            WORKSPACE_ROOT: ${WORKSPACE_ROOT:?}
+        entrypoint: ['node', 'ui.ts']
