@@ -12,6 +12,7 @@ export const S3_ENDPOINT = requiredEnvironment('S3_ENDPOINT')
 export const S3_BUCKET = requiredEnvironment('S3_BUCKET')
 
 export default defineConfig({
+    testMatch: process.env.MONKEY_SEED ? '**/monkey.ts' : undefined,
     outputDir: './_output/test-results',
     forbidOnly: true,
     workers: 1,

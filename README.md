@@ -47,6 +47,8 @@ Dev Container의 저장소 루트에서 CI와 같은 검사를 실행한다.
 pnpm lint && pnpm test
 ```
 
+[웹 몽키 테스트](apps/web/README.md#몽키-테스트)는 `pnpm test`와 별도로 실행한다.
+
 ## 환경 설정
 
 Dev Container가 `COMPOSE_PROJ_NAME`을 `<호스트 계정>-<저장소 폴더>`로 설정한다. 아래 두 Compose 프로젝트는 이 이름의 네트워크를 함께 쓴다.

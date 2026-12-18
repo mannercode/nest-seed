@@ -10,6 +10,7 @@
         "app:up": "docker compose up -d --build --wait web",
         "app:down": "docker compose down -v --rmi local",
         "test": "bash tests/run.sh",
+        "test:monkey": "bash tests/run.sh --monkey",
         "playwright:version": "node -p \"require('@playwright/test/package.json').version\"",
         "prelint": "next typegen",
         "lint": "tsc --noEmit"
