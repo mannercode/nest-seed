@@ -12,7 +12,7 @@ export const S3_ENDPOINT = requiredEnvironment('S3_ENDPOINT')
 export const S3_BUCKET = requiredEnvironment('S3_BUCKET')
 
 export default defineConfig({
-    testMatch: process.env.MONKEY_SEED ? '**/monkey.ts' : undefined,
+    testDir: process.env.MONKEY ? './monkey' : './e2e',
     outputDir: './_output/test-results',
     forbidOnly: true,
     workers: 1,
@@ -20,7 +20,7 @@ export default defineConfig({
     use: {
         baseURL: WEB_BASE_URL,
         screenshot: 'only-on-failure',
-        trace: 'retain-on-failure',
+        trace: process.env.MONKEY && !process.env.MONKEY_STEPS ? 'off' : 'retain-on-failure',
         // 브라우저에서 Web Crypto를 쓸 수 있도록 web.localhost를 Docker의 web 서비스에 연결한다.
         launchOptions: { args: ['--host-resolver-rules=MAP web.localhost web'] }
     },

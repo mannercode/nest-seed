@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { mock } from 'node:test'
 import { NextRequest } from 'next/server.js'
 
-import { API_BASE_URL, S3_BUCKET, S3_ENDPOINT, WEB_BASE_URL } from './playwright.config'
+import { API_BASE_URL, S3_BUCKET, S3_ENDPOINT, WEB_BASE_URL } from '../playwright.config'
 import { GET as downloadPhoto } from '@/app/storage/route'
 import { photoUrl } from '@/lib/photos'
 

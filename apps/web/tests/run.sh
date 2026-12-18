@@ -5,12 +5,16 @@ cd -- "$(dirname -- "$0")"
 
 options=()
 if [[ ${1-} == --monkey ]]; then
-    if [[ $# -lt 3 || ! $2 =~ ^[0-9]+$ || ! $3 =~ ^[1-9][0-9]*$ ]]; then
-        echo 'Usage: pnpm -C apps/web test:monkey <seed> <steps> [Playwright options]' >&2
-        exit 2
+    shift
+    options=(-e MONKEY=1)
+    if [[ $# -gt 0 && ($1 != -* || $1 =~ ^-[0-9]) ]]; then
+        if [[ ! $1 =~ ^[0-9]+$ || ! ${2-} =~ ^[1-9][0-9]*$ ]]; then
+            echo 'Usage: pnpm -C apps/web test:monkey [<seed> <steps>] [Playwright options]' >&2
+            exit 2
+        fi
+        options+=(-e "MONKEY_SEED=$1" -e "MONKEY_STEPS=$2")
+        shift 2
     fi
-    options=(-e "MONKEY_SEED=$2" -e "MONKEY_STEPS=$3")
-    shift 3
 fi
 
 print_ui_urls() {
@@ -30,18 +34,21 @@ PLAYWRIGHT_VERSION=$(pnpm playwright:version)
 export PLAYWRIGHT_VERSION
 
 run=(docker compose run --build -u "$(id -u):$(id -g)" "${options[@]}")
+# Ctrl+C로 몽키 테스트나 UI를 닫을 때도 Compose가 종료한 뒤 컨테이너를 정리한다.
+trap ':' INT
+status=0
 if printf '%s\n' "$@" | grep -Fxq -- --ui; then
     uiHost=127.0.0.1
     uiPort=$(jq -er '.portsAttributes | to_entries[] | select(.value.label == "Playwright UI").key' \
         "${WORKSPACE_ROOT:?}/.devcontainer/devcontainer.json")
-    # Ctrl+C로 UI를 닫을 때도 Compose가 종료한 뒤 컨테이너를 정리한다.
-    trap ':' INT
-    "${run[@]}" e2e-ui "$@" --ui-host="$uiHost" --ui-port="$uiPort" | print_ui_urls || {
-        status=$?
-        if [[ $status != 130 ]]; then exit "$status"; fi
-    }
+    "${run[@]}" e2e-ui "$@" --ui-host="$uiHost" --ui-port="$uiPort" | print_ui_urls || status=$?
 else
-    "${run[@]}" e2e "$@"
+    "${run[@]}" e2e "$@" || status=$?
+fi
+if [[ $status == 130 && (-n ${uiPort-} || ${#options[@]} -gt 0) ]]; then
+    docker compose ps -aq --status running e2e e2e-ui | xargs -r docker wait >/dev/null
+elif [[ $status != 0 ]]; then
+    exit "$status"
 fi
 
 docker compose ps -aq --status exited e2e e2e-ui | xargs -r docker rm

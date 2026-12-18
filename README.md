@@ -37,9 +37,9 @@ Dev Container를 닫아도 개발용 DB와 S3 같은 서비스는 Docker 호스�
 
 같은 개발용 서비스를 쓰는 검사는 한 번에 하나씩 실행한다.
 
-- API 문서 예제, 웹 E2E, [경합 테스트와 벤치마크](apps/api/README.md#경합-테스트와-벤치마크)를 실행한 뒤에도 개발 DB에 계정이, S3 버킷에 파일이 남을 수 있다.
+- API 문서 예제, 웹 테스트, [경합 테스트와 벤치마크](apps/api/README.md#경합-테스트와-벤치마크)를 실행한 뒤에도 개발 DB에 계정이, S3 버킷에 파일이 남을 수 있다.
 - [Restate 복구 검사](apps/api/infra/tests/restate-journal-recovery.test.js) 중에는 작업 처리가 잠시 멈출 수 있다. 검사 과정에서 개발용 Restate를 강제로 종료했다가 다시 시작한다.
-- [웹 E2E](apps/web/tests/run.sh)가 성공하거나 [Playwright UI](apps/web/README.md#playwright-ui)를 `Ctrl+C`로 닫으면 이 프로젝트의 API와 웹 컨테이너를 삭제한다. 이미 종료된 E2E 컨테이너도 삭제한다. 실패하면 로그를 확인할 수 있도록 컨테이너를 남겨 둔다.
+- [웹 테스트](apps/web/tests/run.sh)가 성공하거나 몽키 테스트 또는 [Playwright UI](apps/web/README.md#playwright-ui)를 `Ctrl+C`로 중지하면 이 프로젝트의 API와 웹 컨테이너를 삭제한다. 이미 종료된 테스트 컨테이너도 삭제한다. 실패하면 로그를 확인할 수 있도록 컨테이너를 남겨 둔다.
 
 Dev Container의 저장소 루트에서 CI와 같은 검사를 실행한다.
 
@@ -57,14 +57,14 @@ Dev Container가 `COMPOSE_PROJ_NAME`을 `<호스트 계정>-<저장소 폴더>`�
 
 이름이 비슷한 `COMPOSE_PROJECT_NAME`은 설정하지 않는다. 이 변수를 설정하면 아래 프로젝트 이름이 바뀐다.
 
-- `${COMPOSE_PROJ_NAME}` — 개발 인프라, API, 여러 API 서버를 동시에 띄우는 검사, 웹 E2E
+- `${COMPOSE_PROJ_NAME}` — 개발 인프라, API, 여러 API 서버를 동시에 띄우는 검사, 웹 테스트
 - `${COMPOSE_PROJ_NAME}-web` — 웹 서버(`apps:up`, 웹 단독 실행)
 
 Dev Container를 만들 때 다음 파일을 `--env-file`로 읽는다. 컨테이너 안의 모든 프로세스가 개발용 인증 키를 포함한 환경 변수를 읽을 수 있다.
 
 - [`.env.infra`](apps/api/infra/.env.infra) — 인프라 주소·포트와 이미지 버전, [사진 프록시의 S3 설정](apps/web/README.md#사진-프록시)
 - [`.env.api`](apps/api/.env.api) — [웹에서도 쓰는 `API_PORT`](apps/web/.env), 인증과 로그 설정
-- [`.env.web`](apps/web/.env.web) — 웹 서버와 E2E가 공유하는 `WEB_PORT`
+- [`.env.web`](apps/web/.env.web) — 웹 서버와 웹 테스트가 공유하는 `WEB_PORT`
 
 따옴표나 변수 참조 없이 `KEY=value`로 적는다. 변경 후에는 VS Code에서 `Dev Containers: Rebuild Container`를 실행한다.
 
