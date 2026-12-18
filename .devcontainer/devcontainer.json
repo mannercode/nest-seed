@@ -28,11 +28,8 @@
         "COMPOSE_PROJ_NAME": "${localEnv:USER}-${localWorkspaceFolderBasename}"
     },
     "remoteUser": "node",
-    "forwardPorts": [9323, 9324],
-    "portsAttributes": {
-        "9323": { "label": "Playwright UI", "requireLocalPort": true },
-        "9324": { "label": "Playwright Runner", "requireLocalPort": true }
-    },
+    "forwardPorts": [9323],
+    "portsAttributes": { "9323": { "label": "Playwright UI", "requireLocalPort": true } },
     "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
     "workspaceFolder": "${localWorkspaceFolder}",
     "mounts": [
@@ -56,7 +53,7 @@
                 "mutantdino.resourcemonitor",
                 "mkhl.shfmt"
             ],
-            "settings": { "remote.autoForwardPorts": false }
+            "settings": { "remote.autoForwardPortsSource": "output" }
         }
     }
 }

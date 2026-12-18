@@ -46,6 +46,6 @@ Dev Container의 저장소 루트에서 [몽키 테스트](#몽키-테스트) �
 pnpm -C apps/web test:monkey 319 50 --ui
 ```
 
-터미널에 표시된 주소(`http://127.0.0.1:9323`)를 로컬 브라우저에서 열고 `Run all`을 누른다. 타임라인에서 각 행동 전후의 화면을 확인할 수 있다. 종료할 때는 터미널에서 `Ctrl+C`를 누른다.
+Remote SSH에서는 VS Code의 `Remote: Auto Forward Ports` 설정을 켜고 통합 터미널에서 실행한다. [Dev Container](../../.devcontainer/devcontainer.json)는 UI 포트 `9323`을 전달하도록 설정한다. [실행 스크립트](tests/run.sh)는 VS Code가 화면 재생용 임시 포트도 감지하도록 터미널에 `Trace Viewer` 주소를 출력한다.
 
-Remote SSH에서 [Dev Container](../../.devcontainer/devcontainer.json)를 열면 VS Code가 두 포트를 전달한다. [UI 시작 스크립트](tests/ui.ts)는 이 설정에서 포트 번호를 읽는다. `9323`으로 접속하면 테스트 실행기(`9324`)로 이동하고, 타임라인의 화면은 `9323`을 통해 불러온다. VS Code의 포트 패널에서 각 포트의 로컬 번호와 원격 번호가 같은지 확인한다.
+로컬 브라우저에서 `Listening on`에 표시된 주소(`http://127.0.0.1:9323`)를 열고 `Run all`을 누른다. 타임라인이 보이지 않으면 VS Code의 포트 패널에서 `Trace Viewer` 포트를 같은 번호로 전달하고 새로고침한다. 종료할 때는 터미널에서 `Ctrl+C`를 누른다.
