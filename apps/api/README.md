@@ -4,32 +4,22 @@
 
 SoLA(Service-oriented Layered Architecture)에서는 도메인마다 Service, Repository, 모델, DTO를 한 모듈에 모은다.
 
-계층은 위에서부터 `Gateway → View → Application → Core → Infrastructure` 순이다. 상위 계층은 어느 하위 계층이든 직접 호출할 수 있다. 같은 계층의 두 도메인이 모두 필요하면 상위 계층에서 두 서비스를 호출한다.
+계층은 위에서부터 `Gateway → View → Application → Core → Infrastructure` 순이다. 상위 계층은 `#core`, `#application` 같은 공개 별칭을 통해 어느 하위 계층이든 직접 호출할 수 있다. 같은 계층의 두 도메인이 필요하면 상위 계층에서 두 서비스를 호출한다.
 
 ### 어디에 책임을 둘까
 
-- 본인 정보 조회는 사용자 데이터만 필요하므로 Gateway에서 Core를 직접 호출한다.
-- 사진을 첨부해 가입할 때 Application은 계정과 사진 소유자를 한 트랜잭션에 저장한다. 사진 소유자 등록에 실패하면 계정도 생성되지 않는다.
-- 홈 화면 조회는 계정 정보와 사진 다운로드 URL을 화면에 맞게 조합하므로 View에 둔다.
-- Infrastructure는 업로드가 끝났는지 확인하고 파일 소유자를 등록한다. 여러 앱에서 공통으로 쓰는 S3 요청 서명은 [common](../../libs/README.md)이 맡는다.
+- 본인 정보 조회는 Gateway에서 Core를 직접 호출한다. 계정 정보와 사진 다운로드 URL을 조합하는 홈 화면 조회는 View에 둔다.
+- 사진을 첨부해 가입할 때 Application은 계정과 사진 소유자를 한 트랜잭션에 저장한다. 소유자 등록에 실패하면 계정도 생성되지 않는다.
+- Infrastructure는 업로드 완료를 확인하고 파일 소유자를 등록한다. S3 요청 서명은 [`@mannercode/nest-common`](../../libs/README.md)이 맡는다.
 
-Gateway 컨트롤러는 `AppModule`에 등록한다. 사용자 컨트롤러를 `UsersModule`에 등록하면 `Users → UserRegistration → Users`처럼 두 모듈이 서로에게 의존한다.
-
-다른 모듈의 서비스는 그 모듈의 `index.ts`에서 가져온다.
+Gateway 컨트롤러는 `AppModule`에 등록한다. 사용자 컨트롤러를 `UsersModule`에 등록하면 `Users → UserRegistration → Users` 순환 의존이 생긴다.
 
 ### 데이터와 서비스 계약
 
-각 모듈은 자신의 컬렉션만 직접 읽고 쓴다. 다른 모듈의 데이터가 필요하면 그 모듈의 서비스를 호출한다.
-
-Repository는 쿼리와 인덱스를 관리하고 이메일 중복 같은 고유 키 충돌을 처리한다. [공유 저장소의 조회와 트랜잭션 계약](../../libs/README.md#저장소와-트랜잭션)
-
-HTTP 요청은 Zod 스키마로 검증하고 DTO 타입도 같은 스키마에서 추론한다.
-
-컨트롤러나 메서드에 [HTTP 인증 정책](../../libs/README.md#http-인증)을 선언한다. 토큰 갱신과 로그아웃은 `@Public()`으로 액세스 토큰 검증을 생략하고 요청 본문의 갱신 토큰을 검증한다.
-
-사진을 S3에 올리는 기한과 가입할 때 사진 소유자를 등록하는 기한은 따로 있다. 사진 업로드 응답의 `expiresAt`은 둘 중 먼저 끝나는 시각이다. 유효기간 설정을 바꿔도 발급 당시 정한 두 기한은 그대로다.
-
-클라이언트가 오류 종류를 구분해야 할 때는 4xx 응답에 `code`를 넣는다. 5xx 오류의 원인은 서버 로그에 기록한다.
+- **저장소** — 각 모듈은 자신의 컬렉션만 직접 읽고 쓴다. 다른 모듈의 데이터는 해당 서비스를 통해 조회한다. [Repository](../../libs/README.md#저장소와-트랜잭션)는 쿼리와 인덱스를 관리하고 고유 키 충돌을 처리한다.
+- **요청과 오류** — HTTP 요청을 검증하는 Zod 스키마에서 DTO 타입을 추론한다. 클라이언트가 구분해야 하는 4xx 응답에는 `code`를 넣고 5xx 원인은 서버 로그에 기록한다.
+- **인증** — 컨트롤러나 메서드에 [인증 정책](../../libs/README.md#http-인증)을 선언한다. 토큰 갱신과 로그아웃은 `@Public()`으로 액세스 토큰 검증을 생략하고 본문의 갱신 토큰을 검증한다. 로그아웃은 해당 세션의 갱신만 차단한다. 기존 액세스 토큰은 만료 전까지 유효하다.
+- **가입 사진** — 업로드 응답의 `expiresAt`은 S3 업로드 기한과 사진 소유자 등록 기한 중 이른 시각이다. 설정을 바꿔도 이미 발급한 두 기한은 유지된다.
 
 ### 이벤트와 비동기 작업
 
@@ -38,28 +28,21 @@ HTTP 요청은 Zod 스키마로 검증하고 DTO 타입도 같은 스키마에�
 
 ## 실행 환경
 
-빌드한 API를 실행할 때 `RESTATE_DEPLOYMENT_URI`에 워크플로의 HTTP 또는 HTTPS 주소를 지정한다. Restate에서 접속할 수 있는 주소여야 한다. 같은 버전의 API 복제본은 모두 같은 주소를 쓴다.
-
-새 버전은 다른 주소로 등록한다. 진행 중인 작업을 복구할 수 있도록 기존 작업이 끝날 때까지 이전 버전도 원래 주소에서 계속 실행한다.
+빌드한 API의 `RESTATE_DEPLOYMENT_URI`에는 Restate에서 접속할 수 있는 워크플로의 HTTP 또는 HTTPS 주소를 지정한다. 같은 버전의 복제본은 주소를 공유하고 새 버전은 다른 주소로 등록한다. 진행 중인 작업을 복구할 수 있도록 기존 작업이 끝날 때까지 이전 버전도 원래 주소에서 실행한다.
 
 개발 서버, [API 컨테이너](compose.yml), [여러 API 복제본을 실행하는 테스트 환경](tests/compose.yml)은 개발 DB와 S3 버킷을 공유한다. Redis 세션, NATS 이벤트, Restate 워크플로 이름은 환경별 `PROJECT_ID`로 구분한다.
 
 ## 테스트
 
-Vitest 통합 테스트는 실제 인프라를 사용한다. 워커마다 DB와 S3 버킷을 따로 쓰고 테스트마다 다른 `PROJECT_ID`를 쓴다.
+아래 명령은 [실행 전 주의사항](../../README.md#실행과-검증)을 확인한 뒤 Dev Container의 저장소 루트에서 실행한다.
 
-[검사 명령과 주의사항](../../README.md#실행과-검증) · [테스트 작성 규칙](../../AGENTS.md#테스트는-한-행동의-결과를-검증한다)
+Vitest 통합 테스트는 워커마다 별도의 DB와 S3 버킷을 쓰고 테스트마다 `PROJECT_ID`를 바꾼다. [테스트 작성 규칙](../../AGENTS.md#테스트는-한-행동의-결과를-검증한다)
 
 ### 실행 가능한 API 문서
 
-먼저 API를 실행한다. Dev Container에서 저장소 루트로 이동한 뒤 아래 명령으로 [예제 요청](api-docs/README.md)을 보낸다.
-
-- 개발 서버 — `bash apps/api/api-docs/run.sh`
-- [API 컨테이너](../../README.md#빌드한-앱-실행) — `bash apps/api/api-docs/run.sh "http://api:${API_PORT:?}"`
+`pnpm -C apps/api test:api-docs`는 API 컨테이너를 시작해 예제를 실행하고 성공하면 컨테이너를 종료한다. 실패하면 로그를 확인한 뒤 `pnpm -C apps/api app:down`으로 종료한다. 이미 실행 중인 서버를 검사하려면 [예제 스크립트](api-docs/README.md)를 직접 실행한다.
 
 ### 경합 테스트와 벤치마크
-
-Dev Container의 저장소 루트에서 필요한 검사를 따로 실행한다.
 
 - 경합 테스트 — `pnpm -C apps/api race user-signup-race`로 같은 이메일의 동시 가입 요청 중 한 건만 성공하는지 확인한다. 시나리오 이름을 생략하면 목록이 표시된다.
 - 벤치마크 — `pnpm -C apps/api benchmark`로 사용자 API의 처리량과 지연 시간을 측정한다.

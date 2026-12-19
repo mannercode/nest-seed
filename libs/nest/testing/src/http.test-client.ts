@@ -9,6 +9,7 @@ export type TypedResponse<T> = Omit<Response, 'body'> & { body: T }
 
 type ResponseOptions<T> = { schema?: ResponseSchema<T>; expected?: unknown }
 
+/** 리디렉션을 따라가지 않고 첫 응답을 사용한다. */
 export class HttpTestClient {
     private currentRequest: superagent.Request
 
@@ -76,6 +77,7 @@ export class HttpTestClient {
 
     notFound = this.status(HttpStatus.NOT_FOUND)
 
+    /** 상태 코드 200을 검증한다. 본문 검증 옵션은 {@link HttpTestClient.send}와 같다. */
     ok = this.status(HttpStatus.OK)
     patch(url: string): this {
         this.currentRequest = superagent.patch(`${this.serverUrl}${url}`)
@@ -94,7 +96,13 @@ export class HttpTestClient {
         this.currentRequest.query(query)
         return this
     }
+
+    /** 상태 코드를 검사하지 않고 HTTP 오류 응답도 그대로 반환한다. */
     send(): Promise<Response>
+    /**
+     * 전역 `expect`로 상태 코드를 검증한다. `schema`가 있으면 `response.body`를 파싱 결과로 바꾼다.
+     * 그 뒤 `expected`가 `undefined`가 아니면 `response.body`와 비교한다.
+     */
     send<T = Response['body']>(
         status: number,
         options?: ResponseOptions<T>

@@ -24,6 +24,10 @@ export class CacheService {
         await this.redis.del(this.getKey(key))
     }
 
+    /**
+     * 카운터를 1 늘리고 증가한 값을 반환한다. 결과가 1일 때만 `ttlMs`를 적용하므로
+     * 이때 `ttlMs`가 0 이하면 키는 즉시 만료되고 반환값은 1이다.
+     */
     async incrementWithExpiry(key: string, ttlMs: number): Promise<number> {
         if (!Number.isInteger(ttlMs)) {
             throw new InternalServerErrorException('Internal server error', {
@@ -63,6 +67,7 @@ export class CacheService {
         return value
     }
 
+    /** `ttlMs`를 생략하거나 0으로 지정하면 기존 만료 기한을 지우고 만료 없이 저장한다. */
     async set(key: string, value: string, ttlMs = 0) {
         if (!Number.isInteger(ttlMs) || ttlMs < 0) {
             throw new InternalServerErrorException('Internal server error', {
@@ -78,8 +83,9 @@ export class CacheService {
     }
 
     /**
-     * 락 획득자만 `fn`을 실행하고 나머지는 `{ ran: false }`를 받는다.
-     * `ttlMs`는 최대 실행 시간보다 길어야 하며, 소유 토큰이 일치할 때만 해제한다.
+     * 다른 작업이 락을 보유하면 즉시 `{ ran: false }`를 반환한다.
+     * 락을 얻으면 `fn`을 실행하고 자신이 소유한 락만 해제한다.
+     * `ttlMs`는 최대 실행 시간보다 길게 정한다. 양의 정수가 아니면 `fn` 실행 전에 예외를 던진다.
      */
     async withLock<T>(
         key: string,
@@ -117,8 +123,11 @@ export class CacheService {
         return { ran: true, result: await fn() }
     }
 
-    // waitMs가 지나면 새 fn을 시작하지 않는다. 실행 중인 fn의 시간은 제한하지 않는다.
-    // 락 획득 순서는 보장하지 않는다.
+    /**
+     * 락을 기다렸다가 `fn`의 실행 결과를 반환한다. 락 획득 순서는 보장하지 않는다.
+     * `fn`을 시작하기 전에 `waitMs`가 지나면 503 예외를 던진다. 실행 시간은 제한하지 않는다.
+     * 락의 만료 시간 `ttlMs`에는 {@link CacheService.withLock}과 같은 조건이 적용된다.
+     */
     async withLockBlocking<T>(
         key: string,
         ttlMs: number,
