@@ -94,21 +94,13 @@ class HttpTestClientController {
         return { at: new Date('2023-06-18T12:12:34.567Z') }
     }
 
-    @Get('plain-date')
-    getPlainDate() {
-        return { date: Temporal.PlainDate.from('2023-06-18') }
-    }
-
-    @Get('expanded-temporal')
-    @Header('Content-Type', 'application/json')
-    getExpandedTemporal(@Res() res: Response) {
-        res.send('{"at":"+010000-01-02T03:04:05Z","date":"-000001-12-31"}')
-    }
-
-    @Get('invalid-temporal')
-    @Header('Content-Type', 'application/json')
-    getInvalidTemporal(@Res() res: Response) {
-        res.send('{"at":"2025-13-01T00:00:00Z","date":"2025-02-30"}')
+    @Get('date-strings')
+    getDateStrings() {
+        return {
+            date: Temporal.PlainDate.from('2023-06-18'),
+            expanded: { at: '+010000-01-02T03:04:05Z', date: '-000001-12-31' },
+            invalid: { at: '2025-13-01T00:00:00Z', date: '2025-02-30' }
+        }
     }
 
     @Get('always-200')
@@ -118,7 +110,7 @@ class HttpTestClientController {
 
     @Get('redirect')
     redirect(@Res() res: Response) {
-        res.redirect(302, '/always-200')
+        res.status(302).location('/always-200').end()
     }
 
     @Post('body-merging')

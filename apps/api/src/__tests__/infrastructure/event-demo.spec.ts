@@ -49,18 +49,26 @@ describe('ownsEventStream', () => {
     })
 })
 
+type ReceivedEvent = { id: string | undefined; data: string }
+
+function expectEvent(event: ReceivedEvent, expected: { id: string; message: string }) {
+    expect(event.id).toBe(expected.id)
+    expect(JSON.parse(event.data)).toEqual(expected)
+}
+
 function openEventStream(serverUrl: string, token: string) {
     const ready = Promise.withResolvers<void>()
-    const received = Promise.withResolvers<string>()
+    const received = Promise.withResolvers<ReceivedEvent>()
     const failed = Promise.withResolvers<never>()
-    const messages: string[] = []
+    const messages: ReceivedEvent[] = []
     const stream = new HttpTestClient(serverUrl)
         .get('/event-demo/event-stream')
         .headers({ Authorization: 'Bearer ' + token })
         .sse(
-            (data) => {
-                messages.push(data)
-                received.resolve(data)
+            (data, id) => {
+                const event = { data, id }
+                messages.push(event)
+                received.resolve(event)
             },
             failed.reject,
             ready.resolve
@@ -132,10 +140,7 @@ describe('POST /event-demo/messages', () => {
                 .headers({ Authorization: 'Bearer ' + otherSession.accessToken })
                 .body({ message: 'other event' })
                 .accepted()
-            expect(JSON.parse(await other.firstMessage())).toEqual({
-                id: body.id,
-                message: 'other event'
-            })
+            expectEvent(await other.firstMessage(), { id: body.id, message: 'other event' })
             if (failFirst)
                 vi.spyOn(fix.module.get(EventDemoService), 'deliver').mockRejectedValueOnce(
                     new Error('NATS temporarily unavailable')
@@ -149,8 +154,8 @@ describe('POST /event-demo/messages', () => {
                 .accepted()
             await mine.firstMessage()
             expect(body).toEqual({ id: expect.stringMatching(/\S/) })
-            for (const data of mine.messages) {
-                expect(JSON.parse(data)).toEqual({ id: body.id, message: 'hello event' })
+            for (const event of mine.messages) {
+                expectEvent(event, { id: body.id, message: 'hello event' })
             }
         })
     })

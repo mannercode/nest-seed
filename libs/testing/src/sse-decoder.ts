@@ -1,4 +1,4 @@
-type SseMessage = { data?: string; event?: string; id?: number }
+type SseMessage = { data?: string; event?: string; id?: string }
 
 export class SseDecoder {
     private buffer = ''
@@ -49,7 +49,7 @@ export class SseDecoder {
                     message.event = value
                     break
                 case 'id':
-                    message.id = parseInt(value, 10)
+                    message.id = value
                     break
             }
         }

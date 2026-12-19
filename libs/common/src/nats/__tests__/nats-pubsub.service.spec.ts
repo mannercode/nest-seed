@@ -656,10 +656,10 @@ describe('JetStreamChannel', () => {
     })
     afterEach(() => cleanup.disposeAsync())
 
-    it('동시에 초기화한 뒤 같은 ID로 두 번 발행해도 메시지 한 건만 저장한다', async () => {
+    it('동시에 초기화한 뒤 메시지 내용과 관계없이 ID별로 한 건씩 저장한다', async () => {
         await Promise.all([channel.initialize(), channel.initialize()])
-        await channel.publish({ value: 'one' }, 'id')
-        await channel.publish({ value: 'one' }, 'id')
+        await channel.publish({ value: 'one' }, 'id-1')
+        await channel.publish({ value: 'two' }, 'id-1')
         const info = await manager.streams.info(streamName)
         expect(info.state.messages).toBe(1)
         expect(info.config).toMatchObject({
@@ -670,6 +670,9 @@ describe('JetStreamChannel', () => {
             max_age: 60_000_000_000,
             max_bytes: 1024 * 1024
         })
+
+        await channel.publish({ value: 'one' }, 'id-2')
+        expect((await manager.streams.info(streamName)).state.messages).toBe(2)
     })
 
     describe('다른 스트림이 같은 subject를 사용하면', () => {

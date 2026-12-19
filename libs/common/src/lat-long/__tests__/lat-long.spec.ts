@@ -2,13 +2,6 @@ import { type LatLongFixture, createLatLongFixture } from './lat-long.fixture.js
 import { LatLong, LatLongErrors } from '#common/lat-long'
 
 describe('LatLong', () => {
-    let fix: LatLongFixture
-
-    beforeEach(async () => {
-        fix = await createLatLongFixture()
-    })
-    afterEach(() => fix.teardown())
-
     describe('distanceInMeters', () => {
         describe('서울과 부산 사이의 거리는', () => {
             let seoul: Parameters<typeof LatLong.distanceInMeters>[0]
@@ -93,6 +86,13 @@ describe('LatLong', () => {
     })
 
     describe('GET /latLong', () => {
+        let fix: LatLongFixture
+
+        beforeEach(async () => {
+            fix = await createLatLongFixture()
+        })
+        afterEach(() => fix.teardown())
+
         describe('좌표 문자열의 형식과 범위가 유효하면', () => {
             const validQuery = { location: '37.123,128.678' }
 

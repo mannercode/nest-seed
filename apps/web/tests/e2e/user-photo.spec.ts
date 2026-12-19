@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { mock } from 'node:test'
 import { NextRequest } from 'next/server.js'
 
-import { S3_BUCKET, S3_ENDPOINT, WEB_BASE_URL } from '../playwright.config'
+import { S3_BUCKET, S3_ENDPOINT, WEB_BASE_URL, WEB_HTTP_BASE_URL } from '../playwright.config'
 import { GET as downloadPhoto } from '@/app/storage/route'
 import { photoUrl } from '@/lib/photos'
 
@@ -42,9 +42,10 @@ for (const [condition, target] of [
     ['호스트명에 있는 다른 버킷', `${storage.protocol}//${otherBucket}.${storage.host}/photo.png`]
 ] as const) {
     test.describe(`사진 주소의 대상이 ${condition}이면`, () => {
-        test('사진 프록시가 400을 반환한다', async ({ page }) => {
-            const response = await page.goto(photoUrl(target))
-            expect(response?.status()).toBe(400)
+        test('사진 프록시가 400을 반환한다', async ({ request }) => {
+            const url = new URL(photoUrl(target), WEB_HTTP_BASE_URL)
+            const response = await request.get(url.href, { maxRedirects: 0 })
+            expect(response.status()).toBe(400)
         })
     })
 }

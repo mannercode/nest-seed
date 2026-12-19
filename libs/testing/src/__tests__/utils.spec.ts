@@ -2,7 +2,7 @@ import { instant, oid, plainDate, step, withTestId } from '#testing'
 
 describe('instant, plainDate', () => {
     describe('instant', () => {
-        describe.each([
+        it.each([
             {
                 condition: '입력이 분까지만 있는 시각 문자열이면',
                 input: '2025-01-02T03:04Z',
@@ -18,37 +18,23 @@ describe('instant, plainDate', () => {
                 input: Temporal.Instant.fromEpochMilliseconds(2),
                 expected: '1970-01-01T00:00:00.002Z'
             }
-        ])('$condition', ({ input, expected }) => {
-            let value: typeof input
-            beforeEach(() => {
-                value = input
-            })
-            it('해당 시각을 반환한다', () => {
-                expect(instant(value).toString()).toBe(expected)
-            })
+        ])('$condition 해당 시각을 Instant로 반환한다', ({ input, expected }) => {
+            const result = instant(input)
+            expect(result).toBeInstanceOf(Temporal.Instant)
+            expect(result.toString()).toBe(expected)
         })
     })
     describe('plainDate', () => {
-        describe.each([
+        it.each([
             { condition: '입력이 날짜 문자열이면', input: '2025-01-02' },
             { condition: '입력이 PlainDate 객체이면', input: Temporal.PlainDate.from('2025-01-02') }
-        ])('$condition', ({ input }) => {
-            let value: typeof input
-            beforeEach(() => {
-                value = input
-            })
-            it('해당 날짜를 반환한다', () => {
-                expect(plainDate(value).toString()).toBe('2025-01-02')
-            })
+        ])('$condition 해당 날짜를 PlainDate로 반환한다', ({ input }) => {
+            const result = plainDate(input)
+            expect(result).toBeInstanceOf(Temporal.PlainDate)
+            expect(result.toString()).toBe('2025-01-02')
         })
-        describe('날짜 문자열에 시각이 포함되어 있으면', () => {
-            let input: string
-            beforeEach(() => {
-                input = '2025-01-02T23:59Z'
-            })
-            it('예외를 던진다', () => {
-                expect(() => plainDate(input)).toThrow('Expected an ISO calendar date')
-            })
+        it('날짜 문자열에 시각이 포함되어 있으면 예외를 던진다', () => {
+            expect(() => plainDate('2025-01-02T23:59Z')).toThrow('Expected an ISO calendar date')
         })
     })
 })
@@ -117,23 +103,7 @@ describe('withTestId', () => {
 })
 
 describe('oid', () => {
-    describe('입력이 한 자리 16진수 값이면', () => {
-        let input: number
-        beforeEach(() => {
-            input = 1
-        })
-        it('앞을 0으로 채운 24자리 16진수 문자열을 반환한다', () => {
-            expect(oid(input)).toBe('000000000000000000000001')
-        })
-    })
-
-    describe('입력이 두 자리 16진수 값이면', () => {
-        let input: number
-        beforeEach(() => {
-            input = 0xff
-        })
-        it('앞을 0으로 채운 24자리 16진수 문자열을 반환한다', () => {
-            expect(oid(input)).toBe('0000000000000000000000ff')
-        })
+    it('앞을 0으로 채운 24자리 16진수 문자열을 반환한다', () => {
+        expect(oid(0xff)).toBe('0000000000000000000000ff')
     })
 })

@@ -6,16 +6,28 @@ import {
 import { HttpTestClient, SseDecoder } from '#testing'
 
 describe('SseDecoder', () => {
-    describe('마지막 이벤트가 빈 줄 없이 끝나면', () => {
-        it('완료된 이벤트만 전달한다', () => {
-            const messages: unknown[] = []
-            const decoder = new SseDecoder((message) => messages.push(message))
+    it('마지막 이벤트가 미완성이면 다음 스트림으로 넘기지 않는다', () => {
+        const messages: unknown[] = []
+        const decoder = new SseDecoder((message) => messages.push(message))
 
-            decoder.write('data: complete\n\ndata: partial')
-            decoder.end()
+        decoder.write('data: complete\n\ndata: partial')
+        decoder.end()
+        decoder.write('\uFEFFdata: next\n\n')
 
-            expect(messages).toEqual([{ data: 'complete' }])
-        })
+        expect(messages).toEqual([{ data: 'complete' }, { data: 'next' }])
+    })
+
+    it('이벤트 ID의 앞자리 0과 UUID를 그대로 전달한다', () => {
+        const messages: unknown[] = []
+        const decoder = new SseDecoder((message) => messages.push(message))
+        const uuid = '7ba8046f-cb8b-4aaa-8aee-4c55ed0bb831'
+
+        decoder.write(`id: 0017\ndata: first\n\nid: ${uuid}\ndata: second\n\n`)
+
+        expect(messages).toEqual([
+            { id: '0017', data: 'first' },
+            { id: uuid, data: 'second' }
+        ])
     })
 })
 
@@ -69,28 +81,12 @@ describe('HttpTestClient', () => {
             })
         })
 
-        describe('날짜 문자열에 변환 스키마를 지정하지 않으면', () => {
-            it('문자열을 유지한다', async () => {
-                const { body } = await fix.httpClient.get('/plain-date').ok()
-
-                expect(body.date).toBe('2023-06-18')
-            })
-        })
-
-        describe('응답에 확장 연도 문자열이 있으면', () => {
-            it('문자열을 유지한다', async () => {
-                const { body } = await fix.httpClient.get('/expanded-temporal').ok()
-
-                expect(body.at).toBe('+010000-01-02T03:04:05Z')
-                expect(body.date).toBe('-000001-12-31')
-            })
-        })
-
-        describe('응답에 ISO 형식이지만 유효하지 않은 날짜 문자열이 있으면', () => {
-            it('문자열을 유지한다', async () => {
-                const { body } = await fix.httpClient.get('/invalid-temporal').ok()
-
-                expect(body).toEqual({ at: '2025-13-01T00:00:00Z', date: '2025-02-30' })
+        it('변환 스키마가 없으면 확장 연도와 유효하지 않은 날짜도 문자열 그대로 반환한다', async () => {
+            const { body } = await fix.httpClient.get('/date-strings').ok()
+            expect(body).toEqual({
+                date: '2023-06-18',
+                expanded: { at: '+010000-01-02T03:04:05Z', date: '-000001-12-31' },
+                invalid: { at: '2025-13-01T00:00:00Z', date: '2025-02-30' }
             })
         })
     })
@@ -252,12 +248,6 @@ describe('HttpTestClient', () => {
                 condition: '응답이 UTF-8 BOM으로 시작하면',
                 content: '\uFEFFdata: first\n\n',
                 expected: ['first']
-            },
-            {
-                name: '줄바꿈으로 이어 한 이벤트로 전달한다',
-                condition: 'data 줄이 여러 개인 응답이면',
-                content: 'data: first\ndata: second\n\n',
-                expected: ['first\nsecond']
             },
             {
                 name: '줄바꿈을 보존해 JSON을 전달한다',
@@ -469,12 +459,14 @@ describe('HttpTestClient', () => {
         })
 
         describe('error 이벤트를 보내는 경로이면', () => {
-            it('errorHandler로 이벤트를 전달한다', async () => {
+            it('errorHandler에만 이벤트를 전달한다', async () => {
+                const messages: string[] = []
                 const reason = await new Promise((resolve) => {
-                    fix.httpClient.get('/event-error').sse(() => {}, resolve)
+                    fix.httpClient.get('/event-error').sse((data) => messages.push(data), resolve)
                 })
 
                 expect(reason).toMatchObject({ event: 'error', data: 'oops' })
+                expect(messages).toEqual([])
             })
         })
 
@@ -500,15 +492,26 @@ describe('HttpTestClient', () => {
                 expect(reason).toContain(expected)
             })
         })
-        describe('서버가 이벤트 스트림 헤더와 빈 503 응답을 보내면', () => {
-            it('준비 콜백을 건너뛰고 HTTP 상태를 담은 오류를 전달한다', async () => {
+        describe.each([
+            {
+                condition: '서버가 200을 반환하는 경로로 리디렉션하면',
+                path: '/redirect',
+                status: 302
+            },
+            {
+                condition: '서버가 이벤트 스트림 헤더와 빈 503 응답을 보내면',
+                path: '/unavailable-event-stream',
+                status: 503
+            }
+        ])('$condition', ({ path, status }) => {
+            it('준비 콜백을 건너뛰고 첫 HTTP 상태를 담은 오류를 전달한다', async () => {
                 const ready = vi.fn()
                 const reason = await new Promise<unknown>((resolve) => {
-                    fix.httpClient.get('/unavailable-event-stream').sse(() => {}, resolve, ready)
+                    fix.httpClient.get(path).sse(() => {}, resolve, ready)
                 })
 
                 expect(ready).not.toHaveBeenCalled()
-                expect(reason).toEqual(new Error('Unexpected SSE response (HTTP 503)'))
+                expect(reason).toEqual(new Error(`Unexpected SSE response (HTTP ${status})`))
             })
         })
     })

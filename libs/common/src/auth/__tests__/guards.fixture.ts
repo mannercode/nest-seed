@@ -1,5 +1,5 @@
 import { createHttpTestContext, HttpTestClient } from '@mannercode/testing'
-import { Controller, Get, Injectable, UseGuards } from '@nestjs/common'
+import { Controller, Get, Injectable, Req, UseGuards } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { JwtModule, JwtService } from '@nestjs/jwt'
 import { AuthGuard, JwtVerifier, JwtVerifierModule, OptionalAuth, Public } from '#common/auth'
@@ -29,8 +29,8 @@ class OptionalBearerGuard extends AuthGuard {
 @UseGuards(BearerOnlyGuard)
 class BearerController {
     @Get('protected')
-    getProtected() {
-        return { message: 'ok' }
+    getProtected(@Req() request: { user: unknown }) {
+        return { user: request.user }
     }
 
     @Public()
@@ -41,8 +41,8 @@ class BearerController {
 
     @OptionalAuth()
     @Get('optional-route')
-    getOptionalRoute() {
-        return { message: 'optional route' }
+    getOptionalRoute(@Req() request: { user: unknown }) {
+        return { user: request.user }
     }
 }
 
@@ -50,8 +50,8 @@ class BearerController {
 @UseGuards(OptionalBearerGuard)
 class OptionalController {
     @Get('')
-    getOptional() {
-        return { message: 'optional' }
+    getOptional(@Req() request: { user: unknown }) {
+        return { user: request.user }
     }
 
     @Public()

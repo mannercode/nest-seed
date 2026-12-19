@@ -72,12 +72,14 @@ describe('S3ObjectService', () => {
     afterEach(() => fix.teardown())
 
     describe('presignUploadPost', () => {
-        it('업로드 URL과 POST 필드, 서명된 정책의 만료 시각을 반환한다', async () => {
+        it('업로드 URL과 POST 필드, 서명 시각에서 60초 뒤인 정책 만료 시각을 반환한다', async () => {
+            const expiresInSec = 60
             const presigned = await fix.s3Service.presignUploadPost({
-                expiresInSec: 60,
+                expiresInSec,
                 key: 'key.txt'
             })
 
+            const signedAt = Temporal.Instant.from(ensure(presigned.fields['X-Amz-Date']))
             const policy = JSON.parse(
                 Buffer.from(ensure(presigned.fields.Policy), 'base64').toString()
             )
@@ -87,6 +89,7 @@ describe('S3ObjectService', () => {
                 url: expect.any(String)
             })
             expect(presigned.expiresAt.equals(policy.expiration)).toBe(true)
+            expect(presigned.expiresAt.equals(signedAt.add({ seconds: expiresInSec }))).toBe(true)
         })
 
         describe('Content-Disposition을 지정한 업로드 정책', () => {
@@ -567,19 +570,6 @@ describe('S3ObjectService', () => {
             })
         })
 
-        describe('HEAD 요청이 실패하면', () => {
-            beforeEach(() => {
-                vi.spyOn(toAny(fix.s3Service).s3, 'send').mockRejectedValueOnce(
-                    new Error('unexpected')
-                )
-            })
-            it('원래 오류를 던진다', async () => {
-                const promise = fix.s3Service.isUploadComplete({ key: 'key' })
-
-                await expect(promise).rejects.toThrow('unexpected')
-            })
-        })
-
         describe('HEAD 요청이 403을 반환하면', () => {
             beforeEach(() => {
                 const error403 = Object.assign(new Error('forbidden'), {
@@ -594,27 +584,17 @@ describe('S3ObjectService', () => {
             })
         })
 
-        describe('HEAD 요청이 한 번 실패하면', () => {
-            let created: Awaited<ReturnType<S3ObjectServiceFixture['s3Service']['putObject']>>
-            beforeEach(async () => {
-                created = await fix.s3Service.putObject({
-                    contentType: 'text/plain',
-                    data: testBuffer,
-                    filename: 'file.txt'
-                })
-
-                vi.spyOn(toAny(fix.s3Service).s3, 'send').mockRejectedValueOnce(
-                    new Error('transient')
-                )
+        it('HEAD 요청이 실패하면 원래 오류를 던지고 같은 키를 다시 조회하면 true를 반환한다', async () => {
+            const { key } = await fix.s3Service.putObject({
+                contentType: 'text/plain',
+                data: testBuffer,
+                filename: 'file.txt'
             })
-            it('오류를 던지고 다음 조회에서는 업로드 완료를 확인할 수 있다', async () => {
-                await expect(fix.s3Service.isUploadComplete({ key: 'k' })).rejects.toThrow(
-                    'transient'
-                )
+            const failure = new Error('transient')
+            vi.spyOn(toAny(fix.s3Service).s3, 'send').mockRejectedValueOnce(failure)
 
-                const isCompleted = await fix.s3Service.isUploadComplete({ key: created.key })
-                expect(isCompleted).toBe(true)
-            })
+            await expect(fix.s3Service.isUploadComplete({ key })).rejects.toBe(failure)
+            await expect(fix.s3Service.isUploadComplete({ key })).resolves.toBe(true)
         })
     })
 
@@ -672,32 +652,6 @@ describe('S3ObjectService', () => {
             expect(contents.map(({ key }) => key).sort()).toEqual(keys)
         })
 
-        describe('목록 응답에 키가 없는 항목이 있으면', () => {
-            beforeEach(() => {
-                const sendSpy = vi.spyOn(toAny(fix.s3Service).s3, 'send')
-                sendSpy.mockResolvedValueOnce({
-                    Contents: [
-                        { Key: 'a.txt', LastModified: new Date('2024-01-01T00:00:00.000Z') },
-                        { Key: 'b.txt' },
-                        { LastModified: new Date('2024-01-01T00:00:00.000Z') }
-                    ]
-                })
-            })
-            it('그 항목을 제외한다', async () => {
-                const { contents } = await fix.s3Service.listObjects({})
-
-                expect(contents).toEqual([
-                    {
-                        eTag: undefined,
-                        key: 'a.txt',
-                        lastModified: Temporal.Instant.from('2024-01-01T00:00:00.000Z'),
-                        size: undefined
-                    },
-                    { eTag: undefined, key: 'b.txt', lastModified: undefined, size: undefined }
-                ])
-            })
-        })
-
         it('접두어를 지정하면 해당 접두어로 시작하는 객체만 반환한다', async () => {
             const { contents } = await fix.s3Service.listObjects({ prefix: 'b/' })
             expect(contents.map(({ key }) => key).sort()).toEqual(['b/c.txt', 'b/d.txt'])
@@ -739,26 +693,25 @@ describe('S3ObjectService', () => {
             expect(contents.map(({ key }) => key).sort()).toEqual(['b/c.txt', 'b/d.txt'])
             expect(commonPrefixes).toEqual(['b/sub/'])
         })
+    })
 
-        describe('목록 응답의 ETag가 따옴표로 둘러싸여 있으면', () => {
-            beforeEach(() => {
-                vi.spyOn(toAny(fix.s3Service).s3, 'send').mockResolvedValueOnce({
-                    Contents: [
-                        {
-                            ETag: '"abc123"',
-                            Key: 'a.txt',
-                            LastModified: new Date('2024-01-01T00:00:00.000Z'),
-                            Size: 10
-                        }
-                    ]
-                })
-            })
-            it('따옴표를 제거한다', async () => {
-                const { contents } = await fix.s3Service.listObjects({})
-
-                expect(contents[0]?.eTag).toBe('abc123')
-            })
+    it('listObjects는 키 없는 항목을 제외하고 ETag의 따옴표를 제거해 반환한다', async () => {
+        const modifiedAt = new Date('2024-01-01T00:00:00.000Z')
+        vi.spyOn(toAny(fix.s3Service).s3, 'send').mockResolvedValueOnce({
+            Contents: [
+                { Key: 'a.txt', LastModified: modifiedAt, ETag: '"abc123"', Size: 10 },
+                { Key: 'b.txt' },
+                { LastModified: modifiedAt }
+            ]
         })
+
+        const { contents } = await fix.s3Service.listObjects({})
+
+        expect(contents).toEqual([
+            { key: 'a.txt', lastModified: expect.any(Temporal.Instant), eTag: 'abc123', size: 10 },
+            { key: 'b.txt', lastModified: undefined, eTag: undefined, size: undefined }
+        ])
+        expect(contents[0]?.lastModified?.epochMilliseconds).toBe(modifiedAt.getTime())
     })
 
     describe('putObject', () => {

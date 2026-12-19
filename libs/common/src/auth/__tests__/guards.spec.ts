@@ -25,20 +25,31 @@ describe('AuthGuard', () => {
         })
     })
 
-    describe('Bearer 전용', () => {
-        describe('유효한 토큰이 있으면', () => {
-            let headers: { Authorization: string }
-
-            beforeEach(async () => {
-                const token = await fix.jwtService.signAsync({ userId: 'user-1' })
-                headers = { Authorization: `Bearer ${token}` }
-            })
-
-            it('200을 반환한다', async () => {
-                await fix.httpClient.get('/bearer/protected').headers(headers).ok()
-            })
+    describe('유효한 토큰이 있으면', () => {
+        it.each([
+            ['/bearer/protected', 'Bearer'],
+            ['/bearer/protected', 'bearer'],
+            ['/optional', 'Bearer']
+        ])('%s는 %s 토큰의 사용자 정보를 반환한다', async (path, scheme) => {
+            const user = { userId: 'user-1' }
+            const token = await fix.jwtService.signAsync(user)
+            await fix.httpClient
+                .get(path)
+                .headers({ Authorization: `${scheme} ${token}` })
+                .ok({ expected: { user: expect.objectContaining(user) } })
         })
+    })
 
+    describe('인증이 선택 사항이고 Authorization 헤더가 없으면', () => {
+        it.each(['/bearer/optional-route', '/optional'])(
+            '%s는 user에 null을 반환한다',
+            async (path) => {
+                await fix.httpClient.get(path).ok({ expected: { user: null } })
+            }
+        )
+    })
+
+    describe('Bearer 전용', () => {
         describe('토큰 서명은 유효하지만 사용자 ID가 숫자이면', () => {
             let headers: { Authorization: string }
 
@@ -85,19 +96,6 @@ describe('AuthGuard', () => {
             })
         })
 
-        describe('인증 방식을 소문자 bearer로 쓰면', () => {
-            let headers: { Authorization: string }
-
-            beforeEach(async () => {
-                const token = await fix.jwtService.signAsync({ userId: 'user-1' })
-                headers = { Authorization: `bearer ${token}` }
-            })
-
-            it('200을 반환한다', async () => {
-                await fix.httpClient.get('/bearer/protected').headers(headers).ok()
-            })
-        })
-
         describe('Authorization 헤더의 Bearer 뒤에 토큰이 없으면', () => {
             const headersWithoutToken = { Authorization: 'Bearer ' }
 
@@ -113,12 +111,6 @@ describe('AuthGuard', () => {
         describe('인증 정보 없이 @Public 경로를 요청하면', () => {
             it('200을 반환한다', async () => {
                 await fix.httpClient.get('/bearer/public').ok()
-            })
-        })
-
-        describe('인증 정보 없이 @OptionalAuth 경로를 요청하면', () => {
-            it('200을 반환한다', async () => {
-                await fix.httpClient.get('/bearer/optional-route').ok()
             })
         })
 
@@ -140,25 +132,6 @@ describe('AuthGuard', () => {
     })
 
     describe('Optional', () => {
-        describe('Authorization 헤더가 없으면', () => {
-            it('200을 반환한다', async () => {
-                await fix.httpClient.get('/optional').ok()
-            })
-        })
-
-        describe('유효한 Bearer 토큰이 있으면', () => {
-            let headers: { Authorization: string }
-
-            beforeEach(async () => {
-                const token = await fix.jwtService.signAsync({ userId: 'user-1' })
-                headers = { Authorization: `Bearer ${token}` }
-            })
-
-            it('200을 반환한다', async () => {
-                await fix.httpClient.get('/optional').headers(headers).ok()
-            })
-        })
-
         describe('토큰 문자열이 깨져 있으면', () => {
             const invalidTokenHeaders = { Authorization: 'Bearer invalid-token' }
 

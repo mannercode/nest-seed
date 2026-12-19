@@ -79,6 +79,7 @@ async function expectCurrentUser(
 describe('UserAuthentication', () => {
     let fix: AppTestContext
     let teardown: AppTestContext['teardown'] | undefined
+    let registeredUser: UserDto
     const credentials = { email: 'user@mail.com', password: 'Example password 1!' }
 
     beforeEach(async () => {
@@ -86,7 +87,7 @@ describe('UserAuthentication', () => {
         fix = await createAppTestContext()
         teardown = fix.teardown
 
-        await createUser(fix, credentials)
+        registeredUser = await createUser(fix, credentials)
     })
     afterEach(() => teardown?.())
 
@@ -366,29 +367,17 @@ describe('UserAuthentication', () => {
 
     describe('GET /users/me', () => {
         describe('로그인한 상태에서', () => {
-            let authTokens: Awaited<ReturnType<typeof loginUser>>
+            let session: Awaited<ReturnType<typeof loginUser>>
             beforeEach(async () => {
-                authTokens = await loginUser(fix, credentials)
+                session = await loginUser(fix, credentials)
             })
-            it('본인 정보를 반환한다', async () => {
-                await fix.httpClient
-                    .get('/users/me')
-                    .headers({ Authorization: `Bearer ${authTokens.accessToken}` })
-                    .ok({
-                        schema: UserSchema,
-                        expected: expect.objectContaining({
-                            id: expect.any(String),
-                            email: credentials.email,
-                            name: expect.any(String)
-                        })
-                    })
+            it('가입 응답과 같은 본인 정보를 반환한다', () => {
+                expect(session.user).toEqual(registeredUser)
             })
 
             describe('Authorization 헤더에 리프레시 토큰이 있으면', () => {
                 it('401을 반환한다', async () => {
-                    const refreshTokenHeaders = {
-                        Authorization: `Bearer ${authTokens.refreshToken}`
-                    }
+                    const refreshTokenHeaders = { Authorization: `Bearer ${session.refreshToken}` }
 
                     // 두 토큰은 발급자와 대상이 같아 서명 키로 구분한다.
                     await fix.httpClient

@@ -4,14 +4,14 @@ import { CommonErrors } from '#common'
 import { PaginationErrors, PaginationSchema } from '#common/pagination'
 
 describe('PaginationDto', () => {
-    let fix: PaginationFixture
-
-    beforeEach(async () => {
-        fix = await createPaginationFixture()
-    })
-    afterEach(() => fix.teardown())
-
     describe('GET /pagination', () => {
+        let fix: PaginationFixture
+
+        beforeEach(async () => {
+            fix = await createPaginationFixture()
+        })
+        afterEach(() => fix.teardown())
+
         describe('페이지·크기·정렬 조건이 유효하면', () => {
             const query = { page: 2, size: 3, orderby: 'name:asc' }
 

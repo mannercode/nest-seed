@@ -12,7 +12,6 @@ import {
 import { nullObjectId } from '@mannercode/testing'
 import { getVitestWorkerId } from '@mannercode/tools/vitest-helpers'
 import { HttpStatus } from '@nestjs/common'
-import { SchedulerRegistry } from '@nestjs/schedule'
 import { AppConfigService } from '#config'
 import { type AssetDto, type AssetPresignedUploadDto, AssetsService } from '#infrastructure'
 import {
@@ -43,7 +42,6 @@ describe('AssetsService', () => {
     let fix: AppTestContext
     let teardown: AppTestContext['teardown'] | undefined
     let assetsService: AssetsService
-    let scheduler: SchedulerRegistry
     const file = testAssets.small
 
     beforeEach(async () => {
@@ -52,7 +50,6 @@ describe('AssetsService', () => {
         fix = await createAppTestContext()
         teardown = fix.teardown
         assetsService = fix.module.get(AssetsService)
-        scheduler = fix.module.get(SchedulerRegistry)
     })
     afterEach(() => teardown?.())
 
@@ -541,7 +538,10 @@ describe('AssetsService', () => {
             })
         })
 
-        describe('소유자가 확정된 에셋이 존재하면', () => {
+        describe.each([
+            { difference: '엔티티 ID만', change: { entityId: nullObjectId } },
+            { difference: '서비스만', change: { service: 'other-service' } }
+        ])('기존 소유자와 $difference 다르면', ({ change }) => {
             let assetId: string
             let original: ReturnType<typeof buildFinalizeAssetDto>
             beforeEach(async () => {
@@ -549,8 +549,8 @@ describe('AssetsService', () => {
                 original = buildFinalizeAssetDto()
                 await assetsService.finalizeUpload(assetId, original)
             })
-            it('다른 소유자로 완료 처리를 요청하면 409 예외를 던지고 기존 소유권과 파일을 유지한다', async () => {
-                const other = { owner: { ...original.owner, entityId: nullObjectId } }
+            it('409 예외를 던지고 기존 소유권과 파일을 유지한다', async () => {
+                const other = buildFinalizeAssetDto(change)
                 await expect(assetsService.finalizeUpload(assetId, other)).rejects.toMatchObject({
                     status: HttpStatus.CONFLICT
                 })
@@ -670,6 +670,7 @@ describe('AssetsService', () => {
                     await expect(assetsService.findOwner(remaining.id)).resolves.toEqual(
                         remaining.owner
                     )
+                    await expect(assetsService.isUploadComplete(remaining.id)).resolves.toBe(true)
                     expect(Checksum.fromBuffer(await downloadAsset(remaining))).toEqual(
                         file.checksum
                     )
@@ -725,47 +726,30 @@ describe('AssetsService', () => {
     })
 
     describe('cleanupExpiredUploads', () => {
-        let assetId: string
-
-        beforeEach(async () => {
-            expect(scheduler.doesExist('cron', 'registration.cleanupExpiredPhotos')).toBe(true)
-
-            const createDto = buildCreateAssetDto(file)
-            const createdAsset = await assetsService.create(createDto)
-            assetId = createdAsset.assetId
-        })
-
         describe('미완료 에셋의 업로드 기한이 남아 있으면', () => {
             it('에셋을 유지한다', async () => {
+                const { assetId } = await createAsset(fix, file)
                 await assetsService.cleanupExpiredUploads()
 
                 await expect(assetsService.getMany([assetId])).resolves.toHaveLength(1)
             })
         })
 
-        describe('미완료 에셋의 업로드 기한이 지났으면', () => {
-            beforeEach(async () => {
+        describe('미완료 에셋과 완료된 에셋의 업로드 기한이 지났으면', () => {
+            it('미완료 에셋만 삭제하고 완료된 에셋의 소유권과 파일을 유지한다', async () => {
+                const pending = await createAsset(fix, file)
+                const finalized = await uploadAndFinalizeAsset(fix, file)
                 advancePastUploadDeadline(fix)
-            })
-            it('에셋을 삭제한다', async () => {
+
                 await assetsService.cleanupExpiredUploads()
 
-                await expect(assetsService.getMany([assetId])).rejects.toMatchObject({
+                await expect(assetsService.getMany([pending.assetId])).rejects.toMatchObject({
                     status: HttpStatus.NOT_FOUND
                 })
-            })
-        })
-
-        describe('소유자가 확정된 에셋의 업로드 기한이 지났으면', () => {
-            let finalizedAsset: AssetDto
-            beforeEach(async () => {
-                finalizedAsset = await uploadAndFinalizeAsset(fix, file)
-                advancePastUploadDeadline(fix)
-            })
-            it('에셋을 유지한다', async () => {
-                await assetsService.cleanupExpiredUploads()
-
-                await expect(assetsService.getMany([finalizedAsset.id])).resolves.toHaveLength(1)
+                await expect(assetsService.findOwner(finalized.id)).resolves.toEqual(
+                    finalized.owner
+                )
+                await expect(assetsService.isUploadComplete(finalized.id)).resolves.toBe(true)
             })
         })
 

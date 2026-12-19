@@ -88,11 +88,12 @@ describe('PathUtil', () => {
         })
 
         describe('isDirectory', () => {
-            describe('대상 경로가 디렉터리이면', () => {
-                it('true를 반환한다', async () => {
-                    const result = await PathUtil.isDirectory(tempDir)
-                    expect(result).toBe(true)
-                })
+            it('디렉터리이면 true를, 일반 파일이면 false를 반환한다', async () => {
+                const filePath = PathUtil.join(tempDir, 'file.txt')
+                await fs.writeFile(filePath, '')
+
+                await expect(PathUtil.isDirectory(tempDir)).resolves.toBe(true)
+                await expect(PathUtil.isDirectory(filePath)).resolves.toBe(false)
             })
 
             describe('대상 경로가 존재하지 않으면', () => {

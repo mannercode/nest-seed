@@ -226,12 +226,21 @@ test.describe('로그인 후', () => {
         return api.post(`${API_BASE_URL}/users/refresh`, { data: { refreshToken } })
     }
 
-    test('대소문자를 바꾼 갱신 경로도 404를 반환하고 기존 세션을 유지한다', async ({
+    async function expectSessionPreserved(context: BrowserContext, api: APIRequestContext) {
+        const access = await sessionCookie(context, ACCESS_COOKIE)
+        const refresh = await sessionCookie(context, REFRESH_COOKIE)
+        expect(access.value === accessCookie.value, ACCESS_COOKIE).toBe(true)
+        expect(refresh.value === refreshToken, REFRESH_COOKIE).toBe(true)
+        expect((await refreshSession(api)).status()).toBe(200)
+    }
+
+    test('대소문자를 바꾼 갱신 경로도 404를 반환하고 쿠키와 서버 세션을 유지한다', async ({
+        context,
         page,
         request: api
     }) => {
         await expectRefreshBlocked(page, '/api/Users/Refresh', refreshToken)
-        expect((await refreshSession(api)).status()).toBe(200)
+        await expectSessionPreserved(context, api)
     })
 
     for (const method of ['GET', 'HEAD']) {
@@ -245,11 +254,7 @@ test.describe('로그인 후', () => {
                 method
             )
             expect(status).toBe(404)
-            const access = await sessionCookie(context, ACCESS_COOKIE)
-            const refresh = await sessionCookie(context, REFRESH_COOKIE)
-            expect(access.value === accessCookie.value, ACCESS_COOKIE).toBe(true)
-            expect(refresh.value === refreshToken, REFRESH_COOKIE).toBe(true)
-            expect((await refreshSession(api)).status()).toBe(200)
+            await expectSessionPreserved(context, api)
         })
     }
 
@@ -272,6 +277,17 @@ test.describe('로그인 후', () => {
 
     test.describe('액세스 쿠키의 토큰이 유효하지 않으면', () => {
         const invalidAccess = 'invalid-access-token'
+
+        async function refreshedCookies(context: BrowserContext, previousRefresh: string) {
+            const access = await sessionCookie(context, ACCESS_COOKIE)
+            const refresh = await sessionCookie(context, REFRESH_COOKIE)
+            expect(access.value).toMatch(/\S/)
+            expect(refresh.value).toMatch(/\S/)
+            expect(access.value === invalidAccess, ACCESS_COOKIE).toBe(false)
+            expect(refresh.value === previousRefresh, REFRESH_COOKIE).toBe(false)
+            return { access: access.value, refresh: refresh.value }
+        }
+
         test.beforeEach(async ({ context }) => {
             await context.addCookies([{ ...accessCookie, value: invalidAccess }])
         })
@@ -333,21 +349,47 @@ test.describe('로그인 후', () => {
                     expect(updated.status).toBe(200)
                     expect(await home!.json()).toMatchObject({ user: { email } })
                     expect(JSON.parse(updated.body)).toMatchObject({ email, name: newName })
-                    for (const [name, previous] of [
-                        [ACCESS_COOKIE, invalidAccess],
-                        [REFRESH_COOKIE, refreshToken]
-                    ] as const) {
-                        const issued = await sessionCookie(otherPage.context(), name)
-                        const reused = await sessionCookie(context, name)
-                        expect(issued.value).toMatch(/\S/)
-                        expect(issued.value === previous, name).toBe(false)
-                        expect(reused.value === issued.value, name).toBe(true)
-                    }
+                    const issued = await refreshedCookies(otherPage.context(), refreshToken)
+                    const reused = await refreshedCookies(context, refreshToken)
+                    expect(reused.access === issued.access, ACCESS_COOKIE).toBe(true)
+                    expect(reused.refresh === issued.refresh, REFRESH_COOKIE).toBe(true)
                 } finally {
                     await otherPage.close()
                 }
             })
         }
+
+        test('서로 다른 사용자가 동시에 요청하면 각자 본인 정보와 서로 다른 새 토큰을 받는다', async ({
+            browser,
+            context,
+            page,
+            request: api
+        }) => {
+            const otherPage = await browser.newPage({ baseURL: WEB_BASE_URL })
+            try {
+                const otherEmail = await loginByHttp(otherPage, api, '/api/users/login')
+                const otherContext = otherPage.context()
+                const otherAccess = await sessionCookie(otherContext, ACCESS_COOKIE)
+                const otherRefresh = await sessionCookie(otherContext, REFRESH_COOKIE)
+                await otherContext.addCookies([{ ...otherAccess, value: invalidAccess }])
+
+                const [mine, other] = await Promise.all([
+                    page.goto('/api/users/me'),
+                    otherPage.goto('/api/users/me')
+                ])
+                expect(mine?.status()).toBe(200)
+                expect(other?.status()).toBe(200)
+                expect(await mine!.json()).toMatchObject({ email })
+                expect(await other!.json()).toMatchObject({ email: otherEmail })
+
+                const issued = await refreshedCookies(context, refreshToken)
+                const otherIssued = await refreshedCookies(otherContext, otherRefresh.value)
+                expect(issued.access === otherIssued.access, ACCESS_COOKIE).toBe(false)
+                expect(issued.refresh === otherIssued.refresh, REFRESH_COOKIE).toBe(false)
+            } finally {
+                await otherPage.close()
+            }
+        })
 
         test('서버에서 로그아웃한 세션은 401을 반환하고 두 인증 쿠키를 지운다', async ({
             page,

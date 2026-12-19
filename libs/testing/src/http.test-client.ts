@@ -120,8 +120,9 @@ export class HttpTestClient {
         return response
     }
     serviceUnavailable = this.status(HttpStatus.SERVICE_UNAVAILABLE)
+    /** 메시지 본문과 해당 프레임의 id 필드를 전달한다. id가 없으면 두 번째 인자는 undefined다. */
     sse(
-        messageHandler: (data: string) => void,
+        messageHandler: (data: string, id: string | undefined) => void,
         errorHandler: (reason: any) => void,
         readyHandler?: () => void
     ): this {
@@ -129,11 +130,12 @@ export class HttpTestClient {
             if (message.event === 'error') {
                 errorHandler(message)
             } else if (message.data !== undefined) {
-                messageHandler(message.data)
+                messageHandler(message.data, message.id)
             }
         })
 
         this.currentRequest
+            .redirects(0)
             .set('Accept', 'text/event-stream')
             .buffer(true)
             .ok(() => true)

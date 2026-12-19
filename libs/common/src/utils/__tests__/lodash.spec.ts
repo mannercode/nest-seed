@@ -51,13 +51,9 @@ describe('omit', () => {
         expect(omit<{ a: number }, 'a'>(input, ['a'])).toBeUndefined()
     })
 
-    it('지정된 키를 제외한 객체를 반환한다', () => {
-        expect(omit({ a: 1, b: 2, c: 3 }, ['b'])).toStrictEqual({ a: 1, c: 3 })
-    })
-
-    it('입력 객체를 변경하지 않는다', () => {
+    it('원본을 유지하고 지정된 키를 제외한 객체를 반환한다', () => {
         const input = { a: 1, b: 2, c: 3 }
-        omit(input, ['b'])
+        expect(omit(input, ['b'])).toStrictEqual({ a: 1, c: 3 })
         expect(input).toEqual({ a: 1, b: 2, c: 3 })
     })
 })

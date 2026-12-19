@@ -538,10 +538,14 @@ describe('CrudRepository', () => {
                 await expect(fix.soft.create('one', { signal })).rejects.toBe(reason)
                 expect(await fix.soft.countDocuments({})).toBe(0)
             })
-            it('여러 문서를 저장하지 않고 취소 사유를 던진다', async () => {
-                await expect(fix.soft.createMany(['a', 'b'], { signal })).rejects.toBe(reason)
-                expect(await fix.soft.countDocuments({})).toBe(0)
-            })
+            it.each([1, 2])(
+                '%i건의 일괄 삽입을 요청하면 문서를 저장하지 않고 취소 사유를 던진다',
+                async (count) => {
+                    const names = Array.from({ length: count }, (_, index) => String(index))
+                    await expect(fix.soft.createMany(names, { signal })).rejects.toBe(reason)
+                    expect(await fix.soft.countDocuments({})).toBe(0)
+                }
+            )
         })
 
         describe('삽입할 문서 배열이 비어 있으면', () => {
@@ -555,27 +559,6 @@ describe('CrudRepository', () => {
                 await fix.soft.insertDrafts(documents)
 
                 expect(insertMany).not.toHaveBeenCalled()
-            })
-        })
-
-        describe('signal이 이미 취소되었으면', () => {
-            let controller: AbortController
-            beforeEach(() => {
-                controller = new AbortController()
-                controller.abort(new Error('cancelled'))
-            })
-            it('한 건 또는 여러 건의 저장을 요청하면 쓰기 전에 취소 오류를 던진다', async () => {
-                await expect(
-                    fix.soft.create('cancelled', { signal: controller.signal })
-                ).rejects.toThrow('cancelled')
-                await expect(
-                    fix.soft.insertDrafts(
-                        [fix.soft.draft('cancelled-many')],
-                        undefined,
-                        controller.signal
-                    )
-                ).rejects.toThrow('cancelled')
-                await expect(fix.soft.collection.countDocuments({})).resolves.toBe(0)
             })
         })
 
@@ -845,38 +828,39 @@ describe('CrudRepository', () => {
             })
         })
 
-        describe('soft delete 저장소에 문서 두 개가 존재하면', () => {
-            let ids: string[]
-            beforeEach(async () => {
-                const docs = await fix.soft.createMany(['a', 'b'])
-                ids = docs.map(({ id }) => id)
-            })
-            it('두 문서를 삭제하면 개수 2를 반환하고 같은 ID로 재삭제하면 0을 반환한다', async () => {
-                await expect(fix.soft.deleteMany({ ids })).resolves.toEqual({ deletedCount: 2 })
-                await expect(fix.soft.deleteMany({ ids })).resolves.toEqual({ deletedCount: 0 })
-            })
+        it('일괄 soft delete는 지정한 문서에만 삭제 시각을 기록하고 재삭제 시 0건을 반환한다', async () => {
+            const targets = await fix.soft.createMany(['a', 'b'])
+            const kept = await fix.soft.create('kept')
+            const ids = targets.map(({ id }) => id)
+
+            await expect(fix.soft.deleteMany({ ids })).resolves.toEqual({ deletedCount: 2 })
+            const active = await fix.soft.findMany({ ids: [...ids, kept.id] })
+            expect(active.map(({ id }) => id)).toEqual([kept.id])
+            const stored = await fix.soft.collection.find(fix.soft.idsFilter(ids)).toArray()
+            expect(stored).toHaveLength(2)
+            for (const doc of stored) expect(doc.deletedAt).toBeInstanceOf(Date)
+            await expect(fix.soft.deleteMany({ ids })).resolves.toEqual({ deletedCount: 0 })
         })
 
-        describe('hard delete 저장소에 문서 두 개가 존재하면', () => {
-            let samples: Sample[]
-            beforeEach(async () => {
-                samples = await fix.hard.createMany(['a', 'b'])
-            })
-            it('삭제하면 원본 문서가 사라지고 같은 ID의 재삭제는 찾을 수 없다는 예외를 던진다', async () => {
-                const [first, second] = samples
-                if (!first || !second) throw new Error('samples must exist')
+        it('hard delete로 원본을 삭제한 뒤 같은 ID로 다시 삭제하면 문서 없음 예외를 던진다', async () => {
+            const kept = await fix.hard.create('kept')
+            const { id } = await fix.hard.create('target')
 
-                await fix.hard.delete({ id: first.id })
-                await expect(
-                    fix.hard.collection.findOne({ _id: objectId(first.id) })
-                ).resolves.toBeNull()
-                await expect(fix.hard.delete({ id: first.id })).rejects.toBeInstanceOf(
-                    NotFoundException
-                )
-                await expect(fix.hard.deleteMany({ ids: [second.id] })).resolves.toEqual({
-                    deletedCount: 1
-                })
-            })
+            await fix.hard.delete({ id })
+            await expect(fix.hard.collection.findOne({ _id: objectId(id) })).resolves.toBeNull()
+            await expect(fix.hard.find({ id: kept.id })).resolves.toMatchObject({ id: kept.id })
+            await expect(fix.hard.delete({ id })).rejects.toBeInstanceOf(NotFoundException)
+        })
+
+        it('일괄 hard delete는 지정한 문서만 물리적으로 삭제한다', async () => {
+            const targets = await fix.hard.createMany(['a', 'b'])
+            const kept = await fix.hard.create('kept')
+            const ids = targets.map(({ id }) => id)
+
+            await expect(fix.hard.deleteMany({ ids })).resolves.toEqual({ deletedCount: 2 })
+            const remaining = await fix.hard.collection.countDocuments(fix.hard.idsFilter(ids))
+            expect(remaining).toBe(0)
+            await expect(fix.hard.find({ id: kept.id })).resolves.toMatchObject({ id: kept.id })
         })
     })
 
