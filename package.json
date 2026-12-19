@@ -25,7 +25,7 @@
     "devDependencies": {
         "@aws-sdk/client-s3": "3.1191.0",
         "@aws-sdk/s3-presigned-post": "3.1191.0",
-        "@aws-sdk/s3-request-presigner": "3.1191.0",
+        "@aws-sdk/s3-request-presigner": "3.1192.0",
         "@commitlint/cli": "21.3.0",
         "@commitlint/config-conventional": "21.3.0",
         "@mannercode/tools": "workspace:*",
