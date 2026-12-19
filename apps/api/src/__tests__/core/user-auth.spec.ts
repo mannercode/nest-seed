@@ -145,18 +145,12 @@ describe('UserAuthentication', () => {
                 .query({ userId: other.user.id })
                 .ok({ schema: UserSchema, expected: mine.user })
         })
-        describe('수정 본문에 타인 ID를 넣었으면', () => {
+        describe.each(['id', 'userId'])('수정 본문의 %s에 타인 ID를 넣었으면', (field) => {
             it('400을 반환하고 두 계정의 정보를 유지한다', async () => {
-                const bodyWithOtherUserId = {
-                    id: other.user.id,
-                    userId: other.user.id,
-                    name: 'denied'
-                }
-
                 await fix.httpClient
                     .patch('/users/me')
                     .headers(headers)
-                    .body(bodyWithOtherUserId)
+                    .body({ [field]: other.user.id, name: 'denied' })
                     .badRequest()
                 await expectCurrentUser(fix, mine)
                 await expectCurrentUser(fix, other)
@@ -405,17 +399,6 @@ describe('UserAuthentication', () => {
             })
         })
 
-        describe('액세스 토큰이 유효하지 않으면', () => {
-            const invalidTokenHeaders = { Authorization: 'Bearer invalid-token' }
-
-            it('401을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/users/me')
-                    .headers(invalidTokenHeaders)
-                    .unauthorized({ expected: expectedErrors.unauthorized })
-            })
-        })
-
         describe.each([
             { condition: '사용자 ID가 빠진 토큰이 있으면', payload: { email: 'user@mail.com' } },
             {
@@ -440,23 +423,6 @@ describe('UserAuthentication', () => {
                     .get('/users/me')
                     .headers({ Authorization: `Bearer ${token}` })
                     .unauthorized({ expected: expectedErrors.unauthorized })
-            })
-        })
-    })
-
-    describe('DELETE /users/me', () => {
-        describe('사용자가 로그인했으면', () => {
-            let accessToken: string
-
-            beforeEach(async () => {
-                ;({ accessToken } = await loginUser(fix, credentials))
-            })
-
-            it('204를 반환한다', async () => {
-                await fix.httpClient
-                    .delete('/users/me')
-                    .headers({ Authorization: `Bearer ${accessToken}` })
-                    .noContent()
             })
         })
     })

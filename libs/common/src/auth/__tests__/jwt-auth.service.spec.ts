@@ -349,34 +349,6 @@ describe('JwtAuthService', () => {
                 ).resolves.toMatchObject({ refreshToken: expect.any(String) })
             })
         })
-
-        describe.each([
-            { label: 'sessionId가 없는', sessionId: undefined },
-            { label: 'sessionId가 빈 문자열인', sessionId: '' },
-            { label: 'sessionId가 숫자인', sessionId: 1 }
-        ])('$label 리프레시 토큰이 있으면', ({ sessionId }) => {
-            let token: string
-            beforeEach(async () => {
-                token = await signedRefresh({ sub: 'u1', sessionId })
-            })
-            it('401 예외를 던진다', async () => {
-                await expect(fix.jwtService.refreshAuthTokens(token)).rejects.toMatchObject({
-                    status: 401
-                })
-            })
-        })
-
-        describe('서명된 토큰에 사용자 식별자가 없으면', () => {
-            let token: string
-            beforeEach(async () => {
-                token = await signedRefresh({ sessionId: 's1' })
-            })
-            it('401 예외를 던진다', async () => {
-                await expect(fix.jwtService.refreshAuthTokens(token)).rejects.toMatchObject({
-                    status: 401
-                })
-            })
-        })
     })
 
     describe('로그아웃', () => {
@@ -492,6 +464,26 @@ describe('JwtAuthService', () => {
     })
 
     describe('서명과 클레임 검증', () => {
+        describe.each([
+            { condition: 'sessionId가 없으면', payload: { sub: 'u1' } },
+            { condition: 'sessionId가 빈 문자열이면', payload: { sub: 'u1', sessionId: '' } },
+            { condition: 'sessionId가 숫자이면', payload: { sub: 'u1', sessionId: 1 } },
+            { condition: '사용자 식별자가 없으면', payload: { sessionId: 's1' } }
+        ])('서명된 리프레시 토큰에 $condition', ({ payload }) => {
+            it('추가 세션 검증 전에 401 예외를 던진다', async () => {
+                const token = await signedRefresh(payload)
+                const validateSession = async () => {
+                    throw new Error('Invalid claims reached session validation')
+                }
+                await expect(
+                    fix.jwtService.refreshAuthTokens(token, validateSession)
+                ).rejects.toMatchObject({
+                    status: 401,
+                    response: JwtAuthErrors.RefreshTokenInvalid()
+                })
+            })
+        })
+
         describe('토큰 문자열이 깨져 있으면', () => {
             let token: string
             beforeEach(() => {

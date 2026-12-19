@@ -1,4 +1,5 @@
 import { RestateWorkflowClient, TemporalJsonSerde } from '@mannercode/common'
+import { nullObjectId } from '@mannercode/testing'
 import type { INestApplication } from '@nestjs/common'
 import { connect, HttpCallError } from '@restatedev/restate-sdk-clients'
 import { Collection } from 'mongodb'
@@ -7,6 +8,7 @@ import { AppConfigService } from '#config'
 import {
     JobDemoService,
     TextJobInputSchema,
+    type TextJobResult,
     TextJobResultSchema,
     TextJobSchema,
     TextJobWorkflow
@@ -115,28 +117,39 @@ describe('JobDemoService', () => {
             expect((await fetch(fix.deploymentUrl)).status).toBe(200)
         })
     })
-    async function submitTextJob() {
+    async function submitTextJob(text: string) {
         const { body } = await fix.httpClient
             .post('/job-demo/jobs')
             .headers({ Authorization: 'Bearer ' + token })
-            .body({ text: 'Hello 🌱' })
+            .body({ text })
             .accepted({ schema: z.object({ jobId: z.string() }) })
         return body.jobId
     }
 
-    async function expectCompletedJob(jobId: string) {
-        const result = await jobs.waitForJob(jobId)
-        expect(result).toEqual({ text: 'HELLO 🌱', characterCount: 7 })
+    async function expectCompletedJob(jobId: string, result: TextJobResult) {
+        await expect(jobs.waitForJob(jobId)).resolves.toEqual(result)
         await fix.httpClient
             .get('/job-demo/jobs/' + jobId)
             .headers({ Authorization: 'Bearer ' + token })
             .ok({ schema: TextJobSchema, expected: { jobId, status: 'completed', result } })
     }
 
-    describe('텍스트 작업을 제출하면', () => {
-        it('대문자로 변환한 결과를 조회할 수 있다', async () => {
-            const jobId = await submitTextJob()
-            await expectCompletedJob(jobId)
+    describe('같은 사용자가 서로 다른 텍스트 작업을 제출하면', () => {
+        it('각 작업 ID에 해당하는 대문자 변환 결과를 반환한다', async () => {
+            const firstId = await submitTextJob('Hello 🌱')
+            const secondId = await submitTextJob('seed')
+            await jobs.waitForWorkflows()
+            await expectCompletedJob(firstId, { text: 'HELLO 🌱', characterCount: 7 })
+            await expectCompletedJob(secondId, { text: 'SEED', characterCount: 4 })
+        })
+    })
+    describe('본인이 제출한 작업이 있어도', () => {
+        it('존재하지 않는 작업 ID로 조회하면 404를 반환한다', async () => {
+            await submitTextJob('existing')
+            await fix.httpClient
+                .get('/job-demo/jobs/' + nullObjectId)
+                .headers({ Authorization: 'Bearer ' + token })
+                .notFound()
         })
     })
     describe('첫 결과 저장이 실패하면', () => {
@@ -150,9 +163,9 @@ describe('JobDemoService', () => {
             })
         })
         it('재시도 후 같은 작업의 결과를 조회할 수 있다', async () => {
-            const jobId = await submitTextJob()
+            const jobId = await submitTextJob('Hello 🌱')
             await writeFailure
-            await expectCompletedJob(jobId)
+            await expectCompletedJob(jobId, { text: 'HELLO 🌱', characterCount: 7 })
         })
     })
     describe('작업 결과를 저장하기 전에', () => {

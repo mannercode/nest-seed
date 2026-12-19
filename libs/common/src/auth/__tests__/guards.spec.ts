@@ -15,6 +15,16 @@ describe('AuthGuard', () => {
         await fix.teardown()
     })
 
+    describe('유효한 JWT를 Basic 방식으로 보내면', () => {
+        it.each(['/bearer/protected', '/optional'])('%s 요청에 401을 반환한다', async (path) => {
+            const token = await fix.jwtService.signAsync({ userId: 'user-1' })
+            await fix.httpClient
+                .get(path)
+                .headers({ Authorization: `Basic ${token}` })
+                .unauthorized()
+        })
+    })
+
     describe('Bearer 전용', () => {
         describe('유효한 토큰이 있으면', () => {
             let headers: { Authorization: string }
@@ -72,17 +82,6 @@ describe('AuthGuard', () => {
 
             it('401을 반환한다', async () => {
                 await fix.httpClient.get('/bearer/protected').headers(headers).unauthorized()
-            })
-        })
-
-        describe('Authorization 헤더의 인증 방식이 Basic이면', () => {
-            const basicAuthHeaders = { Authorization: 'Basic credentials' }
-
-            it('401을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/bearer/protected')
-                    .headers(basicAuthHeaders)
-                    .unauthorized()
             })
         })
 
@@ -181,14 +180,6 @@ describe('AuthGuard', () => {
 
             it('401을 반환한다', async () => {
                 await fix.httpClient.get('/optional').headers(headers).unauthorized()
-            })
-        })
-
-        describe('Authorization 헤더의 인증 방식이 Basic이면', () => {
-            const basicAuthHeaders = { Authorization: 'Basic credentials' }
-
-            it('401을 반환한다', async () => {
-                await fix.httpClient.get('/optional').headers(basicAuthHeaders).unauthorized()
             })
         })
 

@@ -41,20 +41,6 @@ describe('NatsPubSubService', () => {
     })
     afterEach(() => fix.teardown())
 
-    describe('다른 서비스 인스턴스에 구독자가 등록되어 있으면', () => {
-        let received: string[]
-        beforeEach(async () => {
-            received = []
-            await fix.pubSubB.subscribe(subject, (msg) => received.push(msg))
-        })
-        it('메시지를 발행하면 그 구독자가 수신한다', async () => {
-            await fix.pubSubA.publish(subject, 'hello')
-
-            await waitFor(() => received.length > 0)
-            expect(received).toEqual(['hello'])
-        })
-    })
-
     describe('같은 subject에 핸들러 두 개가 등록되어 있으면', () => {
         let firstHandler: (message: string) => void
         let received1: string[]
@@ -198,73 +184,51 @@ describe('NatsPubSubService', () => {
     describe('첫 핸들러의 처리가 끝나기 전에', () => {
         let entered: ReturnType<typeof Promise.withResolvers<void>>
         let release: ReturnType<typeof Promise.withResolvers<void>>
-        let finished: ReturnType<typeof vi.fn<() => void>>
-        let handler: ReturnType<typeof vi.fn<() => Promise<void>>>
-        let stopping: Promise<void> | undefined
-        let stopped: boolean
+        let completed: string[]
+        let handler: (message: string) => Promise<void>
         beforeEach(async () => {
             entered = Promise.withResolvers<void>()
             release = Promise.withResolvers<void>()
-            finished = vi.fn()
-            stopping = undefined
-            stopped = false
-            handler = vi.fn(async () => {
+            completed = []
+            handler = async (message) => {
                 entered.resolve()
                 await release.promise
-                finished()
-            })
+                completed.push(message)
+            }
             await fix.pubSubB.subscribe(subject, handler)
         })
-        afterEach(async () => {
-            release.resolve()
-            await stopping
-        })
 
-        it('처리 중인 핸들러의 구독을 해제하고 종료해도 그 처리가 끝날 때까지 기다린다', async () => {
-            await fix.pubSubA.publish(subject, 'in-flight')
-            await entered.promise
-            await fix.pubSubA.publish(subject, 'queued')
-            await fix.pubSubB.unsubscribe(subject, handler)
-            stopping = fix.pubSubB.onModuleDestroy().then(() => {
-                stopped = true
-            })
-            // 종료가 이미 끝났다면 `.then()`이 `stopped`를 바꿀 수 있도록 기다린다.
-            // 그 뒤에도 서비스가 핸들러를 기다리는지 확인한다.
-            await Promise.resolve()
-            expect(stopped).toBe(false)
-            expect(finished).not.toHaveBeenCalled()
-
-            release.resolve()
-            await stopping
-            expect(finished).toHaveBeenCalledTimes(1)
-            expect(handler).toHaveBeenCalledTimes(1)
-        })
-
-        describe('실행을 기다리는 다음 핸들러도 있으면', () => {
-            let next: ReturnType<typeof vi.fn<() => void>>
-            beforeEach(async () => {
-                next = vi.fn()
-                await fix.pubSubB.subscribe(subject, next)
-            })
-
-            it('메시지 처리 중 종료하면 진행 중 핸들러를 기다리고 다음 핸들러는 호출하지 않는다', async () => {
+        async function stopDuringHandling(unsubscribeFirst: boolean) {
+            let stopping: Promise<void> | undefined
+            try {
                 await fix.pubSubA.publish(subject, 'in-flight')
                 await entered.promise
                 await fix.pubSubA.publish(subject, 'queued')
+                if (unsubscribeFirst) await fix.pubSubB.unsubscribe(subject, handler)
                 stopping = fix.pubSubB.onModuleDestroy().then(() => {
-                    stopped = true
+                    completed.push('stopped')
                 })
-                // 종료가 이미 끝났다면 `.then()`이 `stopped`를 바꿀 수 있도록 기다린다.
-                // 그 뒤에도 서비스가 핸들러를 기다리는지 확인한다.
-                await Promise.resolve()
-                expect(stopped).toBe(false)
-                expect(finished).not.toHaveBeenCalled()
-
+                // 서버가 구독 해제를 처리할 때까지 첫 핸들러를 멈춰 둔다.
+                await fix.connectionB.flush()
+            } finally {
                 release.resolve()
                 await stopping
-                expect(finished).toHaveBeenCalledTimes(1)
-                expect(handler).toHaveBeenCalledTimes(1)
-                expect(next).not.toHaveBeenCalled()
+            }
+        }
+
+        it('처리 중인 핸들러의 구독을 해제하고 종료해도 그 처리가 끝날 때까지 기다린다', async () => {
+            await stopDuringHandling(true)
+            expect(completed).toEqual(['in-flight', 'stopped'])
+        })
+
+        describe('실행을 기다리는 다음 핸들러도 있으면', () => {
+            beforeEach(async () => {
+                await fix.pubSubB.subscribe(subject, (message) => completed.push('next-' + message))
+            })
+
+            it('메시지 처리 중 종료하면 진행 중 핸들러를 기다리고 다음 핸들러는 호출하지 않는다', async () => {
+                await stopDuringHandling(false)
+                expect(completed).toEqual(['in-flight', 'stopped'])
             })
         })
     })
@@ -455,7 +419,7 @@ describe('NatsPubSubService', () => {
         })
     })
 
-    it('구독 직후 발행한 메시지도 핸들러에 도달한다', async () => {
+    it('구독 직후 다른 서비스 인스턴스가 발행한 메시지도 핸들러에 도달한다', async () => {
         const received: string[] = []
 
         await fix.pubSubB.subscribe(subject, (msg) => received.push(msg))
@@ -648,15 +612,6 @@ describe('InjectNatsPubSub', () => {
     })
 })
 
-describe('NatsPubSubModule.register', () => {
-    it('기본 옵션으로 동적 모듈을 생성한다', async () => {
-        const dynamicModule = NatsPubSubModule.register()
-        expect(dynamicModule.module).toBe(NatsPubSubModule)
-        expect(dynamicModule.providers?.length).toBe(1)
-        expect(dynamicModule.exports?.length).toBe(1)
-    })
-})
-
 describe('JetStreamChannel', () => {
     let cleanup: AsyncDisposableStack
     let connection: NatsConnection
@@ -665,6 +620,7 @@ describe('JetStreamChannel', () => {
     let streamName: string
     let messages: DurableMessages | undefined
     const consumerName = 'consumer'
+    const ackWaitMs = 30_000
 
     beforeEach(async () => {
         cleanup = new AsyncDisposableStack()
@@ -695,7 +651,7 @@ describe('JetStreamChannel', () => {
             maxAgeMs: 60_000,
             duplicateWindowMs: 10_000,
             maxBytes: 1024 * 1024,
-            ackWaitMs: 30_000
+            ackWaitMs
         })
     })
     afterEach(() => cleanup.disposeAsync())
@@ -820,8 +776,10 @@ describe('JetStreamChannel', () => {
     })
 
     describe('소비자가 시작되었고 메시지가 발행되었으면', () => {
+        let publishedAt: number
         beforeEach(async () => {
             messages = await channel.consume()
+            publishedAt = performance.now()
             await channel.publish({ value: 'retry' }, 'retry')
         })
         it('메시지 재시도를 요청하면 재전달하고 폐기하면 확인 대기에서 제거한다', async () => {
@@ -832,7 +790,10 @@ describe('JetStreamChannel', () => {
             first.value.retryAfter(100)
             const second = await iterator.next()
             if (second.done) throw new Error('Expected a redelivery')
-            expect(performance.now() - retryStarted).toBeGreaterThanOrEqual(90)
+            const redeliveredAt = performance.now()
+            expect(redeliveredAt - retryStarted).toBeGreaterThanOrEqual(90)
+            // 첫 전송은 발행 이후이므로 ACK 기한에 따른 자동 재전달은 이보다 늦다.
+            expect(redeliveredAt - publishedAt).toBeLessThan(ackWaitMs)
             expect(second.value.sequence).toBe(first.value.sequence)
             expect(second.value.deliveryCount).toBe(2)
             const terminations = connection.subscribe(

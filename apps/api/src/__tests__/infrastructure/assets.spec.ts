@@ -32,6 +32,7 @@ import {
     uploadFile,
     workerBucket,
     workerDatabase,
+    type TestAsset,
     type AppTestContext,
     createAppTestContext
 } from '#test-helpers'
@@ -594,32 +595,36 @@ describe('AssetsService', () => {
     })
 
     describe('getMany', () => {
-        describe('에셋이 존재할 때', () => {
-            let assets: AssetDto[]
+        describe('서로 다른 파일을 업로드했으면', () => {
+            let assets: { id: string; source: TestAsset }[]
 
             beforeEach(async () => {
-                assets = await Promise.all([
-                    uploadAndFinalizeAsset(fix, file),
-                    uploadAndFinalizeAsset(fix, file),
-                    uploadAndFinalizeAsset(fix, file)
-                ])
+                assets = await Promise.all(
+                    [testAssets.small, testAssets.json].map(async (source) => {
+                        const { assetId } = await uploadFile(fix, source)
+                        await assetsService.finalizeUpload(assetId, buildFinalizeAssetDto())
+                        return { id: assetId, source }
+                    })
+                )
             })
 
-            it('다운로드 정보를 반환하고 파일 체크섬을 유지한다', async () => {
+            it('각 ID에 해당하는 파일 정보와 원본을 내려받을 수 있는 URL을 반환한다', async () => {
                 const fetchedAssets = await assetsService.getMany(pickIds(assets))
 
-                const expected = assets.map(({ id }) => ({
-                    ...buildCreateAssetDto(file),
-                    id,
-                    owner: buildFinalizeAssetDto().owner,
-                    download: { expiresAt: expect.any(Temporal.Instant), url: expect.any(String) }
-                }))
-                expect(fetchedAssets).toHaveLength(expected.length)
-                expect(fetchedAssets).toEqual(expect.arrayContaining(expected))
-                const buffer = await downloadAsset(ensure(fetchedAssets[0]))
-
-                const checksum = Checksum.fromBuffer(buffer)
-                expect(file.checksum).toEqual(checksum)
+                expect(fetchedAssets).toHaveLength(assets.length)
+                for (const { id, source } of assets) {
+                    const asset = ensure(fetchedAssets.find((item) => item.id === id))
+                    expect(asset).toEqual({
+                        ...buildCreateAssetDto(source),
+                        id,
+                        owner: buildFinalizeAssetDto().owner,
+                        download: {
+                            expiresAt: expect.any(Temporal.Instant),
+                            url: expect.any(String)
+                        }
+                    })
+                    expect(Checksum.fromBuffer(await downloadAsset(asset))).toEqual(source.checksum)
+                }
             })
         })
 

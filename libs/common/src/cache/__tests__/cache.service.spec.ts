@@ -209,16 +209,6 @@ describe('CacheService', () => {
             const storedValue = await fix.cacheService.get('key')
             expect(storedValue).toBe('value')
         })
-
-        describe('Lua 스크립트의 문법이 잘못되었으면', () => {
-            let input: Parameters<typeof fix.cacheService.executeScript>[0]
-            beforeEach(() => {
-                input = 'this is not lua'
-            })
-            it('예외를 그대로 던진다', async () => {
-                await expect(fix.cacheService.executeScript(input, [], [])).rejects.toThrow()
-            })
-        })
     })
 
     describe('withLock', () => {
@@ -615,7 +605,7 @@ describe('CacheService', () => {
             beforeEach(async () => {
                 await expect(
                     fix.cacheService.executeScript('this is not lua', [], [])
-                ).rejects.toThrow()
+                ).rejects.toThrow(/Error compiling script/)
             })
             it('같은 인스턴스로 값을 저장하고 조회할 수 있다', async () => {
                 await fix.cacheService.set('key', 'value')

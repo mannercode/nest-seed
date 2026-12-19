@@ -391,19 +391,12 @@ describe('S3ObjectService', () => {
                 await uploadObject(fix.s3Service, key, body)
             })
 
-            it('다운로드 URL을 반환한다', async () => {
-                const downloadUrl = await fix.s3Service.presignDownloadUrl({
-                    expiresInSec: 60,
-                    key
-                })
-                expect(downloadUrl).toEqual(expect.any(String))
-            })
-
             it('다운로드 URL로 객체를 받을 수 있다', async () => {
                 const downloadUrl = await fix.s3Service.presignDownloadUrl({
                     expiresInSec: 60,
                     key
                 })
+                expect(downloadUrl).toBeTypeOf('string')
 
                 const response = await fetch(downloadUrl)
                 expect(response.ok).toBe(true)

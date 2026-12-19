@@ -151,16 +151,21 @@ describe('HttpTestClient', () => {
             const files = [{ file: Buffer.from('hello'), name: 'files', options: 'a.txt' }]
             const fields = [{ name: 'note', value: 'test-field' }]
 
-            it('둘 다 multipart/form-data에 담는다', async () => {
+            it('multipart/form-data에 필드 값과 파일명, 파일 내용을 담는다', async () => {
                 const { body } = await fix.httpClient
                     .post('/inspect')
                     .attachments(files)
                     .fields(fields)
                     .created()
 
-                expect(body.contentType).toMatch(/^multipart\/form-data/)
-                expect(body.body).toContain('test-field')
-                expect(body.body).toContain('a.txt')
+                const form = await new Response(body.body, {
+                    headers: { 'Content-Type': body.contentType }
+                }).formData()
+                expect(form.get('note')).toBe('test-field')
+                const file = form.get('files')
+                expect.assert(file instanceof File)
+                expect(file.name).toBe('a.txt')
+                expect(await file.text()).toBe('hello')
             })
         })
     })
