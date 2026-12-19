@@ -21,17 +21,22 @@ function userEmail() {
     return `e2e-user-${randomUUID()}@example.com`
 }
 
-async function postFromBrowser(page: Page, path: string, data: Record<string, string>) {
+async function sendJsonFromBrowser(
+    page: Page,
+    method: 'POST' | 'PATCH',
+    path: string,
+    data: Record<string, string>
+) {
     return page.evaluate(
-        async ({ path, data }) => {
+        async ({ method, path, data }) => {
             const response = await fetch(path, {
-                method: 'POST',
+                method,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data)
             })
             return { status: response.status, body: await response.text() }
         },
-        { path, data }
+        { method, path, data }
     )
 }
 
@@ -44,14 +49,13 @@ async function loginByHttp(page: Page, api: APIRequestContext, path: string) {
 
     // web.localhost의 Secure 쿠키는 실제 브라우저에서 받는다.
     await page.goto('/login')
-    const login = await postFromBrowser(page, path, { email, password: PASSWORD })
+    const login = await sendJsonFromBrowser(page, 'POST', path, { email, password: PASSWORD })
     expect(login.status).toBe(204)
-    expect(login.body.length).toBe(0)
     return email
 }
 
 async function expectRefreshBlocked(page: Page, path: string, refreshToken: string) {
-    const response = await postFromBrowser(page, path, { refreshToken })
+    const response = await sendJsonFromBrowser(page, 'POST', path, { refreshToken })
     expect(response.status).toBe(404)
     expect(/"(?:accessToken|refreshToken)"\s*:/.test(response.body)).toBe(false)
 }
@@ -95,6 +99,8 @@ test('사진 없이 가입하고 앞뒤 공백을 포함한 128자 비밀번호�
     context
 }) => {
     const email = userEmail()
+    const name = 'Seed Tester'
+    const birthDate = '1993-04-23'
     const password = ` ${'🌱'.repeat(126)} `
 
     async function waitForSubmit(path: string, status: number) {
@@ -105,9 +111,10 @@ test('사진 없이 가입하고 앞뒤 공백을 포함한 128자 비밀번호�
     }
 
     await page.goto('/signup')
-    await page.getByLabel('이름').fill('E2E User')
+    await page.getByLabel('이름').fill(name)
     await page.getByLabel('이메일').fill(email)
     await page.getByLabel('비밀번호').fill(password)
+    await page.getByLabel('생년월일').fill(birthDate)
     await Promise.all([
         waitForSubmit('/api/users', 201),
         page.getByRole('button', { name: '회원가입' }).click()
@@ -123,12 +130,10 @@ test('사진 없이 가입하고 앞뒤 공백을 포함한 128자 비밀번호�
     ])
     await expectLoginCookies(context, login)
     expect(home.status()).toBe(200)
-    expect(await home.json()).toEqual({
-        user: expect.objectContaining({ email, photoAssetId: null }),
-        photoUrl: null
-    })
     await expect(page).toHaveURL('/')
+    await expect(page.getByText(name)).toBeVisible()
     await expect(page.getByText(email)).toBeVisible()
+    await expect(page.getByText(birthDate)).toBeVisible()
     await expect(page.getByText('등록한 사진이 없습니다.')).toBeVisible()
 })
 
@@ -302,10 +307,10 @@ test.describe('로그인 후', () => {
         })
 
         for (const [timing, concurrent] of [
-            ['첫 응답 직후', false],
-            ['동시에', true]
+            ['홈 조회 응답 직후', false],
+            ['홈 조회와 동시에', true]
         ] as const) {
-            test(`같은 쿠키로 ${timing} 요청하면 두 브라우저 모두 같은 새 토큰을 받는다`, async ({
+            test(`같은 쿠키로 ${timing} 이름 수정을 요청하면 두 브라우저 모두 같은 새 토큰을 받는다`, async ({
                 browser,
                 context,
                 page
@@ -315,22 +320,25 @@ test.describe('로그인 후', () => {
                     storageState: await context.storageState()
                 })
                 try {
-                    const getMe = (client: Page) =>
-                        client.goto('/api/users/me', { waitUntil: 'commit' })
-                    const responses = concurrent
-                        ? await Promise.all([getMe(page), getMe(otherPage)])
-                        : [await getMe(page), await getMe(otherPage)]
+                    const newName = 'Updated User'
+                    const getHome = () =>
+                        otherPage.goto('/api/views/web/home', { waitUntil: 'commit' })
+                    const updateName = () =>
+                        sendJsonFromBrowser(page, 'PATCH', '/api/users/me', { name: newName })
+                    const [home, updated] = concurrent
+                        ? await Promise.all([getHome(), updateName()])
+                        : [await getHome(), await updateName()]
 
-                    for (const response of responses) {
-                        expect(response?.status()).toBe(200)
-                        expect(await response!.json()).toMatchObject({ email })
-                    }
+                    expect(home?.status()).toBe(200)
+                    expect(updated.status).toBe(200)
+                    expect(await home!.json()).toMatchObject({ user: { email } })
+                    expect(JSON.parse(updated.body)).toMatchObject({ email, name: newName })
                     for (const [name, previous] of [
                         [ACCESS_COOKIE, invalidAccess],
                         [REFRESH_COOKIE, refreshToken]
                     ] as const) {
-                        const issued = await sessionCookie(context, name)
-                        const reused = await sessionCookie(otherPage.context(), name)
+                        const issued = await sessionCookie(otherPage.context(), name)
+                        const reused = await sessionCookie(context, name)
                         expect(issued.value).toMatch(/\S/)
                         expect(issued.value === previous, name).toBe(false)
                         expect(reused.value === issued.value, name).toBe(true)

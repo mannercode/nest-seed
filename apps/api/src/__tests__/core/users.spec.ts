@@ -12,7 +12,6 @@ import {
     type AppTestContext,
     createAppTestContext
 } from '#test-helpers'
-import { ConflictException } from '@nestjs/common'
 
 describe('UsersService', () => {
     let fix: AppTestContext
@@ -132,8 +131,8 @@ describe('UsersService', () => {
         describe.each([
             { condition: 'name이 문자열이 아니면', body: { ...buildCreateUserDto(), name: false } },
             {
-                condition: 'password가 문자열이 아니면',
-                body: { ...buildCreateUserDto(), password: 1234 }
+                condition: 'password가 15자리 정수이면',
+                body: { ...buildCreateUserDto(), password: 123_456_789_012_345 }
             },
             {
                 condition: '이메일 형식이 잘못되면',
@@ -518,9 +517,7 @@ describe('UsersService', () => {
             })
 
             it('저장 오류를 그대로 던진다', async () => {
-                const promise = service.create(buildCreateUserDto())
-                await expect(promise).rejects.toBe(failure)
-                await expect(promise).rejects.not.toBeInstanceOf(ConflictException)
+                await expect(service.create(buildCreateUserDto())).rejects.toBe(failure)
             })
         })
     })

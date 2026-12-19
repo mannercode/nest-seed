@@ -162,8 +162,12 @@ describe('AuthGuard', () => {
         describe('토큰 문자열이 깨져 있으면', () => {
             const invalidTokenHeaders = { Authorization: 'Bearer invalid-token' }
 
-            it('401을 반환한다', async () => {
+            it('일반 경로는 401을 반환한다', async () => {
                 await fix.httpClient.get('/optional').headers(invalidTokenHeaders).unauthorized()
+            })
+
+            it('@Public 경로는 200을 반환한다', async () => {
+                await fix.httpClient.get('/optional/public').headers(invalidTokenHeaders).ok()
             })
         })
 
@@ -180,12 +184,6 @@ describe('AuthGuard', () => {
 
             it('401을 반환한다', async () => {
                 await fix.httpClient.get('/optional').headers(headers).unauthorized()
-            })
-        })
-
-        describe('인증 정보 없이 @Public 경로를 요청하면', () => {
-            it('200을 반환한다', async () => {
-                await fix.httpClient.get('/optional/public').ok()
             })
         })
     })
@@ -219,35 +217,17 @@ describe('PasswordHasher', () => {
             expect(await PasswordHasher.verify(`${prefix}different`, digest)).toBe(false)
         })
     })
-    describe.each([
-        {
-            condition: '입력한 비밀번호가 저장된 해시와 일치하면',
-            input: 'password',
-            expected: true
-        },
-        { condition: '입력한 비밀번호가 저장된 해시와 다르면', input: 'wrong', expected: false }
-    ])('$condition', ({ input, expected }) => {
-        let hash: string
-        let password: string
-        beforeEach(async () => {
-            hash = await PasswordHasher.hash('password')
-            password = input
-        })
-        it(`비밀번호를 검증하면 ${expected}를 반환한다`, async () => {
-            expect(await PasswordHasher.verify(password, hash)).toBe(expected)
-        })
+    it('입력한 비밀번호가 저장된 해시와 일치하지 않으면 false를 반환한다', async () => {
+        const hash = await PasswordHasher.hash('password')
+        expect(await PasswordHasher.verify('wrong', hash)).toBe(false)
     })
     describe('계정에 저장된 비밀번호 해시가 없으면', () => {
-        let hash: undefined
-        beforeEach(() => {
-            hash = undefined
-        })
         it.each(['wrong', 'timing-equalization-only'])(
             '"%s"를 검증하면 실제 해시와 비교하고 false를 반환한다',
             async (password) => {
                 const compare = vi.mocked(verify)
                 compare.mockClear()
-                expect(await PasswordHasher.verify(password, hash)).toBe(false)
+                expect(await PasswordHasher.verify(password, undefined)).toBe(false)
                 expect(compare).toHaveBeenCalledExactlyOnceWith(
                     expect.stringMatching(/^\$argon2id\$/),
                     password

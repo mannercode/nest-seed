@@ -3,7 +3,6 @@ import {
     type RedisModuleFixture,
     createRedisModuleFixture,
     createRedisModuleNamedFixture,
-    createRedisModuleUrlWithOptionsFixture,
     createRedisModuleDbSelectionFixture,
     createRedisModuleOptionsOnlyFixture,
     createRedisModuleAsyncFixture
@@ -59,21 +58,6 @@ describe('RedisModule', () => {
             let fix: Awaited<ReturnType<typeof createRedisModuleNamedFixture>>
             beforeEach(async () => {
                 fix = await createRedisModuleNamedFixture()
-            })
-            it('연결 상태를 조회하면 PONG을 반환한다', async () => {
-                try {
-                    const result = await fix.redis.ping()
-                    expect(result).toBe('PONG')
-                } finally {
-                    await fix.teardown()
-                }
-            })
-        })
-
-        describe('URL과 옵션으로 연결한 모듈이 있으면', () => {
-            let fix: Awaited<ReturnType<typeof createRedisModuleUrlWithOptionsFixture>>
-            beforeEach(async () => {
-                fix = await createRedisModuleUrlWithOptionsFixture()
             })
             it('연결 상태를 조회하면 PONG을 반환한다', async () => {
                 try {

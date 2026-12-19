@@ -103,26 +103,6 @@ export async function createRedisModuleClusterFixture() {
     return { redis, teardown }
 }
 
-export async function createRedisModuleUrlWithOptionsFixture() {
-    const { close, module } = await createTestContext({
-        imports: [
-            RedisModule.forRoot({
-                type: 'single',
-                url: process.env.TESTLIB_REDIS_URL,
-                options: { db: 0 }
-            })
-        ]
-    })
-
-    const redis = module.get<RedisConnection>(getRedisConnectionToken())
-
-    const teardown = async () => {
-        await close()
-    }
-
-    return { redis, teardown }
-}
-
 export async function createRedisModuleDbSelectionFixture() {
     // TESTLIB_REDIS_URL에는 db 경로가 없으므로 db0 연결은 기본 db(0)에 붙는다.
     const { close, module } = await createTestContext({

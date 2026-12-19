@@ -5,11 +5,14 @@ import { join } from 'node:path'
 import { mock } from 'node:test'
 import { NextRequest } from 'next/server.js'
 
-import { API_BASE_URL, S3_BUCKET, S3_ENDPOINT, WEB_BASE_URL } from '../playwright.config'
+import { S3_BUCKET, S3_ENDPOINT, WEB_BASE_URL } from '../playwright.config'
 import { GET as downloadPhoto } from '@/app/storage/route'
 import { photoUrl } from '@/lib/photos'
 
 const storage = new URL(S3_ENDPOINT)
+const storagePhotoUrl = (bucket: string) => `${storage.href.replace(/\/$/, '')}/${bucket}/photo.png`
+const storedPhoto = storagePhotoUrl(S3_BUCKET)
+
 test.describe('사진 다운로드를 취소하면', () => {
     test.afterEach(() => mock.restoreAll())
     test('저장소 요청도 중단된다', async () => {
@@ -20,21 +23,22 @@ test.describe('사진 다운로드를 취소하면', () => {
             return fetchStorage(url, options)
         })
         const controller = new AbortController()
-        const target = `${storage.href.replace(/\/$/, '')}/${S3_BUCKET}/photo.png`
-        const request = new NextRequest(new URL(photoUrl(target), WEB_BASE_URL), {
+        const request = new NextRequest(new URL(photoUrl(storedPhoto), WEB_BASE_URL), {
             signal: controller.signal
         })
         const download = downloadPhoto(request)
         controller.abort()
         await expect(download).rejects.toMatchObject({ name: 'AbortError' })
-        expect(cancelled).toContain(target)
+        expect(cancelled).toContain(storedPhoto)
     })
 })
 
+const otherStorage = new URL(storedPhoto)
+otherStorage.hostname = 'other-storage.example'
 const otherBucket = S3_BUCKET + '-other'
 for (const [condition, target] of [
-    ['다른 저장소', 'https://other-storage.example/photo.png'],
-    ['경로에 있는 다른 버킷', `${storage.href.replace(/\/$/, '')}/${otherBucket}/photo.png`],
+    ['다른 저장소', otherStorage.href],
+    ['경로에 있는 다른 버킷', storagePhotoUrl(otherBucket)],
     ['호스트명에 있는 다른 버킷', `${storage.protocol}//${otherBucket}.${storage.host}/photo.png`]
 ] as const) {
     test.describe(`사진 주소의 대상이 ${condition}이면`, () => {
@@ -90,16 +94,22 @@ test.describe('가입 양식에 사진을 첨부한 뒤', () => {
                 (route) => route.fulfill({ status: 503, body: 'Storage unavailable' })
             )
         })
-        test('가입 화면에 실패를 표시하고 계정을 만들지 않는다', async ({ page, request: api }) => {
+        test('가입 화면에 실패를 표시하고 같은 이메일로 사진 없이 가입할 수 있다', async ({
+            page
+        }) => {
             await page.getByRole('button', { name: '회원가입' }).click()
             await expect(page.getByRole('alert').filter({ hasText: '사진' })).toContainText(
                 '사진 업로드에 실패했습니다.'
             )
             await expect(page).toHaveURL(`${WEB_BASE_URL}/signup`)
-            const login = await api.post(`${API_BASE_URL}/users/login`, {
-                data: { email, password }
-            })
-            expect(login.status()).toBe(401)
+            await page.getByLabel('사진 (선택)').setInputFiles([])
+            const [signup] = await Promise.all([
+                page.waitForResponse('/api/users'),
+                page.getByRole('button', { name: '회원가입' }).click()
+            ])
+            expect(signup.status()).toBe(201)
+            expect(signup.request().postDataJSON().email).toBe(email)
+            await expect(page).toHaveURL('/login')
         })
     })
 })

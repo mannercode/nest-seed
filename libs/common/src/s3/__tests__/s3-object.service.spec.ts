@@ -667,16 +667,9 @@ describe('S3ObjectService', () => {
             await Promise.all(keys.map((key) => uploadObject(fix.s3Service, key, 'upload body')))
         })
 
-        describe('목록 조회 옵션이 비어 있으면', () => {
-            let options: Parameters<typeof fix.s3Service.listObjects>[0]
-            beforeEach(() => {
-                options = {}
-            })
-            it('저장된 객체를 모두 반환한다', async () => {
-                const { contents } = await fix.s3Service.listObjects(options)
-
-                expect(contents).toHaveLength(keys.length)
-            })
+        it('목록 조회 옵션이 비어 있으면 저장된 객체를 모두 반환한다', async () => {
+            const { contents } = await fix.s3Service.listObjects({})
+            expect(contents.map(({ key }) => key).sort()).toEqual(keys)
         })
 
         describe('목록 응답에 키가 없는 항목이 있으면', () => {
@@ -705,93 +698,46 @@ describe('S3ObjectService', () => {
             })
         })
 
-        describe('목록 조회에 접두어가 지정되어 있으면', () => {
-            let options: Parameters<typeof fix.s3Service.listObjects>[0]
-            beforeEach(() => {
-                options = { prefix: 'b/' }
-            })
-            it('해당 접두어로 시작하는 객체만 반환한다', async () => {
-                const { contents } = await fix.s3Service.listObjects(options)
-                const listedKeys = contents.map((object) => object.key)
-                expect(listedKeys).toEqual(expect.arrayContaining(['b/c.txt', 'b/d.txt']))
-                expect(listedKeys).not.toContain('a.txt')
-            })
+        it('접두어를 지정하면 해당 접두어로 시작하는 객체만 반환한다', async () => {
+            const { contents } = await fix.s3Service.listObjects({ prefix: 'b/' })
+            expect(contents.map(({ key }) => key).sort()).toEqual(['b/c.txt', 'b/d.txt'])
         })
 
-        describe('접두어와 일치하는 객체가 없으면', () => {
-            let options: Parameters<typeof fix.s3Service.listObjects>[0]
-            beforeEach(() => {
-                options = { prefix: 'nonexistent' }
-            })
-            it('빈 목록을 반환한다', async () => {
-                const { contents } = await fix.s3Service.listObjects(options)
-
-                expect(contents).toHaveLength(0)
-            })
+        it('접두어와 일치하는 객체가 없으면 빈 목록을 반환한다', async () => {
+            const { contents } = await fix.s3Service.listObjects({ prefix: 'nonexistent' })
+            expect(contents).toEqual([])
         })
 
-        describe('maxKeys가 전체 객체 수보다 작으면', () => {
-            let maxKeys: number
-            let options: Parameters<typeof fix.s3Service.listObjects>[0]
-            beforeEach(() => {
-                maxKeys = 2
-                options = { maxKeys }
-            })
-            it('지정한 개수만 반환한다', async () => {
-                const { contents } = await fix.s3Service.listObjects(options)
+        it('maxKeys만큼 조회한 뒤 다음 페이지 토큰으로 조회하면 남은 객체를 반환한다', async () => {
+            const maxKeys = 2
+            const first = await fix.s3Service.listObjects({ maxKeys })
+            expect(first.contents).toHaveLength(maxKeys)
+            expect(first.isTruncated).toBe(true)
+            expect(first.nextToken).toMatch(/\S/)
 
-                expect(contents).toHaveLength(maxKeys)
-            })
+            const second = await fix.s3Service.listObjects({ maxKeys, nextToken: first.nextToken })
+            expect(second.contents).toHaveLength(keys.length - maxKeys)
+            expect(second.isTruncated).toBe(false)
+            expect(second.nextToken).toBeUndefined()
+
+            const listedKeys = [...first.contents, ...second.contents].map(({ key }) => key)
+            expect(listedKeys.sort()).toEqual(keys)
         })
 
-        describe('첫 페이지의 다음 페이지 토큰이 있으면', () => {
-            let maxKeys: number
-            let nextToken: string | undefined
-            beforeEach(async () => {
-                maxKeys = 2
-                const listResult = await fix.s3Service.listObjects({ maxKeys })
-                nextToken = listResult.nextToken
-            })
-            it('그 토큰으로 조회하면 남은 객체를 반환한다', async () => {
-                const { contents } = await fix.s3Service.listObjects({ maxKeys, nextToken })
-
-                expect(contents).toHaveLength(keys.length - maxKeys)
-            })
+        it('delimiter가 슬래시이면 최상위 객체와 공통 접두어를 반환한다', async () => {
+            const { commonPrefixes, contents } = await fix.s3Service.listObjects({ delimiter: '/' })
+            expect(contents.map(({ key }) => key)).toEqual(['a.txt'])
+            expect(commonPrefixes).toEqual(['b/'])
         })
 
-        describe('delimiter가 슬래시로 지정되어 있으면', () => {
-            let options: Parameters<typeof fix.s3Service.listObjects>[0]
-            beforeEach(() => {
-                options = { delimiter: '/' }
+        it('delimiter와 prefix를 함께 지정하면 직계 객체와 하위 접두어를 반환한다', async () => {
+            await uploadObject(fix.s3Service, 'b/sub/e.txt', 'nested')
+            const { commonPrefixes, contents } = await fix.s3Service.listObjects({
+                delimiter: '/',
+                prefix: 'b/'
             })
-            it('최상위 객체와 공통 prefix를 반환한다', async () => {
-                const { commonPrefixes, contents } = await fix.s3Service.listObjects(options)
-
-                const listedKeys = contents.map((object) => object.key)
-
-                expect(listedKeys).toEqual(expect.arrayContaining(['a.txt']))
-                expect(listedKeys).not.toEqual(expect.arrayContaining(['b/c.txt', 'b/d.txt']))
-                expect(contents).toHaveLength(1)
-
-                expect(commonPrefixes).toEqual(expect.arrayContaining(['b/']))
-            })
-        })
-
-        describe('delimiter와 prefix가 함께 지정되어 있으면', () => {
-            let options: Parameters<typeof fix.s3Service.listObjects>[0]
-            beforeEach(() => {
-                options = { delimiter: '/', prefix: 'b/' }
-            })
-            it('prefix 바로 아래의 자식만 반환한다', async () => {
-                const { commonPrefixes, contents } = await fix.s3Service.listObjects(options)
-
-                const listedKeys = contents.map((object) => object.key)
-
-                expect(listedKeys).toEqual(expect.arrayContaining(['b/c.txt', 'b/d.txt']))
-                expect(listedKeys).not.toEqual(expect.arrayContaining(['a.txt']))
-
-                expect(commonPrefixes ?? []).toHaveLength(0)
-            })
+            expect(contents.map(({ key }) => key).sort()).toEqual(['b/c.txt', 'b/d.txt'])
+            expect(commonPrefixes).toEqual(['b/sub/'])
         })
 
         describe('목록 응답의 ETag가 따옴표로 둘러싸여 있으면', () => {

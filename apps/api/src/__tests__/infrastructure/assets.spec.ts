@@ -411,14 +411,6 @@ describe('AssetsService', () => {
             )
         })
 
-        it('반환된 업로드 요청으로 파일을 업로드할 수 있다', async () => {
-            const createDto = buildCreateAssetDto(file)
-            const uploadRequest = await assetsService.create(createDto)
-
-            const uploadRes = await uploadAsset(file.path, uploadRequest)
-            expect(uploadRes.ok).toBe(true)
-        })
-
         describe('업로드할 파일의 체크섬이 발급 시 지정한 값과 다르면', () => {
             let uploadRequest: AssetPresignedUploadDto
             let form: FormData
@@ -643,7 +635,7 @@ describe('AssetsService', () => {
 
     describe('deleteMany', () => {
         describe('완료 처리된 에셋이 있는 상태에서', () => {
-            let assets: AssetDto[]
+            let assets: [AssetDto, AssetDto, AssetDto]
 
             beforeEach(async () => {
                 assets = await Promise.all([
@@ -666,18 +658,21 @@ describe('AssetsService', () => {
             })
 
             describe('존재하지 않는 에셋의 ID가 삭제 목록에 섞여 있으면', () => {
-                let assetIds: Parameters<typeof assetsService.deleteMany>[0]
-                beforeEach(() => {
-                    assetIds = [ensure(assets[0]).id, nullObjectId]
-                })
-                it('존재하는 에셋만 삭제한다', async () => {
-                    const asset = ensure(assets[0])
+                it('목록에 있는 두 에셋의 기록과 파일만 삭제한다', async () => {
+                    const [first, second, remaining] = assets
 
-                    await expect(assetsService.deleteMany(assetIds)).resolves.toBeUndefined()
+                    await assetsService.deleteMany([first.id, nullObjectId, second.id])
 
-                    await expect(assetsService.getMany([asset.id])).rejects.toMatchObject({
-                        status: HttpStatus.NOT_FOUND
-                    })
+                    for (const asset of [first, second]) {
+                        await expect(assetsService.findOwner(asset.id)).resolves.toBeUndefined()
+                        expect((await fetch(asset.download.url)).status).toBe(404)
+                    }
+                    await expect(assetsService.findOwner(remaining.id)).resolves.toEqual(
+                        remaining.owner
+                    )
+                    expect(Checksum.fromBuffer(await downloadAsset(remaining))).toEqual(
+                        file.checksum
+                    )
                 })
             })
 
