@@ -24,6 +24,7 @@
 !/apps/web/postcss.config.mjs
 !/apps/web/tsconfig.json
 !/apps/web/src/
+!/apps/web/tests/instrumentation/loader.cjs
 
 !/tools/package.json
 !/tools/tsconfig.base.json

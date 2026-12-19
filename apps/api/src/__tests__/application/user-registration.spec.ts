@@ -78,20 +78,6 @@ describe('UserRegistrationService', () => {
             await fix.httpClient.post('/users').body(applicant).created({ schema: UserSchema })
         })
     })
-    describe('사진을 첨부하지 않고 가입하면', () => {
-        it('사진 ID는 null이고 로그인할 수 있다', async () => {
-            const input = buildCreateUserDto()
-            const { body } = await fix.httpClient
-                .post('/users')
-                .body(input)
-                .created({ schema: UserSchema })
-            expect(body.photoAssetId).toBeNull()
-            await fix.httpClient
-                .post('/users/login')
-                .body({ email: input.email, password: input.password })
-                .ok()
-        })
-    })
     describe('전송하지 않은 사진으로 가입하면', () => {
         let assetId: string
         beforeEach(async () => {

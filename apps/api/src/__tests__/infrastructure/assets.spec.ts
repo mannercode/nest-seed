@@ -451,26 +451,12 @@ describe('AssetsService', () => {
     })
 
     describe('isUploadComplete', () => {
-        describe('S3에 업로드한 에셋이 존재하면', () => {
-            let assetId: string
-            beforeEach(async () => {
-                assetId = (await uploadFile(fix, file)).assetId
-            })
-            it('true를 반환한다', async () => {
-                const isCompleted = await assetsService.isUploadComplete(assetId)
-                expect(isCompleted).toBe(true)
-            })
-        })
+        it('두 에셋 중 S3에 업로드한 에셋에만 true를 반환한다', async () => {
+            const uploaded = await uploadFile(fix, file)
+            const pending = await createAsset(fix, file)
 
-        describe('업로드 대기 중인 에셋이 존재하면', () => {
-            let asset: AssetPresignedUploadDto
-            beforeEach(async () => {
-                asset = await createAsset(fix, file)
-            })
-            it('false를 반환한다', async () => {
-                const isCompleted = await assetsService.isUploadComplete(asset.assetId)
-                expect(isCompleted).toBe(false)
-            })
+            await expect(assetsService.isUploadComplete(uploaded.assetId)).resolves.toBe(true)
+            await expect(assetsService.isUploadComplete(pending.assetId)).resolves.toBe(false)
         })
     })
 

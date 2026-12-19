@@ -76,26 +76,19 @@ describe('CacheService', () => {
             expect(ttl).toBeLessThanOrEqual(10_000)
         })
 
-        describe('만료 기한이 있는 카운터를', () => {
-            beforeEach(async () => {
-                await fix.cacheService.incrementWithExpiry('counter', 10_000)
-            })
-            describe('더 긴 TTL로 증가시켜도', () => {
-                let expiry: number
-                beforeEach(() => {
-                    expiry = 60_000
-                })
-                it('기존 만료 기한을 유지한다', async () => {
-                    expect(await fix.cacheService.incrementWithExpiry('counter', expiry)).toBe(2)
-                    const ttl = await fix.cacheService.executeScript(
-                        "return redis.call('PTTL', KEYS[1])",
-                        ['counter'],
-                        []
-                    )
-                    expect(ttl).toBeGreaterThan(0)
-                    expect(ttl).toBeLessThanOrEqual(10_000)
-                })
-            })
+        it('더 긴 TTL로 카운터를 증가시켜도 기존 만료 시각을 유지한다', async () => {
+            const getExpiresAt = () =>
+                fix.cacheService.executeScript<number>(
+                    "return redis.call('PEXPIRETIME', KEYS[1])",
+                    ['counter'],
+                    []
+                )
+            await fix.cacheService.incrementWithExpiry('counter', 10_000)
+            const expiresAt = await getExpiresAt()
+            expect(expiresAt).toBeGreaterThan(0)
+
+            expect(await fix.cacheService.incrementWithExpiry('counter', 60_000)).toBe(2)
+            expect(await getExpiresAt()).toBe(expiresAt)
         })
     })
 
@@ -212,15 +205,11 @@ describe('CacheService', () => {
     })
 
     describe('withLock', () => {
-        describe.each([NaN, Infinity, -Infinity, 0.5])('TTL이 유효하지 않은 값 %s이면', (ttl) => {
-            let callback: ReturnType<typeof vi.fn<() => string>>
-            let expiry: number
-            beforeEach(() => {
-                callback = vi.fn(() => 'unused')
-                expiry = ttl
-            })
-            it('락을 만들거나 콜백을 실행하기 전에 예외를 던진다', async () => {
-                await expect(fix.cacheService.withLock('job', expiry, callback)).rejects.toThrow(
+        it.each([NaN, Infinity, -Infinity, 0.5, 0, -100])(
+            'TTL이 %s이면 락을 만들거나 콜백을 실행하기 전에 예외를 던진다',
+            async (ttl) => {
+                const callback = vi.fn(() => 'unused')
+                await expect(fix.cacheService.withLock('job', ttl, callback)).rejects.toThrow(
                     expect.objectContaining({
                         status: 500,
                         cause: 'Lock TTL must be a positive integer (ms)'
@@ -228,8 +217,8 @@ describe('CacheService', () => {
                 )
                 expect(callback).not.toHaveBeenCalled()
                 expect(await fix.cacheService.get(jobLockKey)).toBeNull()
-            })
-        })
+            }
+        )
 
         describe('첫 호출이 락을 보유한 동안 다른 호출들이 경합하면', () => {
             it('첫 콜백만 실행하고 해제 후에는 다시 락을 얻을 수 있다', async () => {
@@ -277,40 +266,6 @@ describe('CacheService', () => {
             expect(result.ran).toBe(true)
             const value = await fix.cacheService.get(jobLockKey)
             expect(value).toBe('other-runner')
-        })
-
-        describe('TTL이 0이면', () => {
-            let input: Parameters<typeof fix.cacheService.withLock>[1]
-            beforeEach(() => {
-                input = 0
-            })
-            it('예외를 던진다', async () => {
-                await expect(
-                    fix.cacheService.withLock('job', input, async () => null)
-                ).rejects.toThrow(
-                    expect.objectContaining({
-                        status: 500,
-                        cause: 'Lock TTL must be a positive integer (ms)'
-                    })
-                )
-            })
-        })
-
-        describe('TTL이 음수이면', () => {
-            let input: Parameters<typeof fix.cacheService.withLock>[1]
-            beforeEach(() => {
-                input = -100
-            })
-            it('예외를 던진다', async () => {
-                await expect(
-                    fix.cacheService.withLock('job', input, async () => null)
-                ).rejects.toThrow(
-                    expect.objectContaining({
-                        status: 500,
-                        cause: 'Lock TTL must be a positive integer (ms)'
-                    })
-                )
-            })
         })
 
         describe('콜백이 예외를 던지면', () => {
@@ -459,17 +414,6 @@ describe('CacheService', () => {
 
                 expect(result).toBe(42)
                 expect(await fix.cacheService.get(jobLockKey)).toBeNull()
-            })
-        })
-
-        describe('경쟁 중인 락이 없으면', () => {
-            let input: Parameters<typeof fix.cacheService.withLockBlocking>[0]
-            beforeEach(() => {
-                input = 'job'
-            })
-            it('콜백을 실행하고 결과를 반환한다', async () => {
-                const result = await fix.cacheService.withLockBlocking(input, 5_000, async () => 42)
-                expect(result).toBe(42)
             })
         })
 

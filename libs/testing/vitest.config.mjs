@@ -8,4 +8,18 @@ import { createVitestBase } from '@mannercode/tools/vitest-config'
 const libDir = path.dirname(fileURLToPath(import.meta.url))
 const base = createVitestBase({ tsconfigPath: path.join(libDir, 'tsconfig.json') })
 
-export default defineConfig({ ...base, cacheDir: path.join(libDir, '_output/vite-cache') })
+export default defineConfig({
+    ...base,
+    cacheDir: path.join(libDir, '_output/vite-cache'),
+    test: {
+        ...base.test,
+        coverage: {
+            reportsDirectory: path.join(libDir, '_output/coverage'),
+            exclude: ['src/**/__tests__/**', 'src/**/index.ts'],
+            include: ['src/**/*.ts'],
+            provider: 'v8',
+            reporter: ['lcov', 'text-summary'],
+            reportOnFailure: true
+        }
+    }
+})

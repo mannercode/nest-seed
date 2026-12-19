@@ -6,13 +6,6 @@ import {
 } from './request-validation.pipe.fixture.js'
 
 describe('RequestValidationPipe', () => {
-    let fix: RequestValidationPipeFixture
-
-    beforeEach(async () => {
-        fix = await createRequestValidationPipeFixture()
-    })
-    afterEach(() => fix.teardown())
-
     describe('스키마 검증 오류에 필드 경로가 없으면', () => {
         let schema: NonNullable<Parameters<RequestValidationPipe['transform']>[1]['schema']>
         beforeEach(() => {
@@ -37,93 +30,61 @@ describe('RequestValidationPipe', () => {
         })
     })
 
-    describe('POST /', () => {
-        describe('요청 본문이 스키마에 맞으면', () => {
-            const validBody = { date: nullDate, sampleId: 'id' }
+    describe('HTTP 요청', () => {
+        let fix: RequestValidationPipeFixture
 
-            it('201을 반환한다', async () => {
-                await fix.httpClient.post('/').body(validBody).created()
-            })
+        beforeEach(async () => {
+            fix = await createRequestValidationPipeFixture()
         })
-
-        describe('요청 본문에 정의하지 않은 필드가 있으면', () => {
-            const bodyWithUnknownField = { date: nullDate, sampleId: 'id', unknown: 'x' }
-
-            it('400을 반환한다', async () => {
-                await fix.httpClient
-                    .post('/')
-                    .body(bodyWithUnknownField)
-                    .badRequest({
-                        expected: {
-                            code: 'ERR_REQUEST_VALIDATION_FAILED',
-                            details: [
-                                {
-                                    constraints: { validation: expect.any(String) },
-                                    field: 'unknown'
-                                }
-                            ],
-                            message: 'Validation failed'
-                        }
-                    })
-            })
-        })
+        afterEach(() => fix.teardown())
 
         // 응답을 만드는 함수로 예상값까지 만들면 같은 오류를 놓칠 수 있으므로, 기대하는 JSON을 직접 적는다.
-        describe('필수 필드 하나가 빠지면', () => {
-            const bodyWithoutSampleId = { date: nullDate }
+        function expectedValidationError(field: string) {
+            return {
+                code: 'ERR_REQUEST_VALIDATION_FAILED',
+                details: [{ constraints: { validation: expect.any(String) }, field }],
+                message: 'Validation failed'
+            }
+        }
 
-            it('400을 반환한다', async () => {
+        describe('POST /', () => {
+            it('요청 본문이 스키마에 맞으면 201을 반환한다', async () => {
+                await fix.httpClient.post('/').body({ date: nullDate, sampleId: 'id' }).created()
+            })
+
+            it('요청 본문에 정의하지 않은 필드가 있으면 400을 반환한다', async () => {
                 await fix.httpClient
                     .post('/')
-                    .body(bodyWithoutSampleId)
-                    .badRequest({
-                        expected: {
-                            code: 'ERR_REQUEST_VALIDATION_FAILED',
-                            details: [
-                                {
-                                    constraints: { validation: expect.any(String) },
-                                    field: 'sampleId'
-                                }
-                            ],
-                            message: 'Validation failed'
-                        }
-                    })
+                    .body({ date: nullDate, sampleId: 'id', unknown: 'x' })
+                    .badRequest({ expected: expectedValidationError('unknown') })
             })
-        })
-    })
 
-    describe('POST /array', () => {
-        describe('요청 배열의 모든 항목이 스키마에 맞으면', () => {
-            const validItems = [{ date: nullDate, sampleId: 'id' }]
-
-            it('201을 반환한다', async () => {
-                await fix.httpClient.post('/array').body(validItems).created()
+            it('필수 필드 하나가 빠지면 400을 반환한다', async () => {
+                await fix.httpClient
+                    .post('/')
+                    .body({ date: nullDate })
+                    .badRequest({ expected: expectedValidationError('sampleId') })
             })
         })
 
-        describe('요청 배열 항목의 날짜가 잘못되었으면', () => {
-            const itemsWithInvalidDate = [{ date: 'wrong', sampleId: 'id' }]
+        describe.each(['/array', '/nested'])('POST %s', (path) => {
+            function requestBody(secondDate: Date | string) {
+                const samples = [
+                    { date: nullDate, sampleId: 'first' },
+                    { date: secondDate, sampleId: 'second' }
+                ]
+                return path === '/nested' ? { samples } : samples
+            }
 
-            it('400을 반환한다', async () => {
-                await fix.httpClient.post('/array').body(itemsWithInvalidDate).badRequest()
+            it('배열의 모든 항목이 스키마에 맞으면 201을 반환한다', async () => {
+                await fix.httpClient.post(path).body(requestBody(nullDate)).created()
             })
-        })
-    })
 
-    describe('POST /nested', () => {
-        describe('요청 본문의 중첩 배열이 스키마에 맞으면', () => {
-            const validNestedBody = { samples: [{ date: nullDate, sampleId: 'id' }] }
-
-            it('201을 반환한다', async () => {
-                await fix.httpClient.post('/nested').body(validNestedBody).created()
-            })
-        })
-
-        describe('요청 본문의 중첩 배열 항목에 잘못된 날짜가 있으면', () => {
-            const nestedBodyWithInvalidDate = { samples: [{ date: 'wrong', sampleId: 'id' }] }
-
-            it('400을 반환한다', async () => {
-                await fix.httpClient.post('/nested').body(nestedBodyWithInvalidDate).badRequest()
+            it('두 번째 항목의 날짜가 잘못되면 400과 오류 경로 1.date를 반환한다', async () => {
+                await fix.httpClient
+                    .post(path)
+                    .body(requestBody('wrong'))
+                    .badRequest({ expected: expectedValidationError('1.date') })
             })
         })
     })

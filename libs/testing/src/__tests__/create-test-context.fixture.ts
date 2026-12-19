@@ -1,44 +1,49 @@
-import { Controller, Get, Injectable, Param } from '@nestjs/common'
+import { type CanActivate, Controller, Get, Injectable, Param, UseGuards } from '@nestjs/common'
 import { createHttpTestContext, HttpTestClient } from '#testing'
 
-export type TestContextFixture = {
-    httpClient: HttpTestClient
-    sampleService: SampleService
-    teardown: () => Promise<void>
-}
+export type TestContextFixture = { httpClient: HttpTestClient; teardown: () => Promise<void> }
 
 @Injectable()
-export class SampleService {
+class SampleService {
     getMessage() {
-        return 'This method should not be called'
+        return 'original'
     }
 }
 
+@Injectable()
+class MessageGuard implements CanActivate {
+    canActivate() {
+        return false
+    }
+}
+
+@Injectable()
+class PrivateGuard extends MessageGuard {}
+
 @Controller()
 class SampleController {
+    constructor(private readonly sampleService: SampleService) {}
+
     @Get('message/:arg')
-    async getHttpMessage(@Param('arg') arg: string) {
-        return { received: arg }
+    @UseGuards(MessageGuard)
+    getHttpMessage(@Param('arg') arg: string) {
+        return { received: arg, message: this.sampleService.getMessage() }
+    }
+
+    @Get('private')
+    @UseGuards(PrivateGuard)
+    getPrivateMessage() {
+        return { private: true }
     }
 }
 
 export async function createTestContextFixture(): Promise<TestContextFixture> {
-    const { httpClient, ...ctx } = await createHttpTestContext({
+    const { httpClient, close } = await createHttpTestContext({
         controllers: [SampleController],
-        overrideProviders: [
-            {
-                original: SampleService,
-                replacement: { getMessage: vi.fn().mockReturnValue({ message: 'This is Mock' }) }
-            }
-        ],
+        ignoreGuards: [MessageGuard],
+        overrideProviders: [{ original: SampleService, replacement: { getMessage: () => 'mock' } }],
         providers: [SampleService]
     })
 
-    const sampleService = ctx.module.get(SampleService)
-
-    const teardown = async () => {
-        await ctx.close()
-    }
-
-    return { httpClient, sampleService, teardown }
+    return { httpClient, teardown: close }
 }

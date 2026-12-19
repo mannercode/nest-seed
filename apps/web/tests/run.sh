@@ -37,13 +37,28 @@ run=(docker compose run --build -u "$(id -u):$(id -g)" "${options[@]}")
 # Ctrl+C로 몽키 테스트나 UI를 닫을 때도 Compose가 종료한 뒤 컨테이너를 정리한다.
 trap ':' INT
 status=0
+unset WEB_COVERAGE_DIR WEB_SERVER_COVERAGE_PATH
 if printf '%s\n' "$@" | grep -Fxq -- --ui; then
     uiHost=127.0.0.1
     uiPort=$(jq -er '.portsAttributes | to_entries[] | select(.value.label == "Playwright UI").key' \
         "${WORKSPACE_ROOT:?}/.devcontainer/devcontainer.json")
     "${run[@]}" e2e-ui "$@" --ui-host="$uiHost" --ui-port="$uiPort" | print_ui_urls || status=$?
 else
+    if [[ ${#options[@]} == 0 ]] && ! printf '%s\n' "$@" | grep -Exq -- '--list|--help|-h'; then
+        mkdir -p _output
+        WEB_COVERAGE_DIR=$(mktemp -d _output/coverage-XXXXXXXX)
+        # 실패한 실행에서 남은 서버의 카운터가 다음 실행에 섞이지 않게 한다.
+        WEB_SERVER_COVERAGE_PATH="/tmp/${WEB_COVERAGE_DIR##*/}.json"
+        export WEB_COVERAGE_DIR WEB_SERVER_COVERAGE_PATH
+    fi
     "${run[@]}" e2e "$@" || status=$?
+    if [[ -n ${WEB_COVERAGE_DIR-} ]]; then
+        if ! docker compose cp "web:$WEB_SERVER_COVERAGE_PATH" "$WEB_COVERAGE_DIR/server.json" ||
+            ! node instrumentation/report.cjs; then
+            if [[ $status == 0 ]]; then status=1; fi
+        fi
+        rm -r "$WEB_COVERAGE_DIR"
+    fi
 fi
 if [[ $status == 130 && (-n ${uiPort-} || ${#options[@]} -gt 0) ]]; then
     docker compose ps -aq --status running e2e e2e-ui | xargs -r docker wait >/dev/null

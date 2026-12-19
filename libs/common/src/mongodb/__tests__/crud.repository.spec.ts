@@ -316,21 +316,6 @@ describe('CrudRepository', () => {
             return { createIndexes, repository }
         }
 
-        describe('soft delete와 추가 인덱스를 선언한 저장소가 있으면', () => {
-            let nameIndex: IndexDescription
-            let createIndexes: ReturnType<typeof harness>['createIndexes']
-            let repository: RepositoryHarness
-            beforeEach(() => {
-                nameIndex = { key: { name: 1 }, name: 'name_lookup' }
-                ;({ createIndexes, repository } = harness({ indexes: [nameIndex] }))
-            })
-            it('삭제 시각 인덱스와 추가 인덱스를 생성한다', async () => {
-                await repository.onModuleInit()
-
-                expect(createIndexes).toHaveBeenCalledWith([{ key: { deletedAt: 1 } }, nameIndex])
-            })
-        })
-
         describe('같은 client·namespace·인덱스 선언을 쓰는 저장소 두 개가 있으면', () => {
             let createIndexes: ReturnType<typeof harness>['createIndexes']
             let first: RepositoryHarness
@@ -485,11 +470,15 @@ describe('CrudRepository', () => {
             })
         })
 
-        it('기본 인덱스와 설정한 인덱스를 생성한다', async () => {
+        it('soft delete 저장소에 기본 인덱스와 추가 인덱스를 지정한 방향으로 생성한다', async () => {
             const indexes = await fix.soft.collection.listIndexes().toArray()
-            const names = indexes.map(({ name }) => name)
+            const keysByName = Object.fromEntries(indexes.map(({ name, key }) => [name, key]))
 
-            expect(names).toEqual(expect.arrayContaining(['_id_', 'deletedAt_1', 'name_lookup']))
+            expect(keysByName).toEqual({
+                _id_: { _id: 1 },
+                deletedAt_1: { deletedAt: 1 },
+                name_lookup: { name: 1 }
+            })
         })
     })
 
@@ -787,12 +776,13 @@ describe('CrudRepository', () => {
                     })
                 })
             })
-            it('getMany는 두 ID에 해당하는 문서를 모두 반환한다', async () => {
-                const [first, second] = samples
-                if (!first || !second) throw new Error('samples must exist')
-                await expect(
-                    fix.soft.getMany({ ids: [first.id, second.id] })
-                ).resolves.toHaveLength(2)
+            it('다른 문서가 있어도 getMany는 요청한 두 ID의 문서만 반환한다', async () => {
+                await fix.soft.create('other')
+                const ids = samples.map(({ id }) => id)
+
+                const found = await fix.soft.getMany({ ids })
+
+                expect(found.map(({ id }) => id).sort()).toEqual(ids.sort())
             })
         })
     })

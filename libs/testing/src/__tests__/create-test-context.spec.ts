@@ -8,12 +8,13 @@ describe('createTestContext', () => {
     })
     afterEach(() => fix.teardown())
 
-    it('주입받은 서비스를 호출하면 override로 지정한 모의 응답을 반환한다', async () => {
-        const message = fix.sampleService.getMessage()
-        expect(message).toEqual({ message: 'This is Mock' })
+    it('ignoreGuards에 지정한 가드를 건너뛰고 교체한 서비스의 응답을 반환한다', async () => {
+        await fix.httpClient
+            .get('/message/value')
+            .ok({ expected: { received: 'value', message: 'mock' } })
     })
 
-    it('테스트 컨텍스트의 httpClient로 GET 요청을 보내면 라우팅된 응답을 반환한다', async () => {
-        await fix.httpClient.get('/message/value').ok({ expected: { received: 'value' } })
+    it('ignoreGuards에 지정하지 않은 가드가 요청을 거부하면 403을 반환한다', async () => {
+        await fix.httpClient.get('/private').forbidden()
     })
 })

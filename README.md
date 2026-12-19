@@ -49,6 +49,17 @@ Dev Container의 저장소 루트에서 CI와 같은 검사를 실행한다.
 pnpm lint && pnpm test
 ```
 
+각 패키지의 테스트는 터미널에 커버리지 요약을 출력한다. 파일별 결과는 해당 패키지의 `_output/coverage/lcov-report/index.html`과 `_output/coverage/lcov.info`에 저장한다.
+
+| 개별 실행 명령                 | 측정 대상                                          |
+| ------------------------------ | -------------------------------------------------- |
+| `pnpm -C apps/api test:vitest` | API Vitest 테스트                                  |
+| `pnpm -C libs/common test`     | 공통 라이브러리                                    |
+| `pnpm -C libs/testing test`    | 테스트 도구 라이브러리                             |
+| `pnpm -C apps/web test`        | [브라우저와 웹 서버](apps/web/README.md#웹-테스트) |
+
+API와 common은 구문·분기·함수·줄 커버리지가 모두 100%여야 통과한다.
+
 [웹 몽키 테스트](apps/web/README.md#몽키-테스트)는 `pnpm test`와 별도로 실행한다.
 
 ## 환경 설정

@@ -441,17 +441,12 @@ describe('UserAuthentication', () => {
 
     describe('POST /users/refresh', () => {
         describe('리프레시 토큰이 유효하면', () => {
-            let tokens: Awaited<ReturnType<typeof loginUser>>
-
-            beforeEach(async () => {
-                tokens = await loginUser(fix, credentials)
-            })
-
-            it('새 액세스 토큰과 리프레시 토큰을 반환한다', async () => {
+            it('새 토큰을 반환하고 새 액세스 토큰으로 본인 정보를 조회할 수 있다', async () => {
+                const tokens = await loginUser(fix, credentials)
                 const { body } = await fix.httpClient
                     .post('/users/refresh')
                     .body({ refreshToken: tokens.refreshToken })
-                    .ok({
+                    .ok<JwtAuthTokens>({
                         expected: {
                             accessToken: expect.stringMatching(/\S/),
                             refreshToken: expect.stringMatching(/\S/)
@@ -460,6 +455,10 @@ describe('UserAuthentication', () => {
 
                 expect(body.accessToken).not.toEqual(tokens.accessToken)
                 expect(body.refreshToken).not.toEqual(tokens.refreshToken)
+                await expectCurrentUser(fix, {
+                    accessToken: body.accessToken,
+                    user: registeredUser
+                })
             })
         })
 
@@ -531,41 +530,21 @@ describe('UserAuthentication', () => {
     })
 
     describe('POST /users/logout', () => {
-        let accessToken: string
-        let refreshToken: string
-        let user: UserDto
+        it('두 세션 중 로그아웃한 세션의 갱신만 거부하고 기존 액세스 토큰은 유지한다', async () => {
+            const session = await loginUser(fix, credentials)
+            const other = await loginUser(fix, credentials)
+            const { refreshToken } = session
 
-        beforeEach(async () => {
-            ;({ accessToken, refreshToken, user } = await loginUser(fix, credentials))
-        })
-
-        describe('같은 계정에 다른 로그인 세션이 있으면', () => {
-            let otherRefreshToken: string
-            beforeEach(async () => {
-                const otherSession = await loginUser(fix, credentials)
-                otherRefreshToken = otherSession.refreshToken
-            })
-            it('한 세션에서 로그아웃해도 다른 세션의 토큰은 갱신할 수 있다', async () => {
-                await fix.httpClient.post('/users/logout').body({ refreshToken }).noContent()
-                await fix.httpClient
-                    .post('/users/refresh')
-                    .body({ refreshToken: otherRefreshToken })
-                    .ok()
-            })
-        })
-
-        it('리프레시 토큰 갱신을 거절하고 기존 액세스 토큰으로 본인 조회를 허용한다', async () => {
             await fix.httpClient.post('/users/logout').body({ refreshToken }).noContent()
-
             await fix.httpClient
                 .post('/users/refresh')
                 .body({ refreshToken })
                 .unauthorized({ expected: expectedErrors.refreshTokenInvalid })
-
             await fix.httpClient
-                .get('/users/me')
-                .headers({ Authorization: `Bearer ${accessToken}` })
-                .ok({ schema: UserSchema, expected: user })
+                .post('/users/refresh')
+                .body({ refreshToken: other.refreshToken })
+                .ok()
+            await expectCurrentUser(fix, session)
         })
 
         describe('리프레시 토큰이 유효하지 않으면', () => {

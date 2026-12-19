@@ -6,6 +6,21 @@ import {
 import { HttpTestClient, SseDecoder } from '#testing'
 
 describe('SseDecoder', () => {
+    it.each([
+        { name: 'LF', newline: '\n' },
+        { name: 'CR', newline: '\r' },
+        { name: 'CRLF', newline: '\r\n' }
+    ])('$name 이벤트 구분자가 나뉘면 두 번째 줄바꿈을 받는 즉시 전달한다', ({ newline }) => {
+        const messages: unknown[] = []
+        const decoder = new SseDecoder((message) => messages.push(message))
+
+        decoder.write(`data: first${newline}data: second${newline}`)
+        expect(messages).toEqual([])
+
+        decoder.write(newline)
+        expect(messages).toEqual([{ data: 'first\nsecond' }])
+    })
+
     it('마지막 이벤트가 미완성이면 다음 스트림으로 넘기지 않는다', () => {
         const messages: unknown[] = []
         const decoder = new SseDecoder((message) => messages.push(message))
@@ -144,8 +159,14 @@ describe('HttpTestClient', () => {
 
     describe('multipart 업로드', () => {
         describe('파일과 필드를 함께 보내면', () => {
-            const files = [{ file: Buffer.from('hello'), name: 'files', options: 'a.txt' }]
-            const fields = [{ name: 'note', value: 'test-field' }]
+            const files = [
+                { file: Buffer.from('hello'), name: 'files', options: 'a.txt' },
+                { file: Buffer.from('world'), name: 'files', options: { filename: 'b.txt' } }
+            ]
+            const fields = [
+                { name: 'note', value: 'test-field' },
+                { name: 'title', value: 'test-title' }
+            ]
 
             it('multipart/form-data에 필드 값과 파일명, 파일 내용을 담는다', async () => {
                 const { body } = await fix.httpClient
@@ -157,60 +178,44 @@ describe('HttpTestClient', () => {
                 const form = await new Response(body.body, {
                     headers: { 'Content-Type': body.contentType }
                 }).formData()
-                expect(form.get('note')).toBe('test-field')
-                const file = form.get('files')
-                expect.assert(file instanceof File)
-                expect(file.name).toBe('a.txt')
-                expect(await file.text()).toBe('hello')
+                expect(form.getAll('note')).toEqual(['test-field'])
+                expect(form.getAll('title')).toEqual(['test-title'])
+                const received = await Promise.all(
+                    form.getAll('files').map(async (file) => {
+                        expect.assert(file instanceof File)
+                        return { name: file.name, text: await file.text() }
+                    })
+                )
+                expect(received).toEqual([
+                    { name: 'a.txt', text: 'hello' },
+                    { name: 'b.txt', text: 'world' }
+                ])
             })
         })
     })
 
     describe('SSE', () => {
-        describe('한 번에 응답할 때', () => {
-            beforeEach(() => {
-                fix.setRawEvents({ content: 'data: first\n\n', contentType: 'text/event-stream' })
-            })
-
+        describe.each([
+            {
+                condition: '한 번에 응답할 때',
+                continuation: undefined,
+                expected: 'data: first\n\ndata: fixture-complete\n\n'
+            },
+            {
+                condition: '두 청크로 응답할 때',
+                continuation: 'data: second\n\n',
+                expected:
+                    'data: fixture-ready\n\ndata: first\n\ndata: second\n\ndata: fixture-complete\n\n'
+            }
+        ])('$condition', ({ continuation, expected }) => {
             it('요청 본문으로 이벤트 응답을 HTML로 바꾸거나 내용을 주입할 수 없다', async () => {
-                const abort = new AbortController()
-
-                try {
-                    const response = await fetch(`${fix.httpClient.serverUrl}/raw-events`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            content: '<script>alert(1)</script>',
-                            contentType: 'text/html',
-                            split: false
-                        }),
-                        signal: abort.signal
-                    })
-
-                    expect(response.status).toBe(200)
-                    expect(response.headers.get('content-type')).toBe(
-                        'text/event-stream; charset=utf-8'
-                    )
-                    expect(await response.text()).toBe(
-                        'data: first\n\n\n\ndata: fixture-complete\n\n'
-                    )
-                } finally {
-                    abort.abort()
-                }
-            })
-        })
-
-        describe('두 청크로 응답할 때', () => {
-            beforeEach(() => {
                 fix.setRawEvents({
                     content: 'data: first\n\n',
                     contentType: 'text/event-stream',
-                    continuation: 'data: second\n\n'
+                    continuation
                 })
-            })
-
-            it('요청 본문으로 이벤트 응답을 HTML로 바꾸거나 내용을 주입할 수 없다', async () => {
                 const abort = new AbortController()
+                const split = continuation !== undefined
 
                 try {
                     const response = await fetch(`${fix.httpClient.serverUrl}/raw-events`, {
@@ -219,23 +224,23 @@ describe('HttpTestClient', () => {
                         body: JSON.stringify({
                             content: '<script>alert(1)</script>',
                             contentType: 'text/html',
-                            split: true
+                            split
                         }),
                         signal: abort.signal
                     })
 
-                    await new HttpTestClient(fix.httpClient.serverUrl)
-                        .post('/complete-raw-events')
-                        .body({ content: '<script>alert(2)</script>' })
-                        .created()
+                    if (split) {
+                        await new HttpTestClient(fix.httpClient.serverUrl)
+                            .post('/complete-raw-events')
+                            .body({ content: '<script>alert(2)</script>' })
+                            .created()
+                    }
 
                     expect(response.status).toBe(200)
                     expect(response.headers.get('content-type')).toBe(
                         'text/event-stream; charset=utf-8'
                     )
-                    expect(await response.text()).toBe(
-                        'data: fixture-ready\n\ndata: first\n\ndata: second\n\n\n\ndata: fixture-complete\n\n'
-                    )
+                    expect(await response.text()).toBe(expected)
                 } finally {
                     abort.abort()
                 }
@@ -322,62 +327,28 @@ describe('HttpTestClient', () => {
             })
         })
 
-        describe.each([
+        it.each([
             {
                 name: 'data 필드 중간에서',
                 first: 'da',
                 continuation: 'ta: first\ndata: second\n\n'
             },
             {
-                name: 'LF 이벤트 구분자 중간에서',
-                first: 'data: first\ndata: second\n',
-                continuation: '\n'
-            },
-            {
                 name: 'CRLF의 CR과 LF 사이에서',
                 first: 'data: first\r',
                 continuation: '\ndata: second\r\n\r\n'
-            },
-            {
-                name: 'CRLF 이벤트 구분자 중간에서',
-                first: 'data: first\r\ndata: second\r\n\r',
-                continuation: '\n'
-            },
-            {
-                name: 'CR 이벤트 구분자 중간에서',
-                first: 'data: first\rdata: second\r',
-                continuation: '\r'
             }
-        ])('$name 응답이 나뉘면', ({ first, continuation }) => {
-            beforeEach(() =>
-                fix.setRawEvents({ content: first, contentType: 'text/event-stream', continuation })
-            )
-            it('한 이벤트로 연결한다', async () => {
-                expect(await receiveRawEvents(fix)).toEqual(['first\nsecond'])
-            })
+        ])('$name 응답이 나뉘면 한 이벤트로 연결한다', async ({ first, continuation }) => {
+            fix.setRawEvents({ content: first, contentType: 'text/event-stream', continuation })
+            expect(await receiveRawEvents(fix)).toEqual(['first\nsecond'])
         })
 
-        describe.each([
+        it.each([
             { name: '대소문자가 섞여 있으면', contentType: 'Text/Event-Stream' },
             { name: '공백과 매개변수가 있으면', contentType: ' text/event-stream ; charset=utf-8 ' }
-        ])('Content-Type에 $name', ({ contentType }) => {
-            beforeEach(() => {
-                fix.setRawEvents({ content: 'data: first\n\n', contentType })
-            })
-            it('이벤트 스트림으로 읽는다', async () => {
-                try {
-                    const result = await new Promise((resolve) => {
-                        fix.httpClient.post('/raw-events').sse(
-                            (data) => resolve({ data }),
-                            (error) => resolve({ error })
-                        )
-                    })
-
-                    expect(result).toEqual({ data: 'first' })
-                } finally {
-                    fix.httpClient.abort()
-                }
-            })
+        ])('Content-Type에 $name 이벤트 스트림으로 읽는다', async ({ contentType }) => {
+            fix.setRawEvents({ content: 'data: first\n\n', contentType })
+            expect(await receiveRawEvents(fix)).toEqual(['first'])
         })
 
         describe('한글 문자 중간에서 응답 청크가 나뉘면', () => {
@@ -517,6 +488,24 @@ describe('HttpTestClient', () => {
     })
 
     describe('체인 메서드', () => {
+        it.each(['patch', 'put', 'delete'] as const)(
+            '%s 요청에 헤더 두 개와 특수 문자가 있는 쿼리를 함께 보낸다',
+            async (method) => {
+                const search = 'A+B & C'
+                await fix.httpClient[method]('/request')
+                    .headers({ 'X-Client': 'web', 'X-Trace': 'trace-id' })
+                    .query({ search })
+                    .ok({
+                        expected: {
+                            method: method.toUpperCase(),
+                            client: 'web',
+                            trace: 'trace-id',
+                            search
+                        }
+                    })
+            }
+        )
+
         it('body()를 두 번 호출하면 두 본문의 필드를 합쳐 전송한다', async () => {
             const response = await fix.httpClient
                 .post('/body-merging')

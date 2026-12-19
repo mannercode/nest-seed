@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express'
 import {
+    All,
     BadRequestException,
     Body,
     Controller,
@@ -43,13 +44,13 @@ class HttpTestClientController {
             this.rawEventResponse = res
             res.write(`data: fixture-ready\n\n${content}`)
         } else {
-            res.end(`${content}\n\ndata: fixture-complete\n\n`)
+            res.end(`${content}data: fixture-complete\n\n`)
         }
     }
 
     @Post('complete-raw-events')
     completeRawEvents() {
-        this.rawEventResponse.end(`${this.rawEventData.continuation}\n\ndata: fixture-complete\n\n`)
+        this.rawEventResponse.end(`${this.rawEventData.continuation}data: fixture-complete\n\n`)
     }
 
     @Get('split-utf8-event')
@@ -121,6 +122,16 @@ class HttpTestClientController {
 
         // 요청에서 확인한 `first`와 `second` 두 필드의 검증 결과만 JSON으로 반환한다.
         return { first: true, second: true }
+    }
+
+    @All('request')
+    inspectRequest(@Req() request: Request) {
+        return {
+            method: request.method,
+            client: request.get('x-client'),
+            trace: request.get('x-trace'),
+            search: request.query.search
+        }
     }
 
     // multipart 등 임의 요청 검증용이다. 본문 파싱 없이 원본 스트림을 모아 반환한다.

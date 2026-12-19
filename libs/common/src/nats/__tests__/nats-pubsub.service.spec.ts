@@ -41,36 +41,28 @@ describe('NatsPubSubService', () => {
     })
     afterEach(() => fix.teardown())
 
-    describe('같은 subject에 핸들러 두 개가 등록되어 있으면', () => {
-        let firstHandler: (message: string) => void
-        let received1: string[]
-        let received2: string[]
+    describe('같은 subject에 핸들러 세 개가 차례로 등록되어 있으면', () => {
+        let received: string[]
+        const secondHandler = (message: string) => received.push('second-' + message)
+
         beforeEach(async () => {
-            received1 = []
-            received2 = []
-
-            firstHandler = (msg) => {
-                received1.push(msg)
-            }
-            await fix.pubSubB.subscribe(subject, firstHandler)
-            await fix.pubSubB.subscribe(subject, (msg) => received2.push(msg))
+            received = []
+            await fix.pubSubB.subscribe(subject, (message) => received.push('first-' + message))
+            await fix.pubSubB.subscribe(subject, secondHandler)
+            await fix.pubSubB.subscribe(subject, (message) => received.push('third-' + message))
         })
-        it('메시지를 발행하면 두 핸들러가 모두 수신한다', async () => {
+
+        it('구독 직후 다른 인스턴스가 발행한 메시지를 등록 순서대로 수신한다', async () => {
             await fix.pubSubA.publish(subject, 'payload')
-
-            await waitFor(() => received1.length > 0 && received2.length > 0)
-
-            expect(received1).toEqual(['payload'])
-            expect(received2).toEqual(['payload'])
+            await waitFor(() => received.length >= 3)
+            expect(received).toEqual(['first-payload', 'second-payload', 'third-payload'])
         })
 
-        it('한 핸들러를 해제하고 발행하면 남은 핸들러만 메시지를 수신한다', async () => {
-            await fix.pubSubB.unsubscribe(subject, firstHandler)
-
-            await fix.pubSubA.publish(subject, 'still-listening')
-            await waitFor(() => received2.length > 0)
-            expect(received1).toEqual([])
-            expect(received2).toEqual(['still-listening'])
+        it('두 번째 핸들러를 해제하면 남은 핸들러만 메시지를 수신한다', async () => {
+            await fix.pubSubB.unsubscribe(subject, secondHandler)
+            await fix.pubSubA.publish(subject, 'payload')
+            await waitFor(() => received.length >= 2)
+            expect(received).toEqual(['first-payload', 'third-payload'])
         })
     })
 
@@ -139,26 +131,22 @@ describe('NatsPubSubService', () => {
         })
     })
 
-    describe('구독자가 메시지를 한 번 수신했으면', () => {
-        let received: string[]
-        let handler: (message: string) => void
-        beforeEach(async () => {
-            received = []
-            handler = (msg: string) => received.push(msg)
+    it('같은 핸들러로 두 subject를 구독한 뒤 하나만 해제하면 다른 subject의 메시지만 수신한다', async () => {
+        const otherSubject = withTestId('other')
+        const received: string[] = []
+        const handler = (message: string) => received.push(message)
+        await fix.pubSubB.subscribe(subject, handler)
+        await fix.pubSubA.publish(subject, 'before-unsub')
+        await waitFor(() => received.length > 0)
+        await fix.pubSubB.subscribe(otherSubject, handler)
 
-            await fix.pubSubB.subscribe(subject, handler)
+        await fix.pubSubB.unsubscribe(subject, handler)
+        await fix.pubSubA.publish(subject, 'after-unsub')
+        await fix.pubSubA.publish(otherSubject, 'survived')
+        await waitFor(() => received.includes('survived'))
+        await fix.drainReceivers()
 
-            await fix.pubSubA.publish(subject, 'before-unsub')
-            await waitFor(() => received.length > 0)
-        })
-        it('구독을 해제한 뒤 발행한 메시지는 수신하지 않는다', async () => {
-            await fix.pubSubB.unsubscribe(subject, handler)
-
-            await fix.pubSubA.publish(subject, 'after-unsub')
-            await fix.drainReceivers()
-
-            expect(received).toEqual(['before-unsub'])
-        })
+        expect(received).toEqual(['before-unsub', 'survived'])
     })
 
     describe('구독을 등록한 서비스를 종료했으면', () => {
@@ -230,34 +218,6 @@ describe('NatsPubSubService', () => {
                 await stopDuringHandling(false)
                 expect(completed).toEqual(['in-flight', 'stopped'])
             })
-        })
-    })
-
-    describe('subject를 구독한 적이 없으면', () => {
-        let subject: string
-        beforeEach(() => {
-            subject = 'never-subscribed'
-        })
-        it('구독 해제를 요청하면 오류 없이 완료한다', async () => {
-            await expect(fix.pubSubB.unsubscribe(subject, () => {})).resolves.toBeUndefined()
-        })
-    })
-
-    describe('다른 subject에만 구독자가 등록되어 있으면', () => {
-        let otherSubject: string
-        let received: string[]
-        beforeEach(async () => {
-            otherSubject = withTestId('other')
-            received = []
-
-            await fix.pubSubB.subscribe(otherSubject, (msg) => received.push(msg))
-        })
-        it('구독하지 않은 subject를 해제해도 기존 subject의 메시지는 수신한다', async () => {
-            await fix.pubSubB.unsubscribe(subject, () => {})
-
-            await fix.pubSubA.publish(otherSubject, 'survived')
-            await waitFor(() => received.length > 0)
-            expect(received).toEqual(['survived'])
         })
     })
 
@@ -381,52 +341,31 @@ describe('NatsPubSubService', () => {
     })
 
     describe('subject의 마지막 핸들러를 해제했으면', () => {
-        let handler: () => void
+        let received: string[]
+        const handler = (message: string) => received.push(message)
         beforeEach(async () => {
-            handler = () => {}
+            received = []
             await fix.pubSubB.subscribe(subject, handler)
             await fix.pubSubB.unsubscribe(subject, handler)
         })
         it('다시 구독한 뒤 발행하면 새 핸들러가 메시지를 수신한다', async () => {
-            const received: string[] = []
-            await fix.pubSubB.subscribe(subject, (msg) => received.push(msg))
+            await fix.pubSubB.subscribe(subject, (msg) => received.push('new-' + msg))
 
             await fix.pubSubA.publish(subject, 'after-resubscribe')
             await waitFor(() => received.length > 0)
 
-            expect(received).toEqual(['after-resubscribe'])
+            expect(received).toEqual(['new-after-resubscribe'])
         })
 
-        it('같은 핸들러를 다시 해제해도 오류 없이 끝난다', async () => {
-            await expect(fix.pubSubB.unsubscribe(subject, handler)).resolves.toBeUndefined()
+        it('같은 핸들러를 다시 해제해도 다른 subject의 구독은 유지한다', async () => {
+            const otherSubject = withTestId('other')
+            await fix.pubSubB.subscribe(otherSubject, handler)
+
+            await fix.pubSubB.unsubscribe(subject, handler)
+            await fix.pubSubA.publish(otherSubject, 'survived')
+            await waitFor(() => received.length > 0)
+            expect(received).toEqual(['survived'])
         })
-    })
-
-    describe('같은 subject에 핸들러 세 개가 차례로 등록되어 있으면', () => {
-        let order: string[]
-        beforeEach(async () => {
-            order = []
-
-            await fix.pubSubB.subscribe(subject, () => order.push('first'))
-            await fix.pubSubB.subscribe(subject, () => order.push('second'))
-            await fix.pubSubB.subscribe(subject, () => order.push('third'))
-        })
-        it('메시지를 발행하면 핸들러를 등록 순서대로 호출한다', async () => {
-            await fix.pubSubA.publish(subject, 'msg')
-            await waitFor(() => order.length === 3)
-
-            expect(order).toEqual(['first', 'second', 'third'])
-        })
-    })
-
-    it('구독 직후 다른 서비스 인스턴스가 발행한 메시지도 핸들러에 도달한다', async () => {
-        const received: string[] = []
-
-        await fix.pubSubB.subscribe(subject, (msg) => received.push(msg))
-        await fix.pubSubA.publish(subject, 'immediate')
-
-        await waitFor(() => received.length > 0)
-        expect(received).toEqual(['immediate'])
     })
 })
 

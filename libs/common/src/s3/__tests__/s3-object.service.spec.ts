@@ -106,22 +106,12 @@ describe('S3ObjectService', () => {
                 })
             })
 
-            it('필드에 Content-Disposition을 포함한다', () => {
-                expect(presigned.fields).toEqual(
-                    expect.objectContaining({ 'Content-Disposition': contentDisposition })
-                )
-            })
+            it('지정한 Content-Disposition이 포함된 필드로 업로드에 성공한다', async () => {
+                expect(presigned.fields['Content-Disposition']).toBe(contentDisposition)
+                const form = buildPresignedPostForm(presigned.fields, uploadBody, 'text/plain')
+                const response = await fetch(presigned.url, { body: form, method: 'POST' })
 
-            describe('요청의 Content-Disposition이 정책과 일치하면', () => {
-                let form: ReturnType<typeof buildPresignedPostForm>
-                beforeEach(() => {
-                    form = buildPresignedPostForm(presigned.fields, uploadBody, 'text/plain')
-                })
-                it('업로드에 성공한다', async () => {
-                    const response = await fetch(presigned.url, { body: form, method: 'POST' })
-
-                    expect(response.ok).toBe(true)
-                })
+                expect(response.ok).toBe(true)
             })
 
             describe('요청의 Content-Disposition이 정책과 다르면', () => {
@@ -157,22 +147,12 @@ describe('S3ObjectService', () => {
                 })
             })
 
-            it('필드에 메타데이터를 포함한다', () => {
-                expect(presigned.fields).toEqual(
-                    expect.objectContaining({ 'x-amz-meta-checksum': 'abc123' })
-                )
-            })
+            it('지정한 메타데이터가 포함된 필드로 업로드에 성공한다', async () => {
+                expect(presigned.fields['x-amz-meta-checksum']).toBe('abc123')
+                const form = buildPresignedPostForm(presigned.fields, uploadBody, 'text/plain')
+                const response = await fetch(presigned.url, { body: form, method: 'POST' })
 
-            describe('요청 메타데이터가 발급한 값과 일치하면', () => {
-                let form: ReturnType<typeof buildPresignedPostForm>
-                beforeEach(() => {
-                    form = buildPresignedPostForm(presigned.fields, uploadBody, 'text/plain')
-                })
-                it('업로드에 성공한다', async () => {
-                    const response = await fetch(presigned.url, { body: form, method: 'POST' })
-
-                    expect(response.ok).toBe(true)
-                })
+                expect(response.ok).toBe(true)
             })
 
             describe('요청 메타데이터가 발급한 값과 다르면', () => {
@@ -195,11 +175,11 @@ describe('S3ObjectService', () => {
 
         describe('체크섬을 지정한 업로드 정책', () => {
             const uploadBody = Buffer.from('hello')
+            let checksum: Checksum
             let presigned: { fields: Record<string, string>; url: string }
 
             beforeEach(async () => {
-                const checksum = Checksum.fromBuffer(uploadBody)
-
+                checksum = Checksum.fromBuffer(uploadBody)
                 presigned = await fix.s3Service.presignUploadPost({
                     checksum,
                     contentType: 'text/plain',
@@ -208,22 +188,12 @@ describe('S3ObjectService', () => {
                 })
             })
 
-            it('필드에 x-amz-checksum-sha256을 포함한다', () => {
-                expect(presigned.fields).toEqual(
-                    expect.objectContaining({ 'x-amz-checksum-sha256': expect.any(String) })
-                )
-            })
+            it('본문의 SHA-256 체크섬이 포함된 필드로 업로드에 성공한다', async () => {
+                expect(presigned.fields['x-amz-checksum-sha256']).toBe(checksum.base64)
+                const form = buildPresignedPostForm(presigned.fields, uploadBody, 'text/plain')
+                const response = await fetch(presigned.url, { body: form, method: 'POST' })
 
-            describe('본문 체크섬이 정책과 일치하면', () => {
-                let form: ReturnType<typeof buildPresignedPostForm>
-                beforeEach(() => {
-                    form = buildPresignedPostForm(presigned.fields, uploadBody, 'text/plain')
-                })
-                it('업로드에 성공한다', async () => {
-                    const response = await fetch(presigned.url, { body: form, method: 'POST' })
-
-                    expect(response.ok).toBe(true)
-                })
+                expect(response.ok).toBe(true)
             })
 
             describe('본문 체크섬이 정책과 다르면', () => {
@@ -285,17 +255,27 @@ describe('S3ObjectService', () => {
                 })
             })
 
-            describe('파일 크기가 지정한 값과 같으면', () => {
-                let form: ReturnType<typeof buildPresignedPostForm>
-                beforeEach(() => {
-                    form = buildPresignedPostForm(presigned.fields, uploadBody, 'text/plain')
-                })
-                it('업로드에 성공한다', async () => {
+            it('파일 크기가 지정한 값과 같으면 업로드에 성공한다', async () => {
+                const form = buildPresignedPostForm(presigned.fields, uploadBody, 'text/plain')
+                const response = await fetch(presigned.url, { body: form, method: 'POST' })
+
+                expect(response.ok).toBe(true)
+            })
+
+            it.each([
+                { size: uploadBody.byteLength - 1, code: 'EntityTooSmall' },
+                { size: uploadBody.byteLength + 1, code: 'EntityTooLarge' }
+            ])(
+                '파일 크기가 $size 바이트이면 S3가 400과 $code 오류를 반환한다',
+                async ({ size, code }) => {
+                    const body = Buffer.alloc(size, 'a')
+                    const form = buildPresignedPostForm(presigned.fields, body, 'text/plain')
                     const response = await fetch(presigned.url, { body: form, method: 'POST' })
 
-                    expect(response.ok).toBe(true)
-                })
-            })
+                    expect(response.status).toBe(400)
+                    expect(await response.text()).toContain(`<Code>${code}</Code>`)
+                }
+            )
         })
 
         describe('파일 크기 상한을 지정한 업로드 정책', () => {

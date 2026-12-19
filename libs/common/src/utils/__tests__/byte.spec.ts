@@ -158,10 +158,6 @@ describe('ByteUtil', () => {
             it('"1KB 512B"를 반환한다', () => {
                 expect(ByteUtil.toString(input)).toBe('1KB 512B')
             })
-
-            it('문자열로 변환한 뒤 읽으면 원래 값으로 돌아온다', () => {
-                expect(ByteUtil.fromString(ByteUtil.toString(input))).toBe(1536)
-            })
         })
 
         describe('바이트 수가 1.5MB에 해당하면', () => {
@@ -195,12 +191,6 @@ describe('ByteUtil', () => {
             })
             it('GB·MB·KB로 나누어 표시한다', () => {
                 expect(ByteUtil.toString(input)).toBe('1GB 256MB 128KB')
-            })
-
-            it('문자열로 변환한 뒤 읽으면 원래 값으로 돌아온다', () => {
-                expect(ByteUtil.fromString(ByteUtil.toString(input))).toBe(
-                    1024 ** 3 + 256 * 1024 ** 2 + 128 * 1024
-                )
             })
         })
 

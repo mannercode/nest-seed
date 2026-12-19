@@ -1,6 +1,5 @@
 import {
     expect,
-    test,
     type APIRequestContext,
     type BrowserContext,
     type Page,
@@ -10,6 +9,7 @@ import { randomUUID } from 'node:crypto'
 import { mock } from 'node:test'
 import { NextRequest } from 'next/server.js'
 
+import { test } from '../instrumentation/test'
 import { API_BASE_URL, WEB_BASE_URL } from '../playwright.config'
 import { GET } from '@/app/api/[...path]/route'
 
@@ -131,9 +131,15 @@ test('사진 없이 가입하고 앞뒤 공백을 포함한 128자 비밀번호�
     await expectLoginCookies(context, login)
     expect(home.status()).toBe(200)
     await expect(page).toHaveURL('/')
-    await expect(page.getByText(name)).toBeVisible()
-    await expect(page.getByText(email)).toBeVisible()
-    await expect(page.getByText(birthDate)).toBeVisible()
+    for (const [label, value] of Object.entries({
+        이름: name,
+        이메일: email,
+        생년월일: birthDate
+    })) {
+        const field = page.locator(`dt:text-is("${label}") + dd`)
+        await expect(field).toBeVisible()
+        await expect(field).toHaveText(value)
+    }
     await expect(page.getByText('등록한 사진이 없습니다.')).toBeVisible()
 })
 
@@ -360,35 +366,30 @@ test.describe('로그인 후', () => {
         }
 
         test('서로 다른 사용자가 동시에 요청하면 각자 본인 정보와 서로 다른 새 토큰을 받는다', async ({
-            browser,
+            otherPage,
             context,
             page,
             request: api
         }) => {
-            const otherPage = await browser.newPage({ baseURL: WEB_BASE_URL })
-            try {
-                const otherEmail = await loginByHttp(otherPage, api, '/api/users/login')
-                const otherContext = otherPage.context()
-                const otherAccess = await sessionCookie(otherContext, ACCESS_COOKIE)
-                const otherRefresh = await sessionCookie(otherContext, REFRESH_COOKIE)
-                await otherContext.addCookies([{ ...otherAccess, value: invalidAccess }])
+            const otherEmail = await loginByHttp(otherPage, api, '/api/users/login')
+            const otherContext = otherPage.context()
+            const otherAccess = await sessionCookie(otherContext, ACCESS_COOKIE)
+            const otherRefresh = await sessionCookie(otherContext, REFRESH_COOKIE)
+            await otherContext.addCookies([{ ...otherAccess, value: invalidAccess }])
 
-                const [mine, other] = await Promise.all([
-                    page.goto('/api/users/me'),
-                    otherPage.goto('/api/users/me')
-                ])
-                expect(mine?.status()).toBe(200)
-                expect(other?.status()).toBe(200)
-                expect(await mine!.json()).toMatchObject({ email })
-                expect(await other!.json()).toMatchObject({ email: otherEmail })
+            const [mine, other] = await Promise.all([
+                page.goto('/api/users/me'),
+                otherPage.goto('/api/users/me')
+            ])
+            expect(mine?.status()).toBe(200)
+            expect(other?.status()).toBe(200)
+            expect(await mine!.json()).toMatchObject({ email })
+            expect(await other!.json()).toMatchObject({ email: otherEmail })
 
-                const issued = await refreshedCookies(context, refreshToken)
-                const otherIssued = await refreshedCookies(otherContext, otherRefresh.value)
-                expect(issued.access === otherIssued.access, ACCESS_COOKIE).toBe(false)
-                expect(issued.refresh === otherIssued.refresh, REFRESH_COOKIE).toBe(false)
-            } finally {
-                await otherPage.close()
-            }
+            const issued = await refreshedCookies(context, refreshToken)
+            const otherIssued = await refreshedCookies(otherContext, otherRefresh.value)
+            expect(issued.access === otherIssued.access, ACCESS_COOKIE).toBe(false)
+            expect(issued.refresh === otherIssued.refresh, REFRESH_COOKIE).toBe(false)
         })
 
         test('서버에서 로그아웃한 세션은 401을 반환하고 두 인증 쿠키를 지운다', async ({

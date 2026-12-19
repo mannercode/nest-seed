@@ -1,10 +1,11 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { mock } from 'node:test'
 import { NextRequest } from 'next/server.js'
 
+import { test } from '../instrumentation/test'
 import { S3_BUCKET, S3_ENDPOINT, WEB_BASE_URL, WEB_HTTP_BASE_URL } from '../playwright.config'
 import { GET as downloadPhoto } from '@/app/storage/route'
 import { photoUrl } from '@/lib/photos'
