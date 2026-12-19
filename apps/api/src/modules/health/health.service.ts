@@ -7,7 +7,7 @@ import {
     type NatsConnection,
     type RedisConnection,
     MongoConnection
-} from '@mannercode/common'
+} from '@mannercode/nest-common'
 import { Inject, Injectable, ServiceUnavailableException } from '@nestjs/common'
 import { NATS_CONNECTION_NAME, REDIS_CONNECTION_NAME } from '#config'
 import { MessageConsumer } from '#infrastructure'

@@ -3,7 +3,7 @@ import {
     MongoConnection,
     MongoDocumentRepository,
     MongoErrors
-} from '@mannercode/common'
+} from '@mannercode/nest-common'
 import { Injectable, NotFoundException } from '@nestjs/common'
 import type { TextJobResult } from './dtos.js'
 class TextJob extends CrudDocument {

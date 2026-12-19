@@ -4,7 +4,7 @@ import {
     sha256,
     TimeUtil,
     type RedisConnection
-} from '@mannercode/common'
+} from '@mannercode/nest-common'
 import { HttpException, HttpStatus, Inject, Injectable } from '@nestjs/common'
 import { AppConfigService, REDIS_CONNECTION_NAME } from '#config'
 import { AuthErrors } from './errors.js'

@@ -1,4 +1,4 @@
-import { CrudDocument } from '@mannercode/common'
+import { CrudDocument } from '@mannercode/nest-common'
 
 export class User extends CrudDocument {
     authVersion: number

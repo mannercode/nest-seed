@@ -1,4 +1,4 @@
-import { mapDocToDto, type TransactionContext } from '@mannercode/common'
+import { mapDocToDto, type TransactionContext } from '@mannercode/nest-common'
 import { Injectable } from '@nestjs/common'
 import {
     CreateUserDto,

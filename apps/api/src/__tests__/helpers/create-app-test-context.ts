@@ -1,11 +1,11 @@
-import { AppLoggerService, MongoConnection } from '@mannercode/common'
+import { AppLoggerService, MongoConnection } from '@mannercode/nest-common'
 import {
     createTestContext,
     HttpTestClient,
     isDebuggingEnabled,
     type TestContext,
     type TestModuleOptions
-} from '@mannercode/testing'
+} from '@mannercode/nest-testing'
 import { SchedulerRegistry } from '@nestjs/schedule'
 import { DEMO_EVENTS_MAX_BYTES } from '#infrastructure'
 import { AppModule } from '#api/app.module'

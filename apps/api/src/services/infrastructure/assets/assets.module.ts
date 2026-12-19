@@ -1,4 +1,4 @@
-import { CacheModule, S3ObjectModule } from '@mannercode/common'
+import { CacheModule, S3ObjectModule } from '@mannercode/nest-common'
 import { Module } from '@nestjs/common'
 import { AppConfigService, REDIS_CONNECTION_NAME } from '#config'
 import { AssetsRepository } from './assets.repository.js'

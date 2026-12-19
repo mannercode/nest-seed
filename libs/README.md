@@ -1,9 +1,10 @@
 # 공유 라이브러리
 
-- [`@mannercode/common`](common/src/index.ts)이 MongoDB, Redis, NATS, S3, Restate에 연결하고 각 SDK를 호출한다. 앱은 접속 설정을 제공한다. 어떤 쿼리와 인덱스를 쓸지, 이벤트에 무엇을 담을지, 워크플로의 각 단계에서 무엇을 할지도 앱이 정한다.
-- [`@mannercode/testing`](testing/src/index.ts)은 Nest 테스트 앱과 HTTP 클라이언트를 제공한다. 앱의 개발 의존성에 둔다.
+- `@mannercode/utils`는 브라우저와 서버에서 함께 쓸 수 있는 함수를 제공한다. Node.js나 NestJS에 의존하는 코드는 여기에 두지 않는다.
+- `@mannercode/nest-common`이 MongoDB, Redis, NATS, S3, Restate에 연결하고 각 SDK를 호출한다. 앱은 접속 설정을 제공한다. 어떤 쿼리와 인덱스를 쓸지, 이벤트에 무엇을 담을지, 워크플로의 각 단계에서 무엇을 할지도 앱이 정한다.
+- `@mannercode/nest-testing`은 Nest 테스트 앱과 HTTP 클라이언트를 제공한다. 앱의 개발 의존성에 둔다.
 
-다른 프로젝트에서 쓸 때는 [common](common/package.json)과 [testing](testing/package.json) 중 사용하는 패키지의 `peerDependencies`를 설치한다. 앱과 테스트에서는 같은 버전의 Nest를 쓴다. Nest core가 두 번 로드되면 같은 클래스도 서로 다른 클래스로 인식해 의존성 주입에 실패할 수 있다.
+다른 프로젝트에서 쓸 때는 [nest-common](nest/common/package.json)과 [nest-testing](nest/testing/package.json) 중 사용하는 패키지의 `peerDependencies`를 설치한다. 앱과 테스트에서는 같은 버전의 Nest를 쓴다. Nest core가 두 번 로드되면 같은 클래스도 서로 다른 클래스로 인식해 의존성 주입에 실패할 수 있다.
 
 ## 저장소와 트랜잭션
 

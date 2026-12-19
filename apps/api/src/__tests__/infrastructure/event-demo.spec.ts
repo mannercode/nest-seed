@@ -1,7 +1,11 @@
-import { JetStreamChannel, type DurableMessages, type DurableMessage } from '@mannercode/common'
+import {
+    JetStreamChannel,
+    type DurableMessages,
+    type DurableMessage
+} from '@mannercode/nest-common'
 import { Logger } from '@nestjs/common'
 import { Test, type TestingModule } from '@nestjs/testing'
-import { HttpTestClient } from '@mannercode/testing'
+import { HttpTestClient } from '@mannercode/nest-testing'
 import { EventDemoService, eventDemoResources, MessageConsumer } from '#infrastructure'
 import {
     createAppTestContext,

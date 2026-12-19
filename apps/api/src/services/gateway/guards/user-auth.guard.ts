@@ -1,4 +1,4 @@
-import { AuthGuard, JwtVerifier } from '@mannercode/common'
+import { AuthGuard, JwtVerifier } from '@mannercode/nest-common'
 import { Injectable } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { AppConfigService } from '#config'

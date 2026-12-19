@@ -1,0 +1,26 @@
+import type { Redis } from 'ioredis'
+import { createTestContext } from '@mannercode/nest-testing'
+import { getRedisConnectionToken, RedisModule } from '#common/redis'
+import { RedisHealthIndicator } from '#common/health'
+
+export type RedisHealthIndicatorFixture = {
+    redis: Redis
+    redisIndicator: RedisHealthIndicator
+    teardown: () => Promise<void>
+}
+
+export async function createRedisHealthIndicatorFixture() {
+    const { close, module } = await createTestContext({
+        imports: [RedisModule.forRoot({ type: 'single', url: process.env.TESTLIB_REDIS_URL })],
+        providers: [RedisHealthIndicator]
+    })
+
+    const redisIndicator = module.get(RedisHealthIndicator)
+    const redis = module.get(getRedisConnectionToken())
+
+    const teardown = async () => {
+        await close()
+    }
+
+    return { redis, redisIndicator, teardown }
+}

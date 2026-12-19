@@ -1,8 +1,9 @@
 import { createHash } from 'node:crypto'
 import { isErrored } from 'node:stream'
 import { ReadableStream } from 'node:stream/web'
+import type { AuthTokens } from '@mannercode/contracts'
 import { type NextRequest, NextResponse } from 'next/server.js'
-import { hasSameOrigin, resolveForwardedClientIp, type AuthTokens } from '@/lib/bff-proxy'
+import { hasSameOrigin, resolveForwardedClientIp } from '@/lib/bff-proxy'
 
 const ACCESS_COOKIE = 'nest-seed-user-access'
 const REFRESH_COOKIE = 'nest-seed-user-refresh'

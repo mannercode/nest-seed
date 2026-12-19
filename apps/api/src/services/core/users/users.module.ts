@@ -1,4 +1,4 @@
-import { JwtAuthModule, TimeUtil } from '@mannercode/common'
+import { JwtAuthModule, TimeUtil } from '@mannercode/nest-common'
 import { Module } from '@nestjs/common'
 import { AppConfigService, REDIS_CONNECTION_NAME } from '#config'
 import { UserAuthenticationService } from './internal/index.js'

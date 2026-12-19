@@ -300,9 +300,15 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: 3.1191.0
         version: 3.1191.0
-      '@mannercode/common':
+      '@mannercode/contracts':
         specifier: workspace:*
-        version: link:../../libs/common
+        version: link:../libs/contracts
+      '@mannercode/nest-common':
+        specifier: workspace:*
+        version: link:../../libs/nest/common
+      '@mannercode/utils':
+        specifier: workspace:*
+        version: link:../../libs/utils
       '@nats-io/jetstream':
         specifier: 3.5.0
         version: 3.5.0
@@ -358,9 +364,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
-      '@mannercode/testing':
+      '@mannercode/nest-testing':
         specifier: workspace:*
-        version: link:../../libs/testing
+        version: link:../../libs/nest/testing
       '@mannercode/tools':
         specifier: workspace:*
         version: link:../../tools
@@ -410,8 +416,23 @@ importers:
         specifier: 3.0.0
         version: 3.0.0
 
+  apps/libs/contracts:
+    devDependencies:
+      '@mannercode/tools':
+        specifier: workspace:*
+        version: link:../../../tools
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
   apps/web:
     dependencies:
+      '@mannercode/contracts':
+        specifier: workspace:*
+        version: link:../libs/contracts
+      '@mannercode/utils':
+        specifier: workspace:*
+        version: link:../../libs/utils
       next:
         specifier: 16.5.2
         version: 16.5.2(@babel/core@7.29.20(supports-color@8.1.1))(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -462,7 +483,7 @@ importers:
         specifier: 7.0.2
         version: 7.0.2
 
-  libs/common:
+  libs/nest/common:
     dependencies:
       '@aws-sdk/s3-presigned-post':
         specifier: ^3.0.0
@@ -473,6 +494,9 @@ importers:
       '@elastic/ecs-winston-format':
         specifier: 1.5.3
         version: 1.5.3
+      '@mannercode/utils':
+        specifier: workspace:*
+        version: link:../../utils
       '@nats-io/transport-node':
         specifier: ^3.4.0
         version: 3.5.0
@@ -507,12 +531,12 @@ importers:
       '@aws-sdk/client-s3':
         specifier: 3.1191.0
         version: 3.1191.0
-      '@mannercode/testing':
+      '@mannercode/nest-testing':
         specifier: workspace:*
         version: link:../testing
       '@mannercode/tools':
         specifier: workspace:*
-        version: link:../../tools
+        version: link:../../../tools
       '@nats-io/jetstream':
         specifier: 3.5.0
         version: 3.5.0
@@ -556,7 +580,7 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
 
-  libs/testing:
+  libs/nest/testing:
     dependencies:
       '@nestjs/common':
         specifier: ^12.0.0
@@ -576,7 +600,7 @@ importers:
     devDependencies:
       '@mannercode/tools':
         specifier: workspace:*
-        version: link:../../tools
+        version: link:../../../tools
       '@types/express':
         specifier: 5.0.6
         version: 5.0.6
@@ -592,6 +616,21 @@ importers:
       rxjs:
         specifier: 7.8.2
         version: 7.8.2
+      vitest:
+        specifier: 5.1.2
+        version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+
+  libs/utils:
+    devDependencies:
+      '@mannercode/tools':
+        specifier: workspace:*
+        version: link:../../tools
+      '@vitest/coverage-v8':
+        specifier: 5.1.2
+        version: 5.1.2(vitest@5.1.2)
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))

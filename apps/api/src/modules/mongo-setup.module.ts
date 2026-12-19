@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common'
-import { MongoModule } from '@mannercode/common'
+import { MongoModule } from '@mannercode/nest-common'
 import { AppConfigService } from '#config'
 
 @Module({

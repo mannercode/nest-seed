@@ -1,4 +1,4 @@
-import { AppLoggerService, createWinstonLogger, JwtVerifierModule } from '@mannercode/common'
+import { AppLoggerService, createWinstonLogger, JwtVerifierModule } from '@mannercode/nest-common'
 import { Global, Module } from '@nestjs/common'
 import { ScheduleModule } from '@nestjs/schedule'
 import { hostname } from 'node:os'

@@ -1,4 +1,4 @@
-import { BaseConfigService, ConsoleLogLevelSchema } from '@mannercode/common'
+import { BaseConfigService, ConsoleLogLevelSchema } from '@mannercode/nest-common'
 import { Inject, Injectable } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { z } from 'zod'

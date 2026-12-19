@@ -1,3 +1,4 @@
+import { REGISTRATION_PHOTO } from '@mannercode/contracts'
 import { z } from 'zod'
 import { CreateUserSchema } from '#core'
 import { CreateAssetSchema } from '#infrastructure'
@@ -8,11 +9,11 @@ export const RegisterUserSchema = CreateUserSchema.extend({
 export type RegisterUserDto = z.infer<typeof RegisterUserSchema>
 
 export const CreateRegistrationPhotoSchema = CreateAssetSchema.extend({
-    mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+    mimeType: z.enum(REGISTRATION_PHOTO.mimeTypes),
     size: z
         .number()
         .int()
         .min(1)
-        .max(5 * 1024 * 1024)
+        .max(REGISTRATION_PHOTO.maxSizeMiB * 1024 * 1024)
 })
 export type CreateRegistrationPhotoDto = z.infer<typeof CreateRegistrationPhotoSchema>

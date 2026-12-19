@@ -1,0 +1,12 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "composite": true,
+        "declaration": true,
+        "declarationMap": true,
+        "outDir": "_output/dist",
+        "rootDir": "src",
+        "types": []
+    },
+    "exclude": ["src/**/__tests__/**"]
+}

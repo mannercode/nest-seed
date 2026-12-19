@@ -1,4 +1,4 @@
-import { ensure } from '@mannercode/common'
+import { ensure } from '@mannercode/nest-common'
 import { Injectable, OnModuleDestroy, UnprocessableEntityException } from '@nestjs/common'
 import { Cron, CronExpression, SchedulerRegistry } from '@nestjs/schedule'
 import { UsersService } from '#core'

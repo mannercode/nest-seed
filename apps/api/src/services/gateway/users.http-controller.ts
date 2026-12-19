@@ -1,4 +1,5 @@
-import { Auth, OptionalAuth, Public } from '@mannercode/common'
+import type { AuthTokens, PhotoUpload } from '@mannercode/contracts'
+import { Auth, OptionalAuth, Public } from '@mannercode/nest-common'
 import {
     Body,
     Controller,
@@ -52,7 +53,7 @@ export class UsersHttpController {
     @Public()
     async createPhotoUpload(
         @Body({ schema: CreateRegistrationPhotoSchema }) input: CreateRegistrationPhotoDto
-    ) {
+    ): Promise<PhotoUpload<Temporal.Instant>> {
         return this.registration.createPhotoUpload(input)
     }
 
@@ -68,7 +69,7 @@ export class UsersHttpController {
     async login(
         @Body({ schema: UserCredentialsSchema }) body: UserCredentialsDto,
         @Ip() ip: string
-    ) {
+    ): Promise<AuthTokens> {
         await this.loginRateLimiter.assertAllowed(ip)
 
         const result = await this.usersService.login(body)
@@ -83,7 +84,9 @@ export class UsersHttpController {
     @HttpCode(HttpStatus.OK)
     @Post('refresh')
     @Public()
-    async refreshToken(@Body({ schema: RefreshTokenBodySchema }) body: RefreshTokenBodyDto) {
+    async refreshToken(
+        @Body({ schema: RefreshTokenBodySchema }) body: RefreshTokenBodyDto
+    ): Promise<AuthTokens> {
         return this.usersService.refreshAuthTokens(body.refreshToken)
     }
 

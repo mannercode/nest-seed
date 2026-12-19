@@ -10,11 +10,15 @@ COPY package.json ./
 RUN npm install -g "$(node -p 'require("./package.json").packageManager')"
 COPY pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/web/package.json apps/web/
+COPY apps/libs/contracts/package.json apps/libs/contracts/
+COPY libs/utils/package.json libs/utils/
 COPY tools/ tools/
 
 RUN --mount=type=cache,id=nest-seed-pnpm,target=$pnpm_config_store_dir,sharing=locked \
-    HUSKY=0 pnpm install --frozen-lockfile --filter './apps/web...'
+    HUSKY=0 pnpm install --frozen-lockfile --filter 'web...' --fail-if-no-match
 
+COPY apps/libs/contracts/ apps/libs/contracts/
+COPY libs/utils/ libs/utils/
 COPY apps/web/ apps/web/
 ARG WEB_COVERAGE
 RUN pnpm --filter './apps/web' --fail-if-no-match build

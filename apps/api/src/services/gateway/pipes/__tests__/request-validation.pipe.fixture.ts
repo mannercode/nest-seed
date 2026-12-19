@@ -1,5 +1,5 @@
-import { InstantFromInputSchema } from '@mannercode/common'
-import { createHttpTestContext, type HttpTestContext } from '@mannercode/testing'
+import { InstantFromInputSchema } from '@mannercode/nest-common'
+import { createHttpTestContext, type HttpTestContext } from '@mannercode/nest-testing'
 import { Body, Controller, Post } from '@nestjs/common'
 import { APP_PIPE } from '@nestjs/core'
 import { z } from 'zod'

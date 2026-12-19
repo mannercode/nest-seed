@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import http from 'node:http'
 import { test } from 'node:test'
-import { SseDecoder } from '@mannercode/testing'
+import { SseDecoder } from '@mannercode/nest-testing'
 import {
     SERVER_URL,
     competingReplicas,

@@ -1,4 +1,8 @@
-import { MongoHealthIndicator, NatsHealthIndicator, RedisHealthIndicator } from '@mannercode/common'
+import {
+    MongoHealthIndicator,
+    NatsHealthIndicator,
+    RedisHealthIndicator
+} from '@mannercode/nest-common'
 import { Module } from '@nestjs/common'
 import { EventDemoModule } from '#infrastructure'
 import { HealthController } from './health.controller.js'

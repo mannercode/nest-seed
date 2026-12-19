@@ -4,12 +4,19 @@
 !/pnpm-lock.yaml
 !/pnpm-workspace.yaml
 
-!/libs/common/package.json
-!/libs/common/tsconfig.json
-!/libs/common/tsconfig.build.json
-!/libs/common/src/
-# pnpm이 워크스페이스 패키지를 연결할 때 libs/testing/package.json도 필요하다.
-!/libs/testing/package.json
+!/libs/nest/common/package.json
+!/libs/nest/common/tsconfig.json
+!/libs/nest/common/tsconfig.build.json
+!/libs/nest/common/src/
+!/libs/nest/testing/package.json
+!/libs/utils/package.json
+!/libs/utils/tsconfig.json
+!/libs/utils/tsconfig.build.json
+!/libs/utils/src/
+
+!/apps/libs/contracts/package.json
+!/apps/libs/contracts/tsconfig.json
+!/apps/libs/contracts/src/
 
 !/apps/api/package.json
 !/apps/api/rspack.config.cjs

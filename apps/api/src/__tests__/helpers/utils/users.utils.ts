@@ -1,5 +1,5 @@
-import type { JwtAuthTokens } from '@mannercode/common'
-import { nullPlainDate } from '@mannercode/testing'
+import type { JwtAuthTokens } from '@mannercode/nest-common'
+import { nullPlainDate } from '@mannercode/nest-testing'
 import type { AppTestContext } from '#test-helpers'
 import { type CreateUserDto, type UserCredentialsDto, UserSchema } from '#core'
 

@@ -1,4 +1,4 @@
-import { PlainDateFromInputSchema } from '@mannercode/common'
+import { PlainDateFromInputSchema } from '@mannercode/nest-common'
 import { z } from 'zod'
 
 export const UserSchema = z.strictObject({

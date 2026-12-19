@@ -2,7 +2,7 @@ import 'reflect-metadata'
 import { S3Client } from '@aws-sdk/client-s3'
 import { getVitestWorkerId, setupVitestLifecycle } from '@mannercode/tools/vitest-helpers'
 import { MongoClient } from 'mongodb'
-import { createMongoDriverOptions } from '@mannercode/common'
+import { createMongoDriverOptions } from '@mannercode/nest-common'
 import {
     attachSharedTestMongoConnection,
     clearSharedTestMongoConnection

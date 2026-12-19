@@ -1,4 +1,5 @@
-import { PlainDateFromInputSchema } from '@mannercode/common'
+import { PASSWORD_LENGTH } from '@mannercode/contracts'
+import { PlainDateFromInputSchema } from '@mannercode/nest-common'
 import { z } from 'zod'
 
 export const CreateUserSchema = z.strictObject({
@@ -7,8 +8,8 @@ export const CreateUserSchema = z.strictObject({
     name: z.string().min(1),
     password: z.string().refine((value) => {
         const length = [...value].length
-        return 15 <= length && length <= 128
-    }, 'Password must contain 15 to 128 Unicode code points.')
+        return PASSWORD_LENGTH.min <= length && length <= PASSWORD_LENGTH.max
+    }, `Password must contain ${PASSWORD_LENGTH.min} to ${PASSWORD_LENGTH.max} Unicode code points.`)
 })
 
 export type CreateUserDto = z.infer<typeof CreateUserSchema>

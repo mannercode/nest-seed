@@ -1,4 +1,4 @@
-import { Checksum } from '@mannercode/common'
+import { Checksum } from '@mannercode/nest-common'
 import { readFile } from 'node:fs/promises'
 import { UserSchema } from '#core'
 import { WebHomeViewSchema } from '#view'

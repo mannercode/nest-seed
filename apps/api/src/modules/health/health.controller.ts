@@ -1,4 +1,4 @@
-import { Public } from '@mannercode/common'
+import { Public } from '@mannercode/nest-common'
 import { Controller, Get } from '@nestjs/common'
 import { HealthService } from './health.service.js'
 

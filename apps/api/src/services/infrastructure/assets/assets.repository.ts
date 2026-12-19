@@ -5,7 +5,7 @@ import {
     pickIds,
     type TransactionContext,
     type VersionedDocument
-} from '@mannercode/common'
+} from '@mannercode/nest-common'
 import { Injectable } from '@nestjs/common'
 import { CreateAssetDto } from './dtos/index.js'
 import { Asset } from './models/index.js'

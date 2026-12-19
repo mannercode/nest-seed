@@ -1,0 +1,28 @@
+{
+    "name": "@mannercode/utils",
+    "version": "0.0.1",
+    "private": true,
+    "type": "module",
+    "files": [
+        "_output/dist"
+    ],
+    "main": "_output/dist/index.js",
+    "types": "_output/dist/index.d.ts",
+    "imports": {
+        "#utils": {
+            "nest-seed-source": "./src/index.ts",
+            "default": "./_output/dist/index.js"
+        }
+    },
+    "scripts": {
+        "build": "tsc -b tsconfig.build.json",
+        "test": "vitest run --coverage",
+        "lint": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@mannercode/tools": "workspace:*",
+        "@vitest/coverage-v8": "5.1.2",
+        "typescript": "6.0.3",
+        "vitest": "5.1.2"
+    }
+}

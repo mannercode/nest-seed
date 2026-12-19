@@ -1,4 +1,4 @@
-import { sha256 } from '@mannercode/common'
+import { sha256 } from '@mannercode/nest-common'
 
 export function eventDemoResources(projectId: string) {
     const resourceId = sha256(projectId, 'hex').slice(0, 24).toUpperCase()

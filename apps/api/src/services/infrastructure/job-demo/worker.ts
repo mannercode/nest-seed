@@ -1,4 +1,4 @@
-import { defineWorkflow, RestateWorkflowClient } from '@mannercode/common'
+import { defineWorkflow, RestateWorkflowClient } from '@mannercode/nest-common'
 import { Injectable } from '@nestjs/common'
 import { AppConfigService } from '#config'
 import { TextJobInputSchema, TextJobResultSchema, type TextJobResult } from './dtos.js'

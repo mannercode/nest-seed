@@ -1,4 +1,4 @@
-import { Auth, JsonUtil } from '@mannercode/common'
+import { Auth, JsonUtil } from '@mannercode/nest-common'
 import { Body, Controller, HttpCode, HttpStatus, Post, Req, Sse } from '@nestjs/common'
 import { map } from 'rxjs'
 import { EventDemoService, PublishMessageSchema, type PublishMessageDto } from '#infrastructure'

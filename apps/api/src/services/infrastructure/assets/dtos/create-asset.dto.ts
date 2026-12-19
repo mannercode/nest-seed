@@ -1,4 +1,4 @@
-import { ChecksumSchema } from '@mannercode/common'
+import { ChecksumSchema } from '@mannercode/nest-common'
 import { z } from 'zod'
 
 export const CreateAssetSchema = z.strictObject({

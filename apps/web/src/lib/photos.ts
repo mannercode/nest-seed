@@ -1,6 +1,5 @@
+import type { PhotoUpload } from '@mannercode/contracts'
 import { postJson } from './api-client'
-
-type Upload = { assetId: string; url: string; fields: Record<string, string>; method: 'POST' }
 
 export function photoUrl(url: string): string {
     return `/storage?${new URLSearchParams({ url })}`
@@ -9,7 +8,7 @@ export function photoUrl(url: string): string {
 export async function uploadRegistrationPhoto(file: File): Promise<string> {
     const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
     const hash = btoa(String.fromCharCode(...new Uint8Array(digest)))
-    const upload = await postJson<Upload>('/users/photo-upload', {
+    const upload = await postJson<PhotoUpload>('/users/photo-upload', {
         originalName: file.name,
         mimeType: file.type,
         size: file.size,

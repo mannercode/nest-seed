@@ -4,18 +4,23 @@
     "private": true,
     "type": "module",
     "scripts": {
+        "build:deps": "pnpm --filter-prod 'web^...' build",
+        "prebuild": "pnpm build:deps",
         "build": "next build",
-        "dev": "next dev -p \"${WEB_PORT:?}\"",
+        "dev": "pnpm build:deps && pnpm dev:server",
+        "dev:server": "next dev -p \"${WEB_PORT:?}\"",
         "start": "next start -p \"${WEB_PORT:?}\"",
         "app:up": "docker compose up -d --build --wait web",
         "app:down": "docker compose down -v --rmi local",
         "test": "bash tests/run.sh",
         "test:monkey": "bash tests/run.sh --monkey",
         "playwright:version": "node -p \"require('@playwright/test/package.json').version\"",
-        "prelint": "next typegen",
+        "prelint": "pnpm build:deps && next typegen",
         "lint": "tsc --noEmit"
     },
     "dependencies": {
+        "@mannercode/contracts": "workspace:*",
+        "@mannercode/utils": "workspace:*",
         "next": "16.5.2",
         "react": "19.3.1",
         "react-dom": "19.3.1"

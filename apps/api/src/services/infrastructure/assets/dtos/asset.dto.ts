@@ -1,4 +1,4 @@
-import { ChecksumSchema } from '@mannercode/common'
+import { ChecksumSchema } from '@mannercode/nest-common'
 import { AssetDownloadSchema } from './asset-download.dto.js'
 import { AssetOwnerSchema } from './asset-owner.dto.js'
 import { z } from 'zod'

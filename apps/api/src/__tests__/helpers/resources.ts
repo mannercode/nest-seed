@@ -1,4 +1,4 @@
-import { escapeRegExp } from '@mannercode/common'
+import { escapeRegExp } from '@mannercode/utils'
 import { ConfigService } from '@nestjs/config'
 import { AppConfigService } from '#config'
 import { eventDemoResources } from '#infrastructure'

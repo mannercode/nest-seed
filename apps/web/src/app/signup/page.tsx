@@ -1,5 +1,7 @@
 'use client'
 
+import { REGISTRATION_PHOTO } from '@mannercode/contracts'
+import { errorMessageOr } from '@mannercode/utils'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -26,7 +28,7 @@ export default function SignupPage() {
             await postJson('/users', { name, email, password, birthDate, photoAssetId })
             router.push('/login')
         } catch (err) {
-            setError(err instanceof Error ? err.message : '회원가입 실패')
+            setError(errorMessageOr(err, '회원가입 실패'))
         } finally {
             setBusy(false)
         }
@@ -83,13 +85,13 @@ export default function SignupPage() {
                     사진 (선택)
                     <input
                         type="file"
-                        accept="image/jpeg,image/png,image/webp"
+                        accept={REGISTRATION_PHOTO.mimeTypes.join(',')}
                         disabled={busy}
                         onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
                         className={inputCls}
                     />
                     <span className="mt-1 block text-xs text-slate-500">
-                        JPEG·PNG·WebP, 최대 5 MiB
+                        JPEG·PNG·WebP, 최대 {REGISTRATION_PHOTO.maxSizeMiB} MiB
                     </span>
                 </label>
                 {error && (

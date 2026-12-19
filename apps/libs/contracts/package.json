@@ -1,0 +1,19 @@
+{
+    "name": "@mannercode/contracts",
+    "version": "0.0.1",
+    "private": true,
+    "type": "module",
+    "files": [
+        "_output/dist"
+    ],
+    "main": "_output/dist/index.js",
+    "types": "_output/dist/index.d.ts",
+    "scripts": {
+        "build": "tsc -b",
+        "lint": "tsc --noEmit"
+    },
+    "devDependencies": {
+        "@mannercode/tools": "workspace:*",
+        "typescript": "6.0.3"
+    }
+}

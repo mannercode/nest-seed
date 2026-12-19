@@ -1,4 +1,4 @@
-import { type Checksum, CrudDocument } from '@mannercode/common'
+import { type Checksum, CrudDocument } from '@mannercode/nest-common'
 
 export class Asset extends CrudDocument {
     checksum: Checksum

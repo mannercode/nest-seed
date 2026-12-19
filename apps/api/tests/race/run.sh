@@ -66,7 +66,7 @@ if [[ $scenario == */* || ! -f $scenarioPath ]]; then
 fi
 
 if [[ $scenario == sse-fanout-race ]]; then
-    pnpm -F @mannercode/testing build
+    pnpm -F @mannercode/nest-testing build
 fi
 
 docker compose up -d --build --wait nginx

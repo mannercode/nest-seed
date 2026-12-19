@@ -6,7 +6,7 @@ import {
     plainDateFromMongo,
     MongoConnection,
     type TransactionContext
-} from '@mannercode/common'
+} from '@mannercode/nest-common'
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
 import { z } from 'zod'
 import { CreateUserDto, UpdateUserDto } from './dtos/index.js'

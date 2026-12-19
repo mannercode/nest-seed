@@ -34,10 +34,10 @@ const integrationImports = [
 const integrationImportRestrictions = [
     {
         group: integrationImports,
-        message: '외부 연동은 @mannercode/common의 공개 API를 사용하세요.'
+        message: '외부 연동은 @mannercode/nest-common의 공개 API를 사용하세요.'
     },
     {
-        group: ['@mannercode/common'],
+        group: ['@mannercode/nest-common'],
         importNames: [
             'MongoObjectId',
             'StoredDocument',
@@ -203,7 +203,7 @@ export default defineConfig({
                         patterns: [
                             ...integrationImportRestrictions,
                             {
-                                group: ['@mannercode/common'],
+                                group: ['@mannercode/nest-common'],
                                 importNames: [
                                     'isDuplicateKeyError',
                                     'MongoTransactionRepository',
@@ -221,7 +221,7 @@ export default defineConfig({
             files: [
                 'apps/api/src/**/__tests__/**/*.ts',
                 'apps/api/vitest.setup.ts',
-                'libs/*/src/**/__tests__/**/*.ts'
+                'libs/**/src/**/__tests__/**/*.ts'
             ],
             // 루트에서 켜면 correctness 분류의 다른 Vitest 규칙까지 활성화된다.
             plugins: ['typescript', 'unicorn', 'oxc', 'vitest'],
@@ -250,7 +250,7 @@ export default defineConfig({
             env: { browser: true, node: true }
         },
         {
-            files: ['libs/common/src/utils/__tests__/byte.spec.ts'],
+            files: ['libs/nest/common/src/utils/__tests__/byte.spec.ts'],
             rules: { 'oxc/number-arg-out-of-range': 'off' }
         }
     ]

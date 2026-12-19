@@ -6,11 +6,11 @@ import {
     DateUtil,
     ensure,
     pickIds,
-    S3ObjectService,
-    sleep
-} from '@mannercode/common'
-import { nullObjectId } from '@mannercode/testing'
+    S3ObjectService
+} from '@mannercode/nest-common'
+import { nullObjectId } from '@mannercode/nest-testing'
 import { getVitestWorkerId } from '@mannercode/tools/vitest-helpers'
+import { sleep } from '@mannercode/utils'
 import { HttpStatus } from '@nestjs/common'
 import { AppConfigService } from '#config'
 import { type AssetDto, type AssetPresignedUploadDto, AssetsService } from '#infrastructure'

@@ -1,4 +1,4 @@
-import { MongoConnection, MongoTransactionRepository } from '@mannercode/common'
+import { MongoConnection, MongoTransactionRepository } from '@mannercode/nest-common'
 import { Injectable } from '@nestjs/common'
 
 @Injectable()

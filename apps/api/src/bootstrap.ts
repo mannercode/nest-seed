@@ -1,4 +1,4 @@
-import { AppLoggerService, JsonUtil, RestateEndpoint } from '@mannercode/common'
+import { AppLoggerService, JsonUtil, RestateEndpoint } from '@mannercode/nest-common'
 import type { INestApplication } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import compression from 'compression'

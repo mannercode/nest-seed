@@ -1,7 +1,5 @@
 import { isIP } from 'node:net'
 
-export type AuthTokens = { accessToken: string; refreshToken: string }
-
 type HeaderReader = Pick<Headers, 'get'>
 
 export function hasSameOrigin(

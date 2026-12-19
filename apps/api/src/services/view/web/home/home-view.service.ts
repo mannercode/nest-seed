@@ -1,4 +1,4 @@
-import { ensure } from '@mannercode/common'
+import { ensure } from '@mannercode/nest-common'
 import { Injectable } from '@nestjs/common'
 import { UsersService } from '#core'
 import { AssetsService } from '#infrastructure'

@@ -1,0 +1,9 @@
+{
+    "extends": "@mannercode/tools/tsconfig",
+    "compilerOptions": {
+        "lib": ["ES2024", "DOM"],
+        "types": ["vitest/globals"],
+        "customConditions": ["nest-seed-source"]
+    },
+    "include": ["src/**/*.ts"]
+}

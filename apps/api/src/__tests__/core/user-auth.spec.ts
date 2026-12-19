@@ -19,7 +19,7 @@ import {
     PasswordHasher,
     type RedisConnection,
     TimeUtil
-} from '@mannercode/common'
+} from '@mannercode/nest-common'
 
 // AppConfigModule을 import할 때 Nest가 환경 변수를 검증해 저장하므로 두 앱의 한도를 먼저 설정한다.
 const IP_FAILURE_LIMIT = vi.hoisted(() => {

@@ -1,0 +1,15 @@
+{
+    "extends": "@mannercode/tools/tsconfig",
+    "compilerOptions": {
+        "declaration": true,
+        "declarationMap": true,
+        "noEmit": true,
+        "types": ["node", "vitest/globals"],
+        "paths": {
+            "@mannercode/nest-testing": ["./node_modules/@mannercode/nest-testing/src/index.ts"],
+            "@mannercode/utils": ["./node_modules/@mannercode/utils/src/index.ts"]
+        },
+        "customConditions": ["nest-seed-source"]
+    },
+    "include": ["src/**/*"]
+}

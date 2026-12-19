@@ -4,7 +4,7 @@ import {
     HttpSuccessLoggerInterceptor,
     RequireExplicitAuthGuard,
     RestateEndpoint
-} from '@mannercode/common'
+} from '@mannercode/nest-common'
 import { Module } from '@nestjs/common'
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core'
 import { UserRegistrationModule } from '#application'

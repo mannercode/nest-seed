@@ -1,4 +1,4 @@
-import { DateUtil, ensure, S3ObjectService } from '@mannercode/common'
+import { DateUtil, ensure, S3ObjectService } from '@mannercode/nest-common'
 import { SchedulerRegistry } from '@nestjs/schedule'
 import { ClientSession } from 'mongodb'
 import { UserRegistrationService } from '#application'

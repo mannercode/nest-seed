@@ -1,4 +1,4 @@
-import { RestateHealthIndicator as CommonRestateHealthIndicator } from '@mannercode/common'
+import { RestateHealthIndicator as CommonRestateHealthIndicator } from '@mannercode/nest-common'
 import { Injectable } from '@nestjs/common'
 import { AppConfigService } from '#config'
 

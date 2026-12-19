@@ -1,4 +1,9 @@
-import { JwtAuthErrors, JwtAuthService, InjectJwtAuth, PasswordHasher } from '@mannercode/common'
+import {
+    JwtAuthErrors,
+    JwtAuthService,
+    InjectJwtAuth,
+    PasswordHasher
+} from '@mannercode/nest-common'
 import { Injectable, UnauthorizedException } from '@nestjs/common'
 import type { UserAuthPayload, UserCredentialsDto } from '../dtos/index.js'
 import { UsersRepository } from '../users.repository.js'

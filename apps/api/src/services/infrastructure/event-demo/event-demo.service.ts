@@ -6,7 +6,7 @@ import {
     JsonUtil,
     NatsPubSubService,
     type NatsConnection
-} from '@mannercode/common'
+} from '@mannercode/nest-common'
 import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common'
 import { filter, Subject } from 'rxjs'
 import { AppConfigService, NATS_CONNECTION_NAME } from '#config'

@@ -1,0 +1,11 @@
+{
+    "extends": "@mannercode/tools/tsconfig",
+    "compilerOptions": {
+        "declaration": true,
+        "declarationMap": true,
+        "outDir": "_output/dist",
+        "rootDir": "src",
+        "types": []
+    },
+    "include": ["src/**/*.ts"]
+}

@@ -1,6 +1,8 @@
 packages:
     - 'apps/*'
+    - 'apps/libs/*'
     - 'libs/*'
+    - 'libs/nest/*'
     - 'tools'
 
 saveExact: true

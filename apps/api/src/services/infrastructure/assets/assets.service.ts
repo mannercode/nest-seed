@@ -1,7 +1,6 @@
 import {
     CacheService,
     DateUtil,
-    getByPath,
     InjectCache,
     InjectS3Object,
     mapDocToDto,
@@ -9,7 +8,8 @@ import {
     S3ObjectService,
     MongoErrors,
     type TransactionContext
-} from '@mannercode/common'
+} from '@mannercode/nest-common'
+import { getByPath } from '@mannercode/utils'
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { AppConfigService } from '#config'
 import { AssetsRepository } from './assets.repository.js'

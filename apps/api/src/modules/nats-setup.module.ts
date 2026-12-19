@@ -1,4 +1,4 @@
-import { NatsModule } from '@mannercode/common'
+import { NatsModule } from '@mannercode/nest-common'
 import { Module } from '@nestjs/common'
 import { AppConfigService, NATS_CONNECTION_NAME } from '#config'
 

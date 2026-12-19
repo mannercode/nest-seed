@@ -1,5 +1,5 @@
-import { RestateWorkflowClient, TemporalJsonSerde } from '@mannercode/common'
-import { nullObjectId } from '@mannercode/testing'
+import { RestateWorkflowClient, TemporalJsonSerde } from '@mannercode/nest-common'
+import { nullObjectId } from '@mannercode/nest-testing'
 import type { INestApplication } from '@nestjs/common'
 import { connect, HttpCallError } from '@restatedev/restate-sdk-clients'
 import { Collection } from 'mongodb'

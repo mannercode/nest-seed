@@ -51,14 +51,15 @@ pnpm lint && pnpm test
 
 각 패키지의 테스트는 터미널에 커버리지 요약을 출력한다. 파일별 결과는 해당 패키지의 `_output/coverage/lcov-report/index.html`과 `_output/coverage/lcov.info`에 저장한다.
 
-| 개별 실행 명령                 | 측정 대상                                          |
-| ------------------------------ | -------------------------------------------------- |
-| `pnpm -C apps/api test:vitest` | API Vitest 테스트                                  |
-| `pnpm -C libs/common test`     | 공통 라이브러리                                    |
-| `pnpm -C libs/testing test`    | 테스트 도구 라이브러리                             |
-| `pnpm -C apps/web test`        | [브라우저와 웹 서버](apps/web/README.md#웹-테스트) |
+| 개별 실행 명령                   | 측정 대상                                          |
+| -------------------------------- | -------------------------------------------------- |
+| `pnpm -C apps/api test:vitest`   | API Vitest 테스트                                  |
+| `pnpm -C libs/utils test`        | 브라우저와 서버에서 쓰는 유틸리티                  |
+| `pnpm -C libs/nest/common test`  | NestJS 공통 라이브러리                             |
+| `pnpm -C libs/nest/testing test` | NestJS 테스트 도구                                 |
+| `pnpm -C apps/web test`          | [브라우저와 웹 서버](apps/web/README.md#웹-테스트) |
 
-API와 common, 웹의 전체 테스트는 구문·분기·함수·줄 커버리지가 모두 100%여야 통과한다.
+API, 웹, NestJS common, utils의 전체 테스트는 구문·분기·함수·줄 커버리지가 모두 100%여야 통과한다.
 
 [웹 몽키 테스트](apps/web/README.md#몽키-테스트)는 `pnpm test`와 별도로 실행한다.
 
@@ -75,6 +76,8 @@ Dev Container를 만들 때 다음 파일을 `--env-file`로 읽는다. 컨테�
 따옴표나 변수 참조 없이 `KEY=value`로 적는다. 변경 후에는 VS Code에서 `Dev Containers: Rebuild Container`를 실행한다.
 
 ## 프로젝트 구조
+
+API와 웹이 공유하는 응답 타입과 입력 제약은 `apps/libs/contracts`(`@mannercode/contracts`)에 둔다. 브라우저에서도 쓰므로 NestJS나 Node.js에 의존하지 않는다. 다른 프로젝트에서도 쓸 수 있는 `libs/` 패키지는 `apps/`에 의존하지 않는다.
 
 - [API 모듈 구성과 호출 규칙](apps/api/README.md)
 - [웹의 인증 쿠키와 사진 프록시](apps/web/README.md)

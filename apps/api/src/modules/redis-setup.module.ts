@@ -1,4 +1,4 @@
-import { RedisModule, RedisModuleOptions } from '@mannercode/common'
+import { RedisModule, RedisModuleOptions } from '@mannercode/nest-common'
 import { Module } from '@nestjs/common'
 import { AppConfigService, REDIS_CONNECTION_NAME } from '#config'
 

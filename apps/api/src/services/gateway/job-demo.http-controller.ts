@@ -1,4 +1,4 @@
-import { Auth } from '@mannercode/common'
+import { Auth } from '@mannercode/nest-common'
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Req } from '@nestjs/common'
 import { CreateTextJobSchema, JobDemoService, type CreateTextJobDto } from '#infrastructure'
 import { UserAuthGuard } from './guards/index.js'

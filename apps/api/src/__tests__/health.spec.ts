@@ -1,5 +1,5 @@
 import { MessageConsumer } from '#infrastructure'
-import { MongoConnection, RestateEndpoint } from '@mannercode/common'
+import { MongoConnection, RestateEndpoint } from '@mannercode/nest-common'
 import { NestFactory } from '@nestjs/core'
 import { MongoNotConnectedError } from 'mongodb'
 import { lookup } from 'node:dns/promises'

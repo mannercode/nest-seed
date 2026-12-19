@@ -1,4 +1,4 @@
-import { type DurableMessage, type DurableMessages } from '@mannercode/common'
+import { type DurableMessage, type DurableMessages } from '@mannercode/nest-common'
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common'
 import { DemoMessageSchema } from './dtos.js'
 import { EventDemoService } from './event-demo.service.js'

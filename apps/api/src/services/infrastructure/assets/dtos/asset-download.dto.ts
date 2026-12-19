@@ -1,4 +1,4 @@
-import { InstantFromInputSchema } from '@mannercode/common'
+import { InstantFromInputSchema } from '@mannercode/nest-common'
 import { z } from 'zod'
 
 export const AssetDownloadSchema = z.strictObject({

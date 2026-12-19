@@ -1,20 +1,13 @@
 'use client'
+
+import type { HomeView } from '@mannercode/contracts'
+import { errorMessageOr } from '@mannercode/utils'
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { ApiError, getJson, postNoContent } from '@/lib/api-client'
 import { photoUrl } from '@/lib/photos'
 
-type HomeView = {
-    user: {
-        id: string
-        name: string
-        email: string
-        birthDate: string
-        photoAssetId: string | null
-    }
-    photoUrl: string | null
-}
 export default function HomePage() {
     const [home, setHome] = useState<HomeView | null>(null)
     const [loading, setLoading] = useState(true)
@@ -28,7 +21,7 @@ export default function HomePage() {
                 if (!cancelled) setHome(result)
             } catch (err) {
                 if (!cancelled && !(err instanceof ApiError && err.status === 401))
-                    setError(err instanceof Error ? err.message : '내 정보를 불러올 수 없습니다.')
+                    setError(errorMessageOr(err, '내 정보를 불러올 수 없습니다.'))
             } finally {
                 if (!cancelled) setLoading(false)
             }
@@ -46,7 +39,7 @@ export default function HomePage() {
             setHome(null)
         } catch (err) {
             setHome(null)
-            setError(err instanceof Error ? err.message : '로그아웃에 실패했습니다.')
+            setError(errorMessageOr(err, '로그아웃에 실패했습니다.'))
         } finally {
             setLoggingOut(false)
         }
