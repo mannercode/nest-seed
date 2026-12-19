@@ -24,6 +24,20 @@
 
 Vitest 통합 테스트는 워커마다 별도의 DB와 S3 버킷을 쓰고 테스트마다 `PROJECT_ID`를 바꾼다. [테스트 작성 규칙](../../AGENTS.md#테스트는-한-행동의-결과를-검증한다)
 
+### 변이 테스트
+
+테스트를 추가하거나 수정했다면 Vitest 통과 후 커밋 전에 검증 대상 소스 파일에 StrykerJS를 실행한다. 테스트를 삭제할 때는 삭제 전후에 같은 파일을 검사해 이전에 잡던 변이를 놓치는지 확인한다.
+
+```sh
+pnpm -C apps/api test:mutation --mutate src/services/gateway/pipes/request-validation.pipe.ts
+```
+
+`--mutate`를 생략하면 API 전체를 검사한다. `--testFiles`로 테스트를 제한하면 모듈을 불러올 때 적용해야 할 변이가 잘못 살아남을 수 있다.
+
+StrykerJS 프로세스끼리 Vitest 워커의 DB와 S3 버킷이 겹치므로 `concurrency`는 1로 유지한다. Redis 키나 NATS 스트림 이름을 바꾸는 변이를 실행하면 테스트 자원이 남을 수 있다.
+
+결과는 `apps/api/_output/mutation/`의 `index.html`과 `report.json`에 저장된다. 다시 실행하면 이전 결과를 덮어쓴다.
+
 ### API 요청 예제
 
 `pnpm -C apps/api test:api-docs`로 API 컨테이너를 시작하고 예제를 실행한다. 이미 실행 중인 서버를 검사하려면 [예제 스크립트](api-docs/README.md)를 직접 실행한다.

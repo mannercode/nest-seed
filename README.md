@@ -45,7 +45,7 @@ API, 웹, `nest-common`, `utils`의 전체 테스트는 구문·분기·함수·
 
 각 패키지의 `_output/coverage/`에서 `lcov-report/index.html`과 `lcov.info`를 확인할 수 있다.
 
-[웹 몽키 테스트](apps/web/README.md#몽키-테스트)는 `pnpm test`와 별도로 실행한다.
+[API 변이 테스트](apps/api/README.md#변이-테스트)와 [웹 몽키 테스트](apps/web/README.md#몽키-테스트)는 `pnpm test`와 별도로 실행한다.
 
 ## 환경 설정
 
