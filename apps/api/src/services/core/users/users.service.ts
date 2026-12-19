@@ -1,5 +1,6 @@
 import { mapDocToDto, type TransactionContext } from '@mannercode/nest-common'
-import { Injectable } from '@nestjs/common'
+import { errorMessageOr } from '@mannercode/utils'
+import { Injectable, Logger } from '@nestjs/common'
 import {
     CreateUserDto,
     CreateUserSchema,
@@ -15,6 +16,8 @@ import { UsersRepository } from './users.repository.js'
 
 @Injectable()
 export class UsersService {
+    private readonly logger = new Logger(UsersService.name)
+
     constructor(
         private readonly repository: UsersRepository,
         private readonly authenticationService: UserAuthenticationService
@@ -76,7 +79,15 @@ export class UsersService {
 
         const user = await this.repository.update(userId, patch)
         if (patch.password !== undefined) {
-            await this.authenticationService.revokeAllForUser(userId)
+            // 비밀번호와 함께 저장한 authVersion으로 이후 갱신을 차단한다.
+            try {
+                await this.authenticationService.revokeAllForUser(userId)
+            } catch (error) {
+                this.logger.warn('Failed to clear sessions after password change', {
+                    userId,
+                    reason: errorMessageOr(error, 'Unknown session cleanup error')
+                })
+            }
         }
         return this.toDto(user)
     }

@@ -737,12 +737,10 @@ describe('UserAuthentication', () => {
 
     describe('계정 변경 후 기존 세션 회수에 실패하면', () => {
         let session: Awaited<ReturnType<typeof loginUser>>
-        let usersService: UsersService
         let failure: Error
 
         beforeEach(async () => {
             session = await loginUser(fix, credentials)
-            usersService = fix.module.get(UsersService)
             failure = new Error('Redis session revocation failed')
             const redis = fix.module.get<RedisConnection>(
                 getRedisConnectionToken(REDIS_CONNECTION_NAME)
@@ -750,9 +748,14 @@ describe('UserAuthentication', () => {
             vi.spyOn(redis, 'smembers').mockRejectedValueOnce(failure)
         })
 
-        it('비밀번호 변경 오류가 나도 새 비밀번호로 로그인할 수 있고 이전 세션은 갱신할 수 없다', async () => {
+        it('비밀번호 변경은 200을 반환하고 새 비밀번호로 로그인한 세션만 갱신할 수 있다', async () => {
             const password = 'updated password'
-            await expect(usersService.update(session.user.id, { password })).rejects.toBe(failure)
+            await fix.httpClient
+                .patch('/users/me')
+                .headers({ Authorization: `Bearer ${session.accessToken}` })
+                .body({ password })
+                .ok({ schema: UserSchema, expected: session.user })
+
             const { body: current } = await fix.httpClient
                 .post('/users/login')
                 .body({ ...credentials, password })
@@ -770,6 +773,7 @@ describe('UserAuthentication', () => {
         })
 
         it('탈퇴 오류가 나도 해당 계정으로 로그인하거나 이전 세션을 갱신할 수 없다', async () => {
+            const usersService = fix.module.get(UsersService)
             await expect(usersService.deleteMany([session.user.id])).rejects.toBe(failure)
             await fix.httpClient
                 .post('/users/login')
