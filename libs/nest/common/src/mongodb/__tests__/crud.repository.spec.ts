@@ -14,7 +14,6 @@ import { InstantFromInputSchema, JsonUtil, paginationResultSchema } from '#commo
 import {
     MongoConnection,
     MongoDocumentRepository,
-    MongoErrors,
     newObjectIdString,
     objectId
 } from '#common/mongodb'
@@ -91,6 +90,16 @@ describe('createMongoRepositoryFixture', () => {
 
 describe('CrudRepository', () => {
     let fix: MongoRepositoryFixture
+    const documentNotFound = (notFoundId: string) => ({
+        code: 'ERR_MONGO_DOCUMENT_NOT_FOUND',
+        message: 'Document not found',
+        notFoundId
+    })
+    const multipleDocumentsNotFound = (notFoundIds: string[]) => ({
+        code: 'ERR_MONGO_MULTIPLE_DOCUMENTS_NOT_FOUND',
+        message: 'One or more documents not found',
+        notFoundIds
+    })
 
     beforeEach(async () => {
         fix = await createMongoRepositoryFixture()
@@ -506,18 +515,17 @@ describe('CrudRepository', () => {
             expect(stored).not.toHaveProperty('id')
         })
 
-        it('여러 문서를 한 번에 생성한다', async () => {
+        it('여러 문서를 한 번에 저장하면 원본을 변경하지 않고 각 문서를 그대로 조회할 수 있다', async () => {
             const controller = new AbortController()
-            const docs = await fix.soft.createMany(['a', 'b', 'c'], { signal: controller.signal })
+            const drafts = ['a', 'b', 'c'].map((name) => fix.soft.draft(name))
+            const expected = drafts.map((doc) => ({ ...doc }))
 
-            expect(docs).toHaveLength(3)
-            for (const doc of docs) {
-                expect(doc.id).toEqual(expect.any(String))
-                expect(doc).not.toHaveProperty('_id')
-            }
-            await expect(
-                fix.soft.findMany({ ids: docs.map(({ id }) => id) })
-            ).resolves.toHaveLength(3)
+            await fix.soft.insertDrafts(drafts, undefined, controller.signal)
+
+            const stored = await fix.soft.findMany({ ids: expected.map(({ id }) => id) })
+            expect(stored).toHaveLength(expected.length)
+            expect(stored).toEqual(expect.arrayContaining(expected))
+            expect(drafts).toStrictEqual(expected)
         })
 
         describe('삽입 전에 요청이 취소됐으면', () => {
@@ -629,7 +637,7 @@ describe('CrudRepository', () => {
                 })
                 it('getMany는 누락된 ID만 보고한다', async () => {
                     await expect(fix.soft.getMany(query)).rejects.toMatchObject({
-                        response: MongoErrors.MultipleDocumentsNotFound([missingId])
+                        response: multipleDocumentsNotFound([missingId])
                     })
                 })
             })
@@ -691,9 +699,7 @@ describe('CrudRepository', () => {
                 it('getMany는 누락된 ID만 보고한다', async () => {
                     await expect(
                         repository.getMany({ ids: [created.id, missingId] })
-                    ).rejects.toMatchObject({
-                        response: MongoErrors.MultipleDocumentsNotFound([missingId])
-                    })
+                    ).rejects.toMatchObject({ response: multipleDocumentsNotFound([missingId]) })
                 })
             })
             describe('조회할 ID에 해당하는 문서가 없으면', () => {
@@ -708,7 +714,7 @@ describe('CrudRepository', () => {
                     const result = fix.soft.get({ id: missingId })
                     await expect(result).rejects.toBeInstanceOf(NotFoundException)
                     await expect(result).rejects.toMatchObject({
-                        response: MongoErrors.DocumentNotFound(missingId)
+                        response: documentNotFound(missingId)
                     })
                 })
 
@@ -772,7 +778,7 @@ describe('CrudRepository', () => {
                 })
                 it('getMany는 누락된 ID를 담은 예외를 던진다', async () => {
                     await expect(fix.soft.getMany({ ids })).rejects.toMatchObject({
-                        response: MongoErrors.MultipleDocumentsNotFound([missingId])
+                        response: multipleDocumentsNotFound([missingId])
                     })
                 })
             })
@@ -813,7 +819,7 @@ describe('CrudRepository', () => {
             })
             it('soft delete를 요청하면 찾을 수 없다는 예외를 던진다', async () => {
                 await expect(fix.soft.delete(query)).rejects.toMatchObject({
-                    response: MongoErrors.DocumentNotFound(missingId)
+                    response: documentNotFound(missingId)
                 })
             })
         })
@@ -988,7 +994,12 @@ describe('CrudRepository', () => {
             })
             it('상한 초과 예외를 던진다', async () => {
                 await expect(fix.soft.findWithPagination(query)).rejects.toMatchObject({
-                    response: MongoErrors.MaxSizeExceeded(5, 6)
+                    response: {
+                        code: 'ERR_MONGO_MAX_SIZE_EXCEEDED',
+                        message: "The 'size' parameter exceeds the maximum allowed value",
+                        maxSize: 5,
+                        size: 6
+                    }
                 })
             })
         })

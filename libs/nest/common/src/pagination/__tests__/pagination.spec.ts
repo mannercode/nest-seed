@@ -1,9 +1,13 @@
 import { BadRequestException } from '@nestjs/common'
 import { type PaginationFixture, createPaginationFixture } from './pagination.fixture.js'
-import { CommonErrors } from '#common'
-import { PaginationErrors, PaginationSchema } from '#common/pagination'
+import { PaginationSchema } from '#common/pagination'
 
 describe('PaginationDto', () => {
+    const invalidFormat = {
+        code: 'ERR_PAGINATION_ORDERBY_FORMAT_INVALID',
+        message: "Invalid orderby format. It should be 'name:direction'"
+    }
+
     describe('GET /pagination', () => {
         let fix: PaginationFixture
 
@@ -49,31 +53,24 @@ describe('PaginationDto', () => {
                 await fix.httpClient
                     .get('/pagination')
                     .query(malformedQuery)
-                    .badRequest({ expected: CommonErrors.Pagination.FormatInvalid() })
+                    .badRequest({ expected: invalidFormat })
             })
         })
 
-        describe('정렬 방향이 유효하지 않으면', () => {
-            const invalidDirectionQuery = { orderby: 'name:wrong' }
-
-            it('400을 반환한다', async () => {
+        it.each(['wrong', 'ASC'])(
+            '정렬 방향이 %s이면 방향 오류와 함께 400을 반환한다',
+            async (direction) => {
                 await fix.httpClient
                     .get('/pagination')
-                    .query(invalidDirectionQuery)
-                    .badRequest({ expected: CommonErrors.Pagination.DirectionInvalid() })
-            })
-        })
-
-        describe('정렬 방향이 대문자 ASC이면', () => {
-            const uppercaseDirectionQuery = { orderby: 'name:ASC' }
-
-            it('400을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/pagination')
-                    .query(uppercaseDirectionQuery)
-                    .badRequest({ expected: CommonErrors.Pagination.DirectionInvalid() })
-            })
-        })
+                    .query({ orderby: `name:${direction}` })
+                    .badRequest({
+                        expected: {
+                            code: 'ERR_PAGINATION_ORDERBY_DIRECTION_INVALID',
+                            message: 'Invalid direction. It should be either "asc" or "desc".'
+                        }
+                    })
+            }
+        )
 
         describe('정렬 필드와 방향 양옆에 공백이 있으면', () => {
             const paddedSortQuery = { orderby: '  name  :  asc  ' }
@@ -147,7 +144,7 @@ describe('PaginationDto', () => {
             } catch (error) {
                 if (!(error instanceof BadRequestException)) throw error
                 expect(error.getStatus()).toBe(400)
-                expect(error.getResponse()).toEqual(PaginationErrors.FormatInvalid())
+                expect(error.getResponse()).toEqual(invalidFormat)
                 return
             }
             expect.fail('잘못된 정렬 조건을 허용했습니다.')

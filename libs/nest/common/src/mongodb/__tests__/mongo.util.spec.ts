@@ -187,8 +187,8 @@ describe('mongoToPublic, mongoArrayToPublic, withoutPublicId, encodeMongoValues,
 
     it.each([
         { type: 'Instant', value: Temporal.Instant.from('2025-01-01T00:00:00.000Z') },
-        { type: 'Date', value: new Date('2025-01-01T00:00:00.000Z') }
-    ])('$type 객체를 복원하면 같은 날짜의 PlainDate를 반환한다', ({ value }) => {
+        { type: 'Date', value: new Date('2025-01-01T23:59:59.999Z') }
+    ])('$type 객체를 복원하면 UTC 날짜에 해당하는 PlainDate를 반환한다', ({ value }) => {
         expect(plainDateFromMongo(value).toString()).toBe('2025-01-01')
     })
 })

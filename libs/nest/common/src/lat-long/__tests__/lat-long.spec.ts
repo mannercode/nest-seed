@@ -1,5 +1,5 @@
 import { type LatLongFixture, createLatLongFixture } from './lat-long.fixture.js'
-import { LatLong, LatLongErrors } from '#common/lat-long'
+import { LatLong } from '#common/lat-long'
 
 describe('LatLong', () => {
     describe('distanceInMeters', () => {
@@ -103,67 +103,34 @@ describe('LatLong', () => {
             })
         })
 
-        describe('location 쿼리가 없으면', () => {
-            it('400을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/latLong')
-                    .badRequest({ expected: LatLongErrors.Required() })
-            })
+        it('location 쿼리가 없으면 필수 값 누락 오류와 함께 400을 반환한다', async () => {
+            await fix.httpClient
+                .get('/latLong')
+                .badRequest({
+                    expected: {
+                        code: 'ERR_LATLONG_REQUIRED',
+                        message: 'The latLong query parameter is required'
+                    }
+                })
         })
 
-        describe('좌표 문자열에 콤마가 없으면', () => {
-            const queryWithoutComma = { location: '37.123' }
-
-            it('400을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/latLong')
-                    .query(queryWithoutComma)
-                    .badRequest({ expected: LatLongErrors.InvalidFormat() })
-            })
-        })
-
-        describe('location 쿼리 값이 배열이면', () => {
-            const queryWithArray = { location: ['37.123,128.678', '38.123,129.678'] }
-
-            it('400을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/latLong')
-                    .query(queryWithArray)
-                    .badRequest({ expected: LatLongErrors.InvalidFormat() })
-            })
-        })
-
-        describe('좌표 문자열에 값이 세 개 있으면', () => {
-            const queryWithExtraValue = { location: '37.123,128.678,999' }
-
-            it('400을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/latLong')
-                    .query(queryWithExtraValue)
-                    .badRequest({ expected: LatLongErrors.InvalidFormat() })
-            })
-        })
-
-        describe('좌표 문자열에 숫자가 아닌 값이 포함되면', () => {
-            const nonNumericQuery = { location: '37abc,127xyz' }
-
-            it('400을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/latLong')
-                    .query(nonNumericQuery)
-                    .badRequest({ expected: LatLongErrors.InvalidFormat() })
-            })
-        })
-
-        describe('좌표 값의 길이가 20자를 넘으면', () => {
-            const overlongQuery = { location: '123456789012345678901,127' }
-
-            it('400을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/latLong')
-                    .query(overlongQuery)
-                    .badRequest({ expected: LatLongErrors.InvalidFormat() })
-            })
+        it.each([
+            { condition: '콤마가 없으면', location: '37.123' },
+            { condition: '배열이면', location: ['37.123,128.678', '38.123,129.678'] },
+            { condition: '값이 세 개이면', location: '37.123,128.678,999' },
+            { condition: '숫자가 아닌 문자가 섞이면', location: '37abc,127xyz' },
+            { condition: '좌표 값이 20자를 넘으면', location: '123456789012345678901,127' },
+            { condition: '지수 표기법을 쓰면', location: '1.23e-5,127' }
+        ])('$condition 형식 오류와 함께 400을 반환한다', async ({ location }) => {
+            await fix.httpClient
+                .get('/latLong')
+                .query({ location })
+                .badRequest({
+                    expected: {
+                        code: 'ERR_LATLONG_INVALID_FORMAT',
+                        message: 'latLong must be in the format "latitude,longitude"'
+                    }
+                })
         })
 
         describe('소수점으로 끝나는 좌표를 입력하면', () => {
@@ -177,71 +144,54 @@ describe('LatLong', () => {
             })
         })
 
-        describe('좌표가 길이 제한 이내이지만 허용 범위를 벗어나면', () => {
-            const latitudeAtMaxLength = '12345678901234567.89'
-            const outOfRangeQuery = { location: `${latitudeAtMaxLength},127` }
+        const latitudeAboveMax = {
+            field: 'latitude',
+            constraints: { max: 'latitude must not be greater than 90' }
+        }
 
-            it('400을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/latLong')
-                    .query(outOfRangeQuery)
-                    .badRequest({ expected: LatLongErrors.OutOfRange(expect.any(Array)) })
-            })
-        })
-
-        describe('좌표 값이 지수 표기법으로 작성되어 있으면', () => {
-            const exponentialQuery = { location: '1.23e-5,127' }
-
-            it('400을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/latLong')
-                    .query(exponentialQuery)
-                    .badRequest({ expected: LatLongErrors.InvalidFormat() })
-            })
-        })
-
-        describe('위도와 경도가 허용 상한을 넘으면', () => {
-            const aboveMaxQuery = { location: '91,181' }
-
-            it('400을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/latLong')
-                    .query(aboveMaxQuery)
-                    .badRequest({
-                        expected: LatLongErrors.OutOfRange([
-                            {
-                                constraints: { max: 'latitude must not be greater than 90' },
-                                field: 'latitude'
-                            },
-                            {
-                                constraints: { max: 'longitude must not be greater than 180' },
-                                field: 'longitude'
-                            }
-                        ])
-                    })
-            })
-        })
-
-        describe('위도와 경도가 허용 하한보다 작으면', () => {
-            const belowMinQuery = { location: '-91,-181' }
-
-            it('400을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/latLong')
-                    .query(belowMinQuery)
-                    .badRequest({
-                        expected: LatLongErrors.OutOfRange([
-                            {
-                                constraints: { min: 'latitude must not be less than -90' },
-                                field: 'latitude'
-                            },
-                            {
-                                constraints: { min: 'longitude must not be less than -180' },
-                                field: 'longitude'
-                            }
-                        ])
-                    })
-            })
+        it.each([
+            {
+                condition: '위도가 20자이고 상한을 넘으면',
+                location: '12345678901234567.89,127',
+                details: [latitudeAboveMax]
+            },
+            {
+                condition: '위도와 경도가 상한을 넘으면',
+                location: '91,181',
+                details: [
+                    latitudeAboveMax,
+                    {
+                        field: 'longitude',
+                        constraints: { max: 'longitude must not be greater than 180' }
+                    }
+                ]
+            },
+            {
+                condition: '위도와 경도가 하한보다 작으면',
+                location: '-91,-181',
+                details: [
+                    {
+                        field: 'latitude',
+                        constraints: { min: 'latitude must not be less than -90' }
+                    },
+                    {
+                        field: 'longitude',
+                        constraints: { min: 'longitude must not be less than -180' }
+                    }
+                ]
+            }
+        ])('$condition 범위를 벗어난 필드와 함께 400을 반환한다', async ({ location, details }) => {
+            await fix.httpClient
+                .get('/latLong')
+                .query({ location })
+                .badRequest({
+                    expected: {
+                        code: 'ERR_LATLONG_OUT_OF_RANGE',
+                        message:
+                            'Latitude must be between -90 and 90, longitude must be between -180 and 180',
+                        details
+                    }
+                })
         })
     })
 })
