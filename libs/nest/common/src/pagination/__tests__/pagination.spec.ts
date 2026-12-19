@@ -118,36 +118,6 @@ describe('PaginationDto', () => {
         })
     })
 
-    describe('orderby 객체의 필드 이름이 빈 문자열이면', () => {
-        const input = { orderby: { direction: 'asc', name: '' } }
-
-        it('형식 오류를 담은 BadRequestException을 던진다', () => {
-            expect(() => PaginationSchema.parse(input)).toThrow(
-                expect.objectContaining({ status: 400, response: PaginationErrors.FormatInvalid() })
-            )
-        })
-    })
-
-    describe('orderby 객체에 name과 direction이 없으면', () => {
-        let input: unknown
-        beforeEach(() => {
-            input = { orderby: { evil: 'x' } }
-        })
-        it('페이지 조건을 변환하면 BadRequestException을 던진다', () => {
-            expect(() => PaginationSchema.parse(input)).toThrow(BadRequestException)
-        })
-    })
-
-    describe('orderby가 배열이면', () => {
-        let input: unknown
-        beforeEach(() => {
-            input = { orderby: ['name:asc', 'name:desc'] }
-        })
-        it('페이지 조건을 변환하면 BadRequestException을 던진다', () => {
-            expect(() => PaginationSchema.parse(input)).toThrow(BadRequestException)
-        })
-    })
-
     describe('orderby가 null이면', () => {
         let input: unknown
         beforeEach(() => {
@@ -160,57 +130,27 @@ describe('PaginationDto', () => {
         })
     })
 
-    describe('orderby가 숫자이면', () => {
-        let input: unknown
-        beforeEach(() => {
-            input = { orderby: 123 }
-        })
-        it('페이지 조건을 변환하면 BadRequestException을 던진다', () => {
+    describe.each([
+        {
+            condition: 'orderby 객체의 필드 이름이 비어 있으면',
+            orderby: { direction: 'asc', name: '' }
+        },
+        { condition: 'orderby 객체에 name과 direction이 없으면', orderby: { evil: 'x' } },
+        { condition: 'orderby가 배열이면', orderby: ['name:asc', 'name:desc'] },
+        { condition: 'orderby가 숫자이면', orderby: 123 },
+        { condition: 'orderby 문자열의 정렬 방향이 비어 있으면', orderby: 'name:' },
+        { condition: 'orderby 문자열의 필드 이름이 비어 있으면', orderby: ':asc' }
+    ])('$condition', ({ orderby }) => {
+        it('형식 오류를 담은 BadRequestException을 던진다', () => {
             try {
-                PaginationSchema.parse(input)
-                throw new Error('Expected BadRequestException to be thrown')
+                PaginationSchema.parse({ orderby })
             } catch (error) {
-                expect(error).toBeInstanceOf(BadRequestException)
-                expect((error as BadRequestException).getResponse()).toEqual(
-                    PaginationErrors.FormatInvalid()
-                )
+                if (!(error instanceof BadRequestException)) throw error
+                expect(error.getStatus()).toBe(400)
+                expect(error.getResponse()).toEqual(PaginationErrors.FormatInvalid())
+                return
             }
-        })
-    })
-
-    describe('orderby의 정렬 방향이 비어 있으면', () => {
-        let input: unknown
-        beforeEach(() => {
-            input = { orderby: 'name:' }
-        })
-        it('페이지 조건을 변환하면 BadRequestException을 던진다', () => {
-            try {
-                PaginationSchema.parse(input)
-                throw new Error('Expected BadRequestException to be thrown')
-            } catch (error) {
-                expect(error).toBeInstanceOf(BadRequestException)
-                expect((error as BadRequestException).getResponse()).toEqual(
-                    PaginationErrors.FormatInvalid()
-                )
-            }
-        })
-    })
-
-    describe('orderby가 ":"이면', () => {
-        let input: unknown
-        beforeEach(() => {
-            input = { orderby: ':' }
-        })
-        it('페이지 조건을 변환하면 BadRequestException을 던진다', () => {
-            try {
-                PaginationSchema.parse(input)
-                throw new Error('Expected BadRequestException to be thrown')
-            } catch (error) {
-                expect(error).toBeInstanceOf(BadRequestException)
-                expect((error as BadRequestException).getResponse()).toEqual(
-                    PaginationErrors.FormatInvalid()
-                )
-            }
+            expect.fail('잘못된 정렬 조건을 허용했습니다.')
         })
     })
 })

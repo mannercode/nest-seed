@@ -137,42 +137,30 @@ describe('PathUtil', () => {
         })
 
         describe('copy', () => {
-            describe('원본 파일이 존재하면', () => {
-                let srcFilePath: string
-                beforeEach(async () => {
-                    srcFilePath = PathUtil.join(tempDir, 'file.txt')
-                    await fs.writeFile(srcFilePath, 'hello world')
-                })
-                it('대상 파일에 같은 내용이 저장된다', async () => {
-                    const destFilePath = PathUtil.join(tempDir, 'file_copy.txt')
-                    await PathUtil.copy(srcFilePath, destFilePath)
+            it('파일을 복사하면 원본과 복사본에 같은 내용이 남는다', async () => {
+                const srcFilePath = p.join(tempDir, 'file.txt')
+                const destFilePath = p.join(tempDir, 'file_copy.txt')
+                const contents = 'hello world'
+                await fs.writeFile(srcFilePath, contents)
 
-                    expect(await PathUtil.exists(destFilePath)).toBe(true)
-                    expect(await fs.readFile(destFilePath, 'utf-8')).toEqual('hello world')
-                })
+                await PathUtil.copy(srcFilePath, destFilePath)
+
+                expect(await fs.readFile(srcFilePath, 'utf8')).toBe(contents)
+                expect(await fs.readFile(destFilePath, 'utf8')).toBe(contents)
             })
 
-            describe('파일을 포함한 원본 디렉터리가 존재하면', () => {
-                let srcDir: string
-                beforeEach(async () => {
-                    srcDir = PathUtil.join(tempDir, 'testdir')
-                    await PathUtil.mkdir(srcDir)
-                    await fs.writeFile(
-                        PathUtil.join(srcDir, 'file.txt'),
-                        'hello from the original dir'
-                    )
-                })
-                it('내부 파일의 내용도 보존한다', async () => {
-                    const destDir = PathUtil.join(tempDir, 'testdir_copy')
-                    await PathUtil.copy(srcDir, destDir)
+            it('디렉터리를 복사하면 원본과 복사본 모두 내부 파일의 내용을 유지한다', async () => {
+                const srcDir = p.join(tempDir, 'testdir')
+                const destDir = p.join(tempDir, 'testdir_copy')
+                const srcFilePath = p.join(srcDir, 'file.txt')
+                const contents = 'hello from the original dir'
+                await fs.mkdir(srcDir)
+                await fs.writeFile(srcFilePath, contents)
 
-                    expect(await PathUtil.exists(destDir)).toBe(true)
-                    const copiedFilePath = PathUtil.join(destDir, 'file.txt')
-                    expect(await PathUtil.exists(copiedFilePath)).toBe(true)
-                    expect(await fs.readFile(copiedFilePath, 'utf-8')).toEqual(
-                        'hello from the original dir'
-                    )
-                })
+                await PathUtil.copy(srcDir, destDir)
+
+                expect(await fs.readFile(srcFilePath, 'utf8')).toBe(contents)
+                expect(await fs.readFile(p.join(destDir, 'file.txt'), 'utf8')).toBe(contents)
             })
         })
 
@@ -268,17 +256,11 @@ describe('PathUtil', () => {
         })
 
         describe('getSize', () => {
-            describe('내용을 기록한 파일이 존재하면', () => {
-                let filePath: string
-                beforeEach(async () => {
-                    filePath = PathUtil.join(tempDir, 'original.txt')
-                    await fs.writeFile(filePath, 'Hello, World!')
-                })
-                it('바이트 수를 반환한다', async () => {
-                    const size = await PathUtil.getSize(filePath)
+            it('한글 두 글자를 UTF-8로 저장하면 6바이트를 반환한다', async () => {
+                const filePath = p.join(tempDir, 'original.txt')
+                await fs.writeFile(filePath, '한글', 'utf8')
 
-                    expect(size).toBe('Hello, World!'.length)
-                })
+                expect(await PathUtil.getSize(filePath)).toBe(6)
             })
         })
 

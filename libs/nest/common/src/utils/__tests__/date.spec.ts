@@ -66,7 +66,8 @@ describe('DateUtil', () => {
             const instants = [
                 Temporal.Instant.from('2022-01-02T09:20:00Z'),
                 Temporal.Instant.from('2022-01-01T12:00:00Z'),
-                Temporal.Instant.from('2022-01-03T15:30:00Z')
+                Temporal.Instant.from('2022-01-03T15:30:00Z'),
+                Temporal.Instant.from('2022-01-02T11:30:00Z')
             ]
             it(result + ' 시각을 반환한다', () => {
                 expect(DateUtil[method](instants).equals(expected)).toBe(true)
