@@ -13,29 +13,25 @@ NestJS API와 Next.js 웹 앱을 위한 템플릿이다. 사진을 첨부하는 
 VS Code의 Remote SSH로 Docker 호스트에 접속해 저장소를 열고 `Reopen in Container`를 실행한다. 컨테이너가 준비되면 저장소 루트에서 `pnpm dev`로 API와 웹을 시작한다.
 
 - **API** — 다른 터미널에서 `curl -ifsS "http://localhost:${API_PORT:?}/health"`로 HTTP 200과 `"status":"ok"`를 확인한다.
-- **웹** — `echo "$WEB_PORT"`로 확인한 포트를 VS Code 포트 패널에서 전달한 뒤 브라우저로 연다.
+- **웹** — `echo "$WEB_PORT"`로 포트 번호를 확인한다. VS Code 포트 패널에서 해당 포트를 전달한 뒤 브라우저로 연다.
 
 `pnpm dev`는 시작할 때만 공유 패키지를 빌드한다. `libs/`나 `apps/libs/`를 수정했다면 `pnpm dev`를 다시 시작한다.
 
 ## 실행과 검증
 
-Dev Container를 닫아도 개발용 DB와 S3 등은 Docker 호스트에서 계속 실행될 수 있다. 중지했다면 `pnpm -C apps/api infra:up`으로 다시 시작한다.
+> Dev Container에서 시작한 개발 인프라와 앱 컨테이너는 다른 명령을 실행하면 언제든지 종료될 수 있다. 같은 인프라를 쓰는 검사는 한 번에 하나씩 실행한다.
+
+Dev Container를 닫아도 개발용 DB와 S3 등은 Docker 호스트에서 계속 실행될 수 있다. 인프라가 멈췄다면 `pnpm -C apps/api infra:up`으로 다시 시작한다.
 
 ### 빌드한 앱 실행
 
-1. `pnpm apps:up`으로 API와 웹을 실행한다. 두 앱이 준비되면 명령이 끝난다.
-2. Dev Container에서 `curl -ifsS "http://api:${API_PORT:?}/health"`로 API 상태를 확인한다.
-3. 사용을 마쳤거나 시작에 실패하면 `pnpm apps:down`으로 종료한다.
+`pnpm apps:up`으로 API와 웹을 실행한다. 두 앱이 준비되면 명령이 끝난다. Dev Container에서 `curl -ifsS "http://api:${API_PORT:?}/health"`로 API 상태를 확인한다.
 
 ### 검사
 
-같은 개발용 서비스를 쓰는 검사는 한 번에 하나씩 실행한다. `pnpm apps:up`으로 실행한 앱은 컨테이너 검사와 서비스 이름이 겹치므로 먼저 `pnpm apps:down`으로 종료한다.
-
-- API 문서 예제, 웹 테스트, [경합 테스트와 벤치마크](apps/api/README.md#경합-테스트와-벤치마크) 후에는 개발 DB에 계정이, S3에 파일이 남을 수 있다.
-- Restate 복구 검사는 개발용 Restate를 강제로 종료하고 다시 시작하므로 작업 처리가 잠시 멈출 수 있다.
-- 웹 테스트에 성공하거나 몽키 테스트·[Playwright UI](apps/web/README.md#playwright-ui)를 `Ctrl+C`로 중지하면 API와 웹 컨테이너를 삭제한다. 실패 시에는 로그 확인을 위해 남겨 둔다.
-
 Dev Container의 저장소 루트에서 `pnpm lint && pnpm test`로 CI와 같은 검사를 실행한다.
+
+API 요청 예제, 웹 테스트, [경합 테스트와 벤치마크](apps/api/README.md#경합-테스트와-벤치마크)를 실행하면 개발 DB에 계정이, S3에 파일이 남을 수 있다.
 
 | 개별 실행 명령                   | 측정 대상                                          |
 | -------------------------------- | -------------------------------------------------- |
@@ -45,7 +41,9 @@ Dev Container의 저장소 루트에서 `pnpm lint && pnpm test`로 CI와 같은
 | `pnpm -C libs/nest/testing test` | NestJS 테스트 도구                                 |
 | `pnpm -C apps/web test`          | [브라우저와 웹 서버](apps/web/README.md#웹-테스트) |
 
-API, 웹, `nest-common`, `utils`의 전체 테스트는 구문·분기·함수·줄 커버리지가 모두 100%여야 통과한다. `nest-testing`은 결과만 보고한다. 각 패키지의 `_output/coverage/`에서 `lcov-report/index.html`과 `lcov.info`를 확인할 수 있다.
+API, 웹, `nest-common`, `utils`의 전체 테스트는 구문·분기·함수·줄 커버리지가 모두 100%여야 통과한다. `nest-testing`은 결과만 보고한다.
+
+각 패키지의 `_output/coverage/`에서 `lcov-report/index.html`과 `lcov.info`를 확인할 수 있다.
 
 [웹 몽키 테스트](apps/web/README.md#몽키-테스트)는 `pnpm test`와 별도로 실행한다.
 
@@ -63,7 +61,9 @@ Dev Container는 다음 파일을 `--env-file`로 읽는다. 컨테이너 안의
 
 ## 프로젝트 구조
 
-API와 웹의 응답 타입과 입력 제약은 `apps/libs/contracts`(`@mannercode/contracts`)에서 공유한다. 브라우저에서도 쓰므로 NestJS나 Node.js에 의존하지 않는다. 다른 프로젝트에서도 쓸 수 있는 `libs/` 패키지는 `apps/`에 의존하지 않는다.
+API와 웹은 `apps/libs/contracts`(`@mannercode/contracts`)에서 응답 타입과 입력 제약을 공유한다. 브라우저에서도 쓰므로 이 패키지는 NestJS나 Node.js에 의존하지 않는다.
+
+`libs/` 패키지는 다른 프로젝트에서도 쓸 수 있도록 `apps/`에 의존하지 않는다.
 
 - [API 모듈 구성과 호출 규칙](apps/api/README.md)
 - [웹의 인증 쿠키와 사진 프록시](apps/web/README.md)

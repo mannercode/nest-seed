@@ -13,9 +13,11 @@
 - **조회** — `find`는 대상이 없으면 `null`을 반환하고 `findMany`는 찾은 문서만 반환한다. `get`과 `getMany`는 요청한 문서가 하나라도 없으면 `NotFoundException`을 던진다.
 - **문서 ID** — CRUD에는 문자열 ID를 넘긴다. 문서 ID 필터는 `this.idFilter(id)`나 `this.idsFilter(ids)`로 만든다. 집계의 `_id`는 일반 문자열일 수도 있다.
 - **CRUD 결과** — `_id`는 `id`로 바뀐다. `projection`에서 `_id`를 제외하면 `id`도 없다.
-- **집계 결과** — `_id`를 포함한 필드 이름을 유지한다. 중첩된 값까지 `ObjectId`는 문자열로, BSON 날짜는 `Temporal.Instant`로 바꾼다.
+- **집계 결과** — `_id`를 포함한 필드 이름을 유지한다. 중첩된 필드에서도 `ObjectId`는 문자열로, BSON 날짜는 `Temporal.Instant`로 변환한다.
 
-트랜잭션 콜백 안에서만 `TransactionContext`를 사용한다. 각 저장소에 같은 값을 전달하고 작업을 하나씩 실행한다. 드라이버가 콜백을 다시 실행할 수 있으므로 S3 쓰기와 메시지 발행은 콜백 밖에서 한다. `wtimeout` 오류가 나도 데이터가 이미 저장됐을 수 있다.
+트랜잭션 콜백 안에서만 `TransactionContext`를 사용한다. 각 저장소에 같은 값을 전달하고 작업을 하나씩 실행한다.
+
+S3 쓰기와 메시지 발행은 콜백 밖에서 처리한다. 드라이버가 콜백을 다시 실행할 수 있기 때문이다. `wtimeout` 오류가 나도 데이터가 이미 저장됐을 수 있다.
 
 ## HTTP 인증
 
@@ -25,13 +27,15 @@
 - `@OptionalAuth(A, B)` — `Authorization` 헤더가 없으면 `req.user`는 `null`이다. 헤더가 있으면 `@Auth`와 같은 규칙을 적용한다.
 - `@Public()` — `Authorization` 헤더가 있어도 검증을 생략한다.
 
-필수·선택 인증에는 `AuthGuard`를 상속한 가드를 하나 이상 지정하고 각각 싱글턴으로 등록한다. 전역 가드는 `authenticate()`를 호출하므로 기존 `@UseGuards`에서 `canActivate()`에 추가한 검증도 이 메서드로 옮긴다.
+필수·선택 인증에는 `AuthGuard`를 상속한 가드를 하나 이상 지정하고 각각 싱글턴으로 등록한다.
+
+전역 가드는 `authenticate()`를 호출한다. 기존에 `@UseGuards`로 등록한 가드의 `canActivate()`에 추가한 검증은 `authenticate()`로 옮긴다.
 
 ## 세션·메시지·캐시
 
 - 같은 갱신 토큰은 한 번만 교체할 수 있다.
 - NATS는 `await subscribe()`가 끝나면 바로 메시지를 보낼 수 있다. 서비스 종료 시에는 실행 중인 핸들러가 끝날 때까지 기다린다.
-- Nest가 연결 종료 오류를 내부에서 처리하므로 `app.close()`가 성공해도 Redis나 NATS 연결이 남을 수 있다.
+- `app.close()`가 성공해도 Redis나 NATS 연결이 남을 수 있다. Nest가 연결 종료 오류를 내부에서 처리하기 때문이다.
 - 락을 얻지 못했을 때 작업을 건너뛰려면 `withLock`을, 기다리려면 `withLockBlocking`을 쓴다.
 
 ## JSON과 DTO 복원
@@ -43,4 +47,4 @@
 서비스 테스트에는 `createTestContext`를, HTTP 테스트에는 `createHttpTestContext`를 쓴다. 초기화에 성공하면 호출자가 `await close()`로 앱을 닫는다.
 
 - `HttpTestClient`의 상태 코드 검증에는 전역 `expect`가 필요하다. [Vitest 설정](../tools/vitest-config.mjs)에서 `test.globals`를 `true`로 지정한다.
-- SSE 테스트는 `request.sse()`의 `readyHandler` 호출 후 별도 클라이언트로 메시지를 발행한다. `finally`에서 `request.abort()`로 구독을 닫는다.
+- SSE 테스트에서는 `request.sse()`가 `readyHandler`를 호출하면 별도 클라이언트로 메시지를 발행한다. `finally`에서 `request.abort()`로 구독을 닫는다.
