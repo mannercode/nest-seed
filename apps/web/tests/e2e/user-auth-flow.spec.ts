@@ -49,13 +49,17 @@ async function sendJsonFromBrowser(
     )
 }
 
-async function loginByHttp(page: Page, api: APIRequestContext, path: string) {
+async function signupByHttp(api: APIRequestContext) {
     const email = userEmail()
     const signup = await api.post(`${API_BASE_URL}/users`, {
         data: { name: 'E2E User', email, birthDate: '2000-01-01', password: PASSWORD }
     })
     expect(signup.status()).toBe(201)
+    return email
+}
 
+async function loginByHttp(page: Page, api: APIRequestContext, path: string) {
+    const email = await signupByHttp(api)
     // web.localhost의 Secure 쿠키는 실제 브라우저에서 받는다.
     await page.goto('/login')
     const login = await sendJsonFromBrowser(page, 'POST', path, { email, password: PASSWORD })
@@ -104,13 +108,14 @@ function requestMe(cookie: string) {
 }
 
 // fetch는 취소 사유를 그대로 전달하므로 문자열로 취소하면 Error 객체가 없는 경로를 거친다.
-async function cancelRequest(page: Page, path: string) {
+async function cancelNextRequest(page: Page, path: string) {
     await page.addInitScript((path) => {
         const send = window.fetch
-        window.fetch = (input, init) =>
-            input === path
-                ? send(input, { ...init, signal: AbortSignal.abort('cancelled') })
-                : send(input, init)
+        window.fetch = (input, init) => {
+            if (input !== path) return send(input, init)
+            window.fetch = send
+            return send(input, { ...init, signal: AbortSignal.abort('cancelled') })
+        }
     }, path)
 }
 
@@ -121,9 +126,15 @@ test('서버에서 렌더링한 문서는 한국어로 설정되고 본문에 �
     await expect(page.getByRole('main')).toHaveText('내 정보')
 })
 
-for (const [path, action, endpoint] of [
-    ['/signup', '회원가입', '/api/users'],
-    ['/login', '로그인', '/api/users/login']
+for (const { path, action, endpoint, status, nextPath } of [
+    {
+        path: '/signup',
+        action: '회원가입',
+        endpoint: '/api/users',
+        status: 201,
+        nextPath: '/login'
+    },
+    { path: '/login', action: '로그인', endpoint: '/api/users/login', status: 204, nextPath: '/' }
 ] as const) {
     test(`${action} 화면은 14자와 129자 비밀번호를 그대로 두고 유효하지 않은 값으로 판정한다`, async ({
         page
@@ -138,15 +149,22 @@ for (const [path, action, endpoint] of [
         }
     })
 
-    test(`${action} 요청이 취소되면 오류를 표시하고 다시 제출할 수 있다`, async ({ page }) => {
-        await cancelRequest(page, endpoint)
+    test(`${action} 요청이 취소되면 오류를 표시하고 다시 제출하면 다음 화면으로 이동한다`, async ({
+        page,
+        request
+    }) => {
+        const email = path === '/login' ? await signupByHttp(request) : userEmail()
+        await cancelNextRequest(page, endpoint)
         await page.goto(path)
         if (path === '/signup') await page.getByLabel('이름').fill('Seed Tester')
-        await fillCredentials(page, userEmail(), PASSWORD)
+        await fillCredentials(page, email, PASSWORD)
         const submit = page.getByRole('button', { name: action })
         await submit.click()
         await expect(page.getByRole('main').getByRole('alert')).toHaveText(action + ' 실패')
-        await expect(submit).toBeEnabled()
+
+        const [response] = await Promise.all([page.waitForResponse(endpoint), submit.click()])
+        expect(response.status()).toBe(status)
+        await expect(page).toHaveURL(nextPath)
     })
 }
 
@@ -154,7 +172,7 @@ for (const cancelled of [false, true]) {
     const failure = cancelled ? '취소되면' : '실패하면'
     const message = '잠시 후 다시 시도하세요.'
     async function failRequest(page: Page, path: string) {
-        if (cancelled) return cancelRequest(page, path)
+        if (cancelled) return cancelNextRequest(page, path)
         await page.route(path, (route) =>
             route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', message } })
         )

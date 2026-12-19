@@ -430,22 +430,20 @@ describe('AssetsService', () => {
             })
         })
 
-        describe('만료된 URL로 업로드하면', () => {
+        describe('S3 업로드 정책이 만료되었으면', () => {
             let uploadRequest: AssetPresignedUploadDto
 
             beforeEach(async () => {
                 await overrideConfigGetter(fix.module, 'asset', { uploadExpiresInSec: 1 })
-
-                const createDto = buildCreateAssetDto(file)
-                uploadRequest = await assetsService.create(createDto)
-
-                await sleep(1500)
+                using signingClock = vi.spyOn(Date, 'now')
+                signingClock.mockReturnValue(Date.now() - 2_000)
+                uploadRequest = await assetsService.create(buildCreateAssetDto(file))
             })
 
-            it('클라이언트 오류를 반환한다', async () => {
+            it('업로드하면 403과 정책 만료 사유를 반환한다', async () => {
                 const uploadRes = await uploadAsset(file.path, uploadRequest)
-                expect(uploadRes.status).toBeGreaterThanOrEqual(400)
-                expect(uploadRes.status).toBeLessThan(500)
+                expect(uploadRes.status).toBe(403)
+                expect(await uploadRes.text()).toContain('Policy expired')
             })
         })
     })

@@ -240,8 +240,9 @@ describe('sumBy', () => {
 })
 
 describe('pickBy', () => {
-    it('조건 함수가 true를 반환하는 항목만 남긴다', () => {
-        expect(pickBy({ a: 1, b: null, c: 3 }, (v) => v != null)).toStrictEqual({ a: 1, c: 3 })
+    it('값과 키가 모두 조건을 만족하는 항목만 남긴다', () => {
+        const result = pickBy({ a: 0, b: 0, c: 1 }, (value, key) => value === 0 && key !== 'b')
+        expect(result).toStrictEqual({ a: 0 })
     })
 
     it('null을 제외할 때 프로토타입을 바꾸지 않고 __proto__·constructor 키를 보존한다', () => {

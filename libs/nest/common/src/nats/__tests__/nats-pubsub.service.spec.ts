@@ -221,52 +221,26 @@ describe('NatsPubSubService', () => {
         })
     })
 
-    describe('두 인스턴스가 같은 큐 그룹으로 구독했으면', () => {
-        let receivedA: string[]
-        let receivedB: string[]
-        beforeEach(async () => {
-            receivedA = []
-            receivedB = []
-            const queue = withTestId('queue-group')
-
-            await fix.pubSubA.subscribe(subject, (msg) => receivedA.push(msg), { queue })
-            await fix.pubSubB.subscribe(subject, (msg) => receivedB.push(msg), { queue })
-        })
-        it('메시지를 발행하면 두 인스턴스 중 하나만 수신한다', async () => {
-            await fix.pubSubA.publish(subject, 'queued')
-            await waitFor(() => receivedA.length + receivedB.length > 0)
-            await fix.drainReceivers()
-
-            expect(receivedA.length + receivedB.length).toBe(1)
-        })
-    })
-
-    describe('브로드캐스트 구독과 같은 큐 그룹의 구독 두 개가 등록되어 있으면', () => {
+    describe('두 인스턴스가 같은 큐 그룹을 구독하고 한쪽은 브로드캐스트도 구독하면', () => {
         let broadcastReceived: string[]
-        let queueReceivedA: string[]
-        let queueReceivedB: string[]
+        let queueReceived: string[]
         beforeEach(async () => {
             broadcastReceived = []
-            queueReceivedA = []
-            queueReceivedB = []
+            queueReceived = []
             const queue = withTestId('mixed-queue-group')
 
             await fix.pubSubB.subscribe(subject, (msg) => broadcastReceived.push(msg))
-            await fix.pubSubB.subscribe(subject, (msg) => queueReceivedB.push(msg), { queue })
-            await fix.pubSubA.subscribe(subject, (msg) => queueReceivedA.push(msg), { queue })
+            await fix.pubSubB.subscribe(subject, (msg) => queueReceived.push(msg), { queue })
+            await fix.pubSubA.subscribe(subject, (msg) => queueReceived.push(msg), { queue })
         })
         it('메시지를 발행하면 브로드캐스트 구독자와 큐 구독자 하나가 수신한다', async () => {
             await fix.pubSubA.publish(subject, 'mixed')
 
-            await waitFor(
-                () =>
-                    broadcastReceived.length === 1 &&
-                    queueReceivedA.length + queueReceivedB.length === 1
-            )
+            await waitFor(() => broadcastReceived.length > 0 && queueReceived.length > 0)
             await fix.drainReceivers()
 
             expect(broadcastReceived).toEqual(['mixed'])
-            expect(queueReceivedA.length + queueReceivedB.length).toBe(1)
+            expect(queueReceived).toEqual(['mixed'])
         })
     })
 

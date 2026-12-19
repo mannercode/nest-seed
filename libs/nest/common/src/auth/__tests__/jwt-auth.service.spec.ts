@@ -71,7 +71,6 @@ describe('JwtAuthService', () => {
             expect(await fix.redis.get(key)).toBe(
                 createHash('sha256').update(refreshToken).digest('hex')
             )
-            expect(await fix.redis.get(key)).not.toContain(refreshToken)
             expect(await fix.redis.smembers(userSessionIndex)).toEqual([
                 decode(refreshToken).sessionId
             ])
@@ -499,23 +498,22 @@ describe('JwtAuthService', () => {
             )
         })
 
-        describe('리프레시 토큰이 만료되었으면', () => {
-            let token: string
-            beforeEach(async () => {
-                token = await signedRefresh({ sub: 'u1', sessionId: 's1' }, { expiresIn: '-1s' })
+        it('만료된 리프레시 토큰으로 로그아웃하면 401 예외를 던지고 활성 세션을 유지한다', async () => {
+            const { refreshToken } = await fix.jwtService.generateAuthTokens({ sub: 'u1' })
+            const { sub, sessionId } = decode(refreshToken)
+            const expired = await signedRefresh({ sub, sessionId }, { expiresIn: '-1s' })
+
+            await expect(fix.jwtService.revokeRefreshToken(expired)).rejects.toMatchObject({
+                status: 401,
+                response: JwtAuthErrors.RefreshTokenInvalid()
             })
-            it.each(['refreshAuthTokens', 'revokeRefreshToken'] as const)(
-                '%s 메서드를 호출하면 401 예외를 던진다',
-                async (operation) => {
-                    await expect(fix.jwtService[operation](token)).rejects.toMatchObject({
-                        status: 401,
-                        response: JwtAuthErrors.RefreshTokenInvalid()
-                    })
-                }
-            )
+            await expect(fix.jwtService.refreshAuthTokens(refreshToken)).resolves.toMatchObject({
+                refreshToken: expect.any(String)
+            })
         })
 
         describe.each([
+            { condition: '리프레시 토큰이 만료되었으면', options: { expiresIn: '-1s' } },
             { condition: '서명 알고리즘이 none이면', options: { algorithm: 'none' } },
             { condition: '서명 알고리즘이 HS384이면', options: { algorithm: 'HS384' } },
             { condition: '서명 알고리즘이 HS512이면', options: { algorithm: 'HS512' } },

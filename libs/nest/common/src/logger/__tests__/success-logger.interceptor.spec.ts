@@ -36,31 +36,21 @@ describe('HttpSuccessLoggerInterceptor', () => {
             fix = await createSuccessLoggerInterceptorFixture([])
         })
 
-        it('성공한 요청은 verbose 수준으로 기록한다', async () => {
+        it('성공한 요청은 쿼리와 요청·응답 본문을 제외하고 verbose 수준으로 기록한다', async () => {
             await fix.httpClient
                 .post('/success?token=query-secret')
                 .body({ password: 'request-secret' })
                 .created({ expected: { result: 'success' } })
 
-            expect(fix.spyVerbose).toHaveBeenCalledTimes(1)
-            expect(fix.spyVerbose).toHaveBeenCalledWith('success', {
+            const expectedLog = {
                 contextType: 'http',
                 duration: expect.any(String),
                 request: { method: 'POST', route: '/success' },
                 statusCode: 201
-            })
-        })
-
-        it('성공 로그에 요청·응답 본문을 포함하지 않는다', async () => {
-            await fix.httpClient
-                .post('/success')
-                .body({ password: 'request-secret' })
-                .created({ expected: { result: 'success' } })
-
-            const log = fix.spyVerbose.mock.calls[0]?.[1]
-            expect(log).not.toHaveProperty('response')
-            expect(log.request).not.toHaveProperty('body')
-            expect(JSON.stringify(log)).not.toContain('request-secret')
+            }
+            const logs = fix.spyVerbose.mock.calls
+            expect(logs).toStrictEqual([['success', expectedLog]])
+            expect(JSON.stringify(logs)).not.toMatch(/query-secret|request-secret/)
         })
 
         describe('요청이 실패하면', () => {

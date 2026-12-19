@@ -188,7 +188,6 @@ describe('UsersService', () => {
             it(
                 '한 요청에만 201을, 나머지에는 409를 반환한다',
                 async () => {
-                    const count = emails.length
                     const serverUrl = fix.httpClient.serverUrl
 
                     const statuses = await Promise.all(
@@ -202,13 +201,7 @@ describe('UsersService', () => {
                         })
                     )
 
-                    const createdCount = statuses.filter((s) => s === 201).length
-                    const conflictCount = statuses.filter((s) => s === 409).length
-                    const otherStatuses = statuses.filter((s) => s !== 201 && s !== 409)
-
-                    expect(createdCount).toBe(1)
-                    expect(conflictCount).toBe(count - 1)
-                    expect(otherStatuses).toEqual([])
+                    expect(statuses.sort()).toEqual([201, 409, 409, 409])
                     const { user } = await loginUser(fix, {
                         email: 'race@mail.com',
                         password: buildCreateUserDto().password

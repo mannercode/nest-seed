@@ -46,6 +46,62 @@ describe('SseDecoder', () => {
     })
 })
 
+describe('HttpTestClientFixture', () => {
+    it.each([
+        {
+            condition: '한 번에',
+            continuation: undefined,
+            expected: 'data: first\n\ndata: fixture-complete\n\n'
+        },
+        {
+            condition: '두 청크로',
+            continuation: 'data: second\n\n',
+            expected:
+                'data: fixture-ready\n\ndata: first\n\ndata: second\n\ndata: fixture-complete\n\n'
+        }
+    ])(
+        'SSE를 $condition 보낼 때 요청 본문에 HTML이 있어도 설정한 형식과 이벤트만 반환한다',
+        async ({ continuation, expected }) => {
+            const fix = await createHttpTestClientFixture()
+            const abort = new AbortController()
+            try {
+                fix.setRawEvents({
+                    content: 'data: first\n\n',
+                    contentType: 'text/event-stream',
+                    continuation
+                })
+                const split = continuation !== undefined
+                const response = await fetch(`${fix.httpClient.serverUrl}/raw-events`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        content: '<script>alert(1)</script>',
+                        contentType: 'text/html',
+                        split
+                    }),
+                    signal: abort.signal
+                })
+
+                if (split) {
+                    await fix.httpClient
+                        .post('/complete-raw-events')
+                        .body({ content: '<script>alert(2)</script>' })
+                        .created()
+                }
+
+                expect(response.status).toBe(200)
+                expect(response.headers.get('content-type')).toBe(
+                    'text/event-stream; charset=utf-8'
+                )
+                expect(await response.text()).toBe(expected)
+            } finally {
+                abort.abort()
+                await fix.teardown()
+            }
+        }
+    )
+})
+
 describe('HttpTestClient', () => {
     let fix: HttpTestClientFixture
 
@@ -195,58 +251,6 @@ describe('HttpTestClient', () => {
     })
 
     describe('SSE', () => {
-        describe.each([
-            {
-                condition: '한 번에 응답할 때',
-                continuation: undefined,
-                expected: 'data: first\n\ndata: fixture-complete\n\n'
-            },
-            {
-                condition: '두 청크로 응답할 때',
-                continuation: 'data: second\n\n',
-                expected:
-                    'data: fixture-ready\n\ndata: first\n\ndata: second\n\ndata: fixture-complete\n\n'
-            }
-        ])('$condition', ({ continuation, expected }) => {
-            it('요청 본문으로 이벤트 응답을 HTML로 바꾸거나 내용을 주입할 수 없다', async () => {
-                fix.setRawEvents({
-                    content: 'data: first\n\n',
-                    contentType: 'text/event-stream',
-                    continuation
-                })
-                const abort = new AbortController()
-                const split = continuation !== undefined
-
-                try {
-                    const response = await fetch(`${fix.httpClient.serverUrl}/raw-events`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            content: '<script>alert(1)</script>',
-                            contentType: 'text/html',
-                            split
-                        }),
-                        signal: abort.signal
-                    })
-
-                    if (split) {
-                        await new HttpTestClient(fix.httpClient.serverUrl)
-                            .post('/complete-raw-events')
-                            .body({ content: '<script>alert(2)</script>' })
-                            .created()
-                    }
-
-                    expect(response.status).toBe(200)
-                    expect(response.headers.get('content-type')).toBe(
-                        'text/event-stream; charset=utf-8'
-                    )
-                    expect(await response.text()).toBe(expected)
-                } finally {
-                    abort.abort()
-                }
-            })
-        })
-
         describe.each([
             {
                 name: '첫 이벤트의 데이터를 전달한다',
