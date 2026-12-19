@@ -24,20 +24,22 @@
 
 웹 서버는 API가 발급한 URL을 그대로 사용한다. 호스트, 경로, 쿼리를 바꾸면 S3 서명이 맞지 않을 수 있다. URL의 호스트명에 버킷 이름이 들어 있다면 웹 서버에서 그 호스트명으로 접속할 수 있어야 한다. [개발용 S3 설정](../api/infra/compose.s3.yml)
 
-## 몽키 테스트
+## 웹 테스트
+
+[실행 전 주의사항](../../README.md#검사)을 확인하고 Dev Container의 저장소 루트에서 실행한다.
+
+### 몽키 테스트
 
 몽키 테스트는 화면을 무작위로 조작한다. 처리되지 않은 자바스크립트 예외나 HTTP 5xx 응답이 발생하면 실패한다.
-
-[웹 테스트 실행 시 주의사항](../../README.md#검사)을 확인하고 Dev Container의 저장소 루트에서 실행한다.
 
 - `pnpm -C apps/web test:monkey` — 새 시드로 시작해 실패하거나 `Ctrl+C`를 누를 때까지 반복한다. 오래 실행하면 메모리 사용량이 늘 수 있다.
 - `pnpm -C apps/web test:monkey 319 50` — 시드(0 이상의 정수)와 행동 횟수(양의 정수)를 순서대로 지정한다.
 
 실패하면 최근 행동과 재실행 명령을 출력한다. 터미널에서 실행할 때는 횟수를 지정한 경우에만 `apps/web/tests/_output/test-results/` 아래에 `trace.zip`도 남긴다. 같은 시드라도 응답 시점에 따라 화면 상태가 달라지면 다른 행동을 고를 수 있다.
 
-## Playwright UI
+### Playwright UI
 
-Remote SSH에서는 VS Code의 `Remote: Auto Forward Ports` 설정을 켠다. VS Code 통합 터미널에서 Dev Container의 저장소 루트로 이동해 실행한다.
+Remote SSH에서는 VS Code의 `Remote: Auto Forward Ports` 설정을 켜고 통합 터미널에서 실행한다.
 
 - 일반 웹 E2E — `pnpm -C apps/web test --ui`
 - [몽키 테스트](#몽키-테스트) — `pnpm -C apps/web test:monkey --ui`

@@ -22,9 +22,8 @@
 
 ## 인증·메시지·캐시
 
-- **세션 갱신** — 앱이 `refreshAuthTokens`에 `validateSession`을 넘기면 서명 확인 후 이 함수를 호출한다. 함수가 예외를 던지면 토큰을 교체하지 않는다. 같은 갱신 토큰은 한 번만 교체할 수 있다.
+- **세션 갱신** — 앱은 `refreshAuthTokens`에 넘긴 `validateSession`에서 예외를 던져 갱신을 거부할 수 있다. 같은 갱신 토큰은 한 번만 교체할 수 있다.
 - **NATS 구독** — `await subscribe()`가 끝나면 바로 메시지를 보낼 수 있다. 서비스를 종료할 때는 실행 중인 핸들러가 끝날 때까지 기다린다.
-- **JetStream 구독** — `JetStreamChannel.consume()`으로 연 구독은 다음 메시지를 읽기 전에도 `close()`로 닫을 수 있다. 구독이 실패했다면 `close()`도 같은 오류를 던진다.
 - **연결 종료** — `app.close()`가 성공해도 Redis나 NATS 연결이 남을 수 있다. 연결을 닫을 때 생긴 오류를 Nest가 내부에서 처리하기 때문이다.
 - **분산 락** — 다른 작업이 락을 쓰고 있으면 `withLock`은 기다리지 않고 `{ ran: false }`를 반환한다. `withLockBlocking`은 락을 기다리다가 `waitMs` 안에 얻지 못하면 503 예외를 던진다. 락의 `ttlMs`는 최대 작업 시간보다 길게 설정한다.
 - **TTL이 0일 때** — `set`은 만료 없이 저장한다. `incrementWithExpiry`로 새 카운터를 만들면 1을 반환하고 키는 즉시 만료된다. `withLock`은 콜백 실행 전에 예외를 던진다.

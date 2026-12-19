@@ -4,7 +4,9 @@ NestJS로 백엔드 프로젝트를 시작할 때 쓰는 템플릿이다. Next.j
 
 ## 시작하기
 
-> **[Dev Container](.devcontainer/devcontainer.json)를 시작할 때마다 [이 프로젝트](#환경-설정)의 개발 데이터가 모두 초기화된다.**
+> **[Dev Container](.devcontainer/devcontainer.json)를 시작할 때마다 이 프로젝트의 개발 데이터가 모두 초기화된다.**
+>
+> 같은 Docker 호스트에서 같은 계정으로 저장소를 여러 곳에 복제할 때는 폴더 이름을 서로 다르게 지정한다. 상위 경로가 달라도 폴더 이름이 같으면 다른 복사본의 개발 데이터까지 초기화될 수 있다.
 >
 > Docker 호스트와 컨테이너는 인증 정보가 담긴 Codex(`~/.codex`)와 GitHub CLI(`~/.config/gh`) 폴더를 공유한다.
 
@@ -39,7 +41,7 @@ Dev Container를 닫아도 개발용 DB와 S3 같은 서비스는 Docker 호스�
 
 - API 문서 예제, 웹 테스트, [경합 테스트와 벤치마크](apps/api/README.md#경합-테스트와-벤치마크)를 실행한 뒤에도 개발 DB에 계정이, S3 버킷에 파일이 남을 수 있다.
 - Restate 복구 검사는 개발용 Restate를 강제로 종료했다가 다시 시작하므로 작업 처리가 잠시 멈출 수 있다.
-- [웹 테스트](apps/web/tests/run.sh)가 성공하면 이 프로젝트의 API와 웹 컨테이너를 삭제한다. 몽키 테스트나 [Playwright UI](apps/web/README.md#playwright-ui)를 `Ctrl+C`로 중지해도 삭제한다. 실패하면 로그 확인을 위해 컨테이너를 남겨 둔다.
+- 웹 테스트가 성공하면 이 프로젝트의 API와 웹 컨테이너를 삭제한다. 몽키 테스트나 [Playwright UI](apps/web/README.md#playwright-ui)를 `Ctrl+C`로 중지해도 삭제한다. 실패하면 로그 확인을 위해 컨테이너를 남겨 둔다.
 
 Dev Container의 저장소 루트에서 CI와 같은 검사를 실행한다.
 

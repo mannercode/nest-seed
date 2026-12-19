@@ -15,7 +15,7 @@ SoLA(Service-oriented Layered Architecture)에서는 도메인마다 Service, Re
 
 Gateway 컨트롤러는 `AppModule`에 등록한다. 사용자 컨트롤러를 `UsersModule`에 등록하면 `Users → UserRegistration → Users`처럼 두 모듈이 서로에게 의존한다.
 
-다른 모듈의 서비스는 그 모듈의 `index.ts`에서 가져온다. [Oxlint](../../oxlint.config.mts)는 계층 간 의존 규칙을 어기거나 비공개 모듈을 가져오는 코드를 찾는다.
+다른 모듈의 서비스는 그 모듈의 `index.ts`에서 가져온다.
 
 ### 데이터와 서비스 계약
 
@@ -40,15 +40,11 @@ HTTP 요청은 Zod 스키마로 검증하고 DTO 타입도 같은 스키마에�
 
 새 버전은 다른 주소로 등록한다. 진행 중인 작업을 복구할 수 있도록 기존 작업이 끝날 때까지 이전 버전도 원래 주소에서 계속 실행한다.
 
-개발 서버나 Vitest에서 Restate 등록 중 `unknown host name` 오류가 나면 Dev Container의 호스트명이 숫자로만 되어 있는지 확인한다.
-
 개발 서버, [API 컨테이너](compose.yml), [여러 API 복제본을 실행하는 테스트 환경](tests/compose.yml)은 개발 DB와 S3 버킷을 공유한다. Redis 세션, NATS 이벤트, Restate 워크플로 이름은 환경별 `PROJECT_ID`로 구분한다.
 
 ## 테스트
 
 Vitest 통합 테스트는 실제 인프라를 사용한다. 워커마다 DB와 S3 버킷을 따로 쓰고 테스트마다 다른 `PROJECT_ID`를 쓴다.
-
-개발용 DB 이름, 버킷 이름, `PROJECT_ID` 중 하나라도 테스트 데이터 삭제 조건에 해당하면 Vitest는 개발 데이터를 보호하기 위해 테스트를 시작하지 않는다.
 
 [검사 명령과 주의사항](../../README.md#실행과-검증) · [테스트 작성 규칙](../../AGENTS.md#테스트는-한-행동의-결과를-검증한다)
 
@@ -63,7 +59,7 @@ Vitest 통합 테스트는 실제 인프라를 사용한다. 워커마다 DB와 
 
 Dev Container의 저장소 루트에서 필요한 검사를 따로 실행한다.
 
-- [경합 테스트](tests/race/run.sh) — `pnpm -C apps/api race user-signup-race`를 실행한다. 같은 이메일로 여러 가입 요청을 동시에 보냈을 때 한 건만 성공하는지 확인한다. 시나리오 이름을 생략하면 목록이 표시된다.
-- [벤치마크](tests/benchmark/run.sh) — `pnpm -C apps/api benchmark`로 사용자 API의 처리량과 지연 시간을 측정한다.
+- 경합 테스트 — `pnpm -C apps/api race user-signup-race`로 같은 이메일의 동시 가입 요청 중 한 건만 성공하는지 확인한다. 시나리오 이름을 생략하면 목록이 표시된다.
+- 벤치마크 — `pnpm -C apps/api benchmark`로 사용자 API의 처리량과 지연 시간을 측정한다.
 
 두 검사 모두 [Compose 네트워크](tests/compose.yml) 안에서 실행하므로 호스트에 포트를 열 필요가 없다. API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [Nginx](tests/nginx.conf)는 본문이 1 MiB를 넘는 요청을 거절한다.

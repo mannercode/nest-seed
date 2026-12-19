@@ -23,7 +23,13 @@ export type DurableMessage = {
     sequence: number
 }
 
-export type DurableMessages = AsyncIterable<DurableMessage> & { close: () => Promise<void> }
+export type DurableMessages = AsyncIterable<DurableMessage> & {
+    /**
+     * 첫 메시지를 읽기 전에 구독을 닫으면 다음 읽기에서 반복이 끝난다.
+     * 구독이 오류로 종료되면 `close()`도 메시지를 읽을 때와 같은 오류를 던진다.
+     */
+    close: () => Promise<void>
+}
 
 export type JetStreamChannelOptions = {
     streamName: string
