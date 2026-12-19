@@ -110,6 +110,11 @@ export default defineConfig({
     ignorePatterns: ['**/_output/**', '**/.next/**', '**/coverage/**'],
     overrides: [
         {
+            files: ['apps/*/src/**/*.{ts,tsx}'],
+            excludeFiles: ['**/__tests__/**'],
+            rules: { 'no-throw-literal': 'error', 'prefer-promise-reject-errors': 'error' }
+        },
+        {
             files: ['apps/api/{src,scripts}/**/*.ts'],
             rules: { 'allowed-dependencies/dependencies': ['error', apiDependencyOptions] }
         },
