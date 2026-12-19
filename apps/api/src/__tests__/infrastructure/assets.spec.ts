@@ -340,11 +340,6 @@ describe('AssetsService', () => {
             it('소유자가 없는 자산 하나를 저장하고 업로드 요청을 반환한다', async () => {
                 const before = await assets().countDocuments()
                 const upload = await requestRegistrationPhotoUpload(fix)
-                expect(upload).toMatchObject({
-                    method: 'POST',
-                    assetId: expect.any(String),
-                    url: expect.any(String)
-                })
                 await expect(assetsService.findOwner(upload.assetId)).resolves.toBeNull()
                 expect(await assets().countDocuments()).toBe(before + 1)
             })

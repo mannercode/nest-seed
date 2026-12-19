@@ -123,16 +123,20 @@ describe('CacheService', () => {
             { condition: 'TTL을 생략하면', ttlArgs: [] },
             { condition: 'TTL이 0이면', ttlArgs: [0] }
         ] as const)('$condition', ({ ttlArgs }) => {
-            it('만료 기한 없이 값을 저장한다', async () => {
+            it('값을 덮어쓰고 기존 만료 기한을 없앤다', async () => {
+                const getTtl = () =>
+                    fix.cacheService.executeScript<number>(
+                        "return redis.call('PTTL', KEYS[1])",
+                        ['key'],
+                        []
+                    )
+                await fix.cacheService.set('key', 'original', 10_000)
+                expect(await getTtl()).toBeGreaterThan(0)
+
                 await fix.cacheService.set('key', 'value', ...ttlArgs)
 
                 expect(await fix.cacheService.get('key')).toBe('value')
-                const ttl = await fix.cacheService.executeScript(
-                    "return redis.call('PTTL', KEYS[1])",
-                    ['key'],
-                    []
-                )
-                expect(ttl).toBe(-1)
+                expect(await getTtl()).toBe(-1)
             })
         })
 
@@ -485,44 +489,35 @@ describe('CacheService', () => {
 
                 await expect(waiting).rejects.toThrow('The operation was aborted')
             })
-        })
 
-        describe('다른 호출자의 락이 대기 중에 만료되면', () => {
-            beforeEach(async () => {
-                await fix.cacheService.set(jobLockKey, 'other', 100)
-            })
-            it('콜백을 실행하고 결과를 반환한다', async () => {
-                const result = await fix.cacheService.withLockBlocking(
-                    'job',
-                    5_000,
-                    async () => 42,
-                    { pollMs: 20, waitMs: 1000 }
-                )
-
-                expect(result).toBe(42)
-            })
-        })
-
-        describe('다른 호출자의 락이 만료되기를 기다리는 동안', () => {
-            beforeEach(async () => {
-                // `pollMs` 간격으로 재시도하도록 미리 락을 걸어 첫 시도를 실패시킨다.
-                await fix.cacheService.set(jobLockKey, 'other', 200)
-            })
-            describe('pollMs가 0이면', () => {
-                let input: Parameters<typeof fix.cacheService.withLockBlocking>[3]
-                beforeEach(() => {
-                    input = { pollMs: 0 }
-                })
-                it('락이 만료된 뒤 콜백을 실행한다', async () => {
-                    const result = await fix.cacheService.withLockBlocking(
+            it.each([0, 20])(
+                'pollMs가 %i이면 기존 락이 만료된 뒤 새 락을 얻어 콜백을 실행한다',
+                async (pollMs) => {
+                    const waiting = fix.cacheService.withLockBlocking(
                         'job',
                         5_000,
-                        async () => 1,
-                        input
+                        () => fix.cacheService.get(jobLockKey),
+                        { pollMs, waitMs: 1000 }
                     )
-                    expect(result).toBe(1)
-                })
-            })
+                    // 같은 Redis 연결에서 첫 획득 시도 뒤에 기존 락의 만료 기한을 앞당긴다.
+                    const expiring = fix.cacheService.executeScript<string>(
+                        `local owner = redis.call('GET', KEYS[1])
+                         redis.call('PEXPIRE', KEYS[1], 1)
+                         return owner`,
+                        [jobLockKey],
+                        []
+                    )
+
+                    const [ownerDuringCallback, previousOwner] = await Promise.all([
+                        waiting,
+                        expiring
+                    ])
+                    expect(previousOwner).toBe('other')
+                    expect(ownerDuringCallback).toEqual(expect.any(String))
+                    expect(ownerDuringCallback).not.toBe(previousOwner)
+                    expect(await fix.cacheService.get(jobLockKey)).toBeNull()
+                }
+            )
         })
 
         describe('signal이 이미 취소되었으면', () => {

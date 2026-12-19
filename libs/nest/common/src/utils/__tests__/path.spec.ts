@@ -124,13 +124,14 @@ describe('PathUtil', () => {
         describe('subdirs', () => {
             describe('하위 디렉터리 두 개와 파일이 존재하면', () => {
                 beforeEach(async () => {
-                    await PathUtil.mkdir(PathUtil.join(tempDir, 'subdir1'))
-                    await PathUtil.mkdir(PathUtil.join(tempDir, 'subdir2'))
+                    // 파일 시스템의 바이트 순서와 이름의 사전순이 다르도록 한다.
+                    await PathUtil.mkdir(PathUtil.join(tempDir, 'Beta'))
+                    await PathUtil.mkdir(PathUtil.join(tempDir, 'alpha'))
                     await fs.writeFile(PathUtil.join(tempDir, 'file.txt'), 'hello world')
                 })
-                it('디렉터리 이름만 정렬해 반환한다', async () => {
+                it('디렉터리 이름만 사전순으로 반환한다', async () => {
                     const subDirs = await PathUtil.subdirs(tempDir)
-                    expect(subDirs).toEqual(['subdir1', 'subdir2'])
+                    expect(subDirs).toEqual(['alpha', 'Beta'])
                 })
             })
         })

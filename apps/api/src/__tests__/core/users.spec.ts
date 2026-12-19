@@ -71,10 +71,13 @@ describe('UsersService', () => {
             })
         })
 
-        describe('이메일에 대문자와 앞뒤 공백이 있으면', () => {
-            const createDto = buildCreateUserDto({ email: '  First.Last+Tag@Example.COM  ' })
+        describe('이메일에 대문자와 앞뒤 공백이 있고 이름이 날짜 형식이면', () => {
+            const createDto = buildCreateUserDto({
+                email: '  First.Last+Tag@Example.COM  ',
+                name: '2000-01-02'
+            })
 
-            it('공백을 제거한 소문자 이메일을 저장하고 반환한다', async () => {
+            it('이메일은 공백을 제거한 소문자로 저장하고 이름은 원래 문자열로 반환한다', async () => {
                 const { body } = await fix.httpClient
                     .post('/users')
                     .body(createDto)
@@ -91,7 +94,7 @@ describe('UsersService', () => {
                     email: 'first.last+tag@example.com',
                     password: createDto.password
                 })
-                expect(user).toMatchObject({ id: body.id, email: 'first.last+tag@example.com' })
+                expect(user).toEqual(body)
             })
         })
 
@@ -111,22 +114,6 @@ describe('UsersService', () => {
                 expect(body.email).toBe(email)
                 expect(body.id).not.toBe(existing.id)
             })
-        })
-
-        it('생성된 사용자 정보를 반환한다', async () => {
-            const createDto = buildCreateUserDto({ name: '2000-01-02' })
-
-            await fix.httpClient
-                .post('/users')
-                .body(createDto)
-                .created({
-                    schema: UserSchema,
-                    expected: {
-                        ...omit(createDto, ['password']),
-                        id: expect.any(String),
-                        photoAssetId: null
-                    }
-                })
         })
 
         describe.each([

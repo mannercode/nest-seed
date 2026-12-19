@@ -159,11 +159,13 @@ describe('orderBy', () => {
         expect(result).toEqual([{ v: 1 }, { v: 2 }, { v: 3 }])
     })
 
-    it('여러 키 이름과 여러 방향으로 정렬한다', () => {
-        expect(orderBy(items(), ['age', 'name'], ['desc', 'asc'])).toEqual([
-            { age: 30, name: 'a' },
+    it('나이 오름차순으로 정렬하고 나이가 같으면 이름 내림차순으로 정렬한다', () => {
+        const input = [...items(), { age: 20, name: 'b' }]
+        expect(orderBy(input, ['age', 'name'], ['asc', 'desc'])).toEqual([
+            { age: 20, name: 'b' },
+            { age: 20, name: 'a' },
             { age: 30, name: 'b' },
-            { age: 20, name: 'a' }
+            { age: 30, name: 'a' }
         ])
     })
 
@@ -177,9 +179,10 @@ describe('orderBy', () => {
 })
 
 describe('differenceWith', () => {
-    it('비교 함수로 차집합을 구한다', () => {
-        const result = differenceWith([1, 2, 3], [{ v: 2 }], (a, b) => a === b.v)
-        expect(result).toEqual([1, 3])
+    it('절댓값이 비교 대상 중 하나와 일치하면 제외하고 나머지는 원래 순서로 반환한다', () => {
+        const excluded = [{ v: 2 }, { v: 4 }]
+        const result = differenceWith([3, -2, 1, 4], excluded, (a, b) => Math.abs(a) === b.v)
+        expect(result).toEqual([3, 1])
     })
 })
 
