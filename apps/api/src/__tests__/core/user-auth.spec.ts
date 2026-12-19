@@ -233,6 +233,14 @@ describe('UserAuthentication', () => {
         })
 
         describe('이메일과 비밀번호가 등록 정보와 일치하면', () => {
+            it('Authorization 헤더에 잘못된 토큰이 있어도 200을 반환한다', async () => {
+                await fix.httpClient
+                    .post('/users/login')
+                    .headers({ Authorization: 'Bearer invalid-token' })
+                    .body(credentials)
+                    .ok()
+            })
+
             it('인증 토큰을 반환한다', async () => {
                 const { body } = await fix.httpClient
                     .post('/users/login')
@@ -362,6 +370,27 @@ describe('UserAuthentication', () => {
                     .body(credentials)
                     .tooManyRequests({ expected: LOGIN_RATE_LIMITED_ERROR })
             })
+        })
+    })
+
+    describe('GET /users/viewer', () => {
+        it('인증 정보가 없으면 userId에 null을 반환한다', async () => {
+            await fix.httpClient.get('/users/viewer').ok({ expected: { userId: null } })
+        })
+
+        it('액세스 토큰이 유효하면 해당 사용자의 ID를 반환한다', async () => {
+            const { accessToken } = await loginUser(fix, credentials)
+            await fix.httpClient
+                .get('/users/viewer')
+                .headers({ Authorization: `Bearer ${accessToken}` })
+                .ok({ expected: { userId: registeredUser.id } })
+        })
+
+        it('토큰이 잘못되었으면 401을 반환한다', async () => {
+            await fix.httpClient
+                .get('/users/viewer')
+                .headers({ Authorization: 'Bearer invalid-token' })
+                .unauthorized({ expected: expectedErrors.unauthorized })
         })
     })
 

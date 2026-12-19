@@ -1,12 +1,12 @@
-import { JsonUtil } from '@mannercode/common'
-import { Body, Controller, HttpCode, HttpStatus, Post, Req, Sse, UseGuards } from '@nestjs/common'
+import { Auth, JsonUtil } from '@mannercode/common'
+import { Body, Controller, HttpCode, HttpStatus, Post, Req, Sse } from '@nestjs/common'
 import { map } from 'rxjs'
 import { EventDemoService, PublishMessageSchema, type PublishMessageDto } from '#infrastructure'
 import { UserAuthGuard } from './guards/index.js'
 import type { UserAuthRequest } from './types.js'
 
 @Controller('event-demo')
-@UseGuards(UserAuthGuard)
+@Auth(UserAuthGuard)
 export class EventDemoHttpController {
     constructor(private readonly events: EventDemoService) {}
     @Post('messages')

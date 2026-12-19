@@ -1,10 +1,11 @@
-import { Controller, Get, Req, UseGuards } from '@nestjs/common'
+import { Auth } from '@mannercode/common'
+import { Controller, Get, Req } from '@nestjs/common'
 import { WebHomeViewService } from '#view'
 import type { UserAuthRequest } from './types.js'
 import { UserAuthGuard } from './guards/index.js'
 
 @Controller('views/web')
-@UseGuards(UserAuthGuard)
+@Auth(UserAuthGuard)
 export class WebHomeViewHttpController {
     constructor(private readonly webHomeView: WebHomeViewService) {}
     @Get('home')

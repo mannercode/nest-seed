@@ -2,10 +2,11 @@ import {
     AppLoggerService,
     HttpExceptionLoggerFilter,
     HttpSuccessLoggerInterceptor,
+    RequireExplicitAuthGuard,
     RestateEndpoint
 } from '@mannercode/common'
 import { Module } from '@nestjs/common'
-import { APP_FILTER, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core'
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core'
 import { UserRegistrationModule } from '#application'
 import { AppConfigService } from '#config'
 import { UsersModule } from '#core'
@@ -53,6 +54,7 @@ import { AppConfigModule, GlobalModule, HealthModule } from './modules/index.js'
             ) => new RestateEndpoint([workflow.definition], config.restate.servicePort, logger)
         },
         { provide: 'LOGGING_EXCLUDE_HTTP_PATHS', useValue: ['/health'] },
+        { provide: APP_GUARD, useClass: RequireExplicitAuthGuard },
         { provide: APP_PIPE, useClass: RequestValidationPipe },
         { provide: APP_FILTER, useClass: HttpExceptionLoggerFilter },
         { provide: APP_INTERCEPTOR, useClass: HttpSuccessLoggerInterceptor }

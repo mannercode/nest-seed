@@ -1,3 +1,4 @@
+import { Auth, OptionalAuth, Public } from '@mannercode/common'
 import {
     Body,
     Controller,
@@ -9,8 +10,7 @@ import {
     Patch,
     Post,
     Req,
-    UnauthorizedException,
-    UseGuards
+    UnauthorizedException
 } from '@nestjs/common'
 import {
     RefreshTokenBodySchema,
@@ -28,12 +28,13 @@ import {
     type RegisterUserDto,
     type CreateRegistrationPhotoDto
 } from '#application'
-import type { UserAuthRequest } from './types.js'
+import type { OptionalUserAuthRequest, UserAuthRequest } from './types.js'
 import { AuthErrors } from './errors.js'
 import { UserAuthGuard } from './guards/index.js'
 import { LoginRateLimiterService } from './login-rate-limiter.service.js'
 
 @Controller('users')
+@Auth(UserAuthGuard)
 export class UsersHttpController {
     constructor(
         private readonly usersService: UsersService,
@@ -42,11 +43,13 @@ export class UsersHttpController {
     ) {}
 
     @Post()
+    @Public()
     async create(@Body({ schema: RegisterUserSchema }) createDto: RegisterUserDto) {
         return this.registration.register(createDto)
     }
 
     @Post('photo-upload')
+    @Public()
     async createPhotoUpload(
         @Body({ schema: CreateRegistrationPhotoSchema }) input: CreateRegistrationPhotoDto
     ) {
@@ -55,13 +58,13 @@ export class UsersHttpController {
 
     @Delete('me')
     @HttpCode(HttpStatus.NO_CONTENT)
-    @UseGuards(UserAuthGuard)
     async deleteMe(@Req() req: UserAuthRequest) {
         await this.registration.deleteUser(req.user.sub)
     }
 
     @HttpCode(HttpStatus.OK)
     @Post('login')
+    @Public()
     async login(
         @Body({ schema: UserCredentialsSchema }) body: UserCredentialsDto,
         @Ip() ip: string
@@ -79,25 +82,31 @@ export class UsersHttpController {
 
     @HttpCode(HttpStatus.OK)
     @Post('refresh')
+    @Public()
     async refreshToken(@Body({ schema: RefreshTokenBodySchema }) body: RefreshTokenBodyDto) {
         return this.usersService.refreshAuthTokens(body.refreshToken)
     }
 
     @HttpCode(HttpStatus.NO_CONTENT)
     @Post('logout')
+    @Public()
     async logout(@Body({ schema: RefreshTokenBodySchema }) body: RefreshTokenBodyDto) {
         await this.usersService.revokeRefreshToken(body.refreshToken)
     }
 
+    @Get('viewer')
+    @OptionalAuth(UserAuthGuard)
+    getViewer(@Req() req: OptionalUserAuthRequest) {
+        return { userId: req.user?.sub ?? null }
+    }
+
     @Get('me')
-    @UseGuards(UserAuthGuard)
     async getMe(@Req() req: UserAuthRequest) {
         const [user] = await this.usersService.getMany([req.user.sub])
         return user
     }
 
     @Patch('me')
-    @UseGuards(UserAuthGuard)
     async updateMe(
         @Req() req: UserAuthRequest,
         @Body({ schema: UpdateUserSchema }) updateDto: UpdateUserDto

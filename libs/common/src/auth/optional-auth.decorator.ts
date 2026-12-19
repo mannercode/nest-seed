@@ -1,10 +1,11 @@
-import { SetMetadata } from '@nestjs/common'
+import { type AuthGuards, setAuthPolicyWithFlag } from './auth-policy.js'
 
 export const IS_OPTIONAL_AUTH_KEY = 'isOptionalAuth'
 
 /**
- * 컨트롤러나 라우트에 `@OptionalAuth()`를 붙이거나 가드에 `optional: true`를 설정하면
- * `Authorization` 헤더를 생략할 수 있다. 헤더가 없으면 `req.user`는 `null`이다.
- * 헤더가 있으면 Bearer 토큰을 검증한다.
+ * Authorization 헤더가 없으면 req.user를 null로 두고, 있으면 지정한 가드로 검증한다.
+ * 인자 없는 `@OptionalAuth()`는 `@UseGuards`로 인증 가드를 직접 등록할 때만 쓴다.
  */
-export const OptionalAuth = () => SetMetadata(IS_OPTIONAL_AUTH_KEY, true)
+export function OptionalAuth(...guards: AuthGuards | []) {
+    return setAuthPolicyWithFlag({ mode: 'optional', guards }, IS_OPTIONAL_AUTH_KEY)
+}

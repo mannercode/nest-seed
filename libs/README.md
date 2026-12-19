@@ -20,7 +20,17 @@
 
 `wtimeout` 오류가 나도 데이터가 이미 저장됐을 수 있다.
 
-## 인증·메시지·캐시
+## HTTP 인증
+
+아래 정책을 적용하려면 `RequireExplicitAuthGuard`를 `APP_GUARD`로 등록한다. 메서드의 정책이 컨트롤러의 정책을 대체한다. 두 곳 모두 선언이 없으면 403을 반환한다. 같은 위치에 정책을 두 개 선언하면 앱을 시작할 수 없다.
+
+- `@Auth(A, B)` — 등록한 가드 중 하나가 인증에 성공하면 그 결과를 `req.user`에 담는다. 모두 실패하면 401을 반환한다.
+- `@OptionalAuth(A, B)` — `Authorization` 헤더가 없으면 `req.user`는 `null`이다. 헤더가 있으면 `@Auth`와 같은 규칙을 적용한다.
+- `@Public()` — `Authorization` 헤더가 있어도 검증을 생략한다.
+
+필수·선택 인증에는 `AuthGuard`를 상속한 가드를 하나 이상 지정하고 각각을 싱글턴 프로바이더로 등록한다. 전역 가드는 선언한 순서대로 `authenticate()`를 호출하며 `UnauthorizedException`일 때만 다음 가드를 시도한다. 기존 `@UseGuards`에서 `canActivate()`를 재정의해 추가한 검증은 전환할 때 `authenticate()`로 옮겨야 한다.
+
+## 세션·메시지·캐시
 
 - **세션 갱신** — 앱은 `refreshAuthTokens`에 넘긴 `validateSession`에서 예외를 던져 갱신을 거부할 수 있다. 같은 갱신 토큰은 한 번만 교체할 수 있다.
 - **NATS 구독** — `await subscribe()`가 끝나면 바로 메시지를 보낼 수 있다. 서비스를 종료할 때는 실행 중인 핸들러가 끝날 때까지 기다린다.

@@ -1,20 +1,11 @@
-import {
-    Body,
-    Controller,
-    Get,
-    HttpCode,
-    HttpStatus,
-    Param,
-    Post,
-    Req,
-    UseGuards
-} from '@nestjs/common'
+import { Auth } from '@mannercode/common'
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Req } from '@nestjs/common'
 import { CreateTextJobSchema, JobDemoService, type CreateTextJobDto } from '#infrastructure'
 import { UserAuthGuard } from './guards/index.js'
 import type { UserAuthRequest } from './types.js'
 
 @Controller('job-demo')
-@UseGuards(UserAuthGuard)
+@Auth(UserAuthGuard)
 export class JobDemoHttpController {
     constructor(private readonly jobs: JobDemoService) {}
     @Post('jobs')

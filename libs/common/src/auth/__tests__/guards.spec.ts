@@ -1,6 +1,7 @@
 import { verify } from 'argon2'
-import { PasswordHasher } from '#common/auth'
-import { createGuardsFixture, type GuardsFixture } from './guards.fixture.js'
+import { ServiceUnavailableException } from '@nestjs/common'
+import { Auth, JwtVerifier, PasswordHasher, Public } from '#common/auth'
+import { BearerOnlyGuard, createGuardsFixture, type GuardsFixture } from './guards.fixture.js'
 
 vi.mock('argon2', { spy: true })
 
@@ -13,6 +14,17 @@ describe('AuthGuard', () => {
 
     afterEach(async () => {
         await fix.teardown()
+    })
+
+    it('@UseGuards로 등록한 가드는 JWT 검증기가 중단되면 401을 반환한다', async () => {
+        vi.spyOn(JwtVerifier.prototype, 'verify').mockRejectedValueOnce(
+            new ServiceUnavailableException()
+        )
+        const token = fix.jwtService.sign({ userId: 'user-1' })
+        await fix.httpClient
+            .get('/bearer/protected')
+            .headers({ Authorization: `Bearer ${token}` })
+            .unauthorized()
     })
 
     describe('유효한 JWT를 Basic 방식으로 보내면', () => {
@@ -160,6 +172,116 @@ describe('AuthGuard', () => {
             })
         })
     })
+})
+
+describe('RequireExplicitAuthGuard', () => {
+    let fix: GuardsFixture
+
+    beforeEach(async () => {
+        fix = await createGuardsFixture('global')
+    })
+
+    afterEach(async () => {
+        await fix.teardown()
+    })
+
+    function bearer(payload: object) {
+        return { Authorization: `Bearer ${fix.jwtService.sign(payload)}` }
+    }
+
+    it('인증 정책을 선언하지 않으면 유효한 토큰을 보내도 403을 반환한다', async () => {
+        await fix.httpClient
+            .get('/undeclared')
+            .headers(bearer({ userId: 'user-1' }))
+            .forbidden()
+    })
+
+    it('@OptionalAuth에 가드를 지정하지 않으면 403을 반환한다', async () => {
+        await fix.httpClient.get('/no-guards').forbidden()
+    })
+
+    it.each(['/required', '/override-optional', '/override-public'])(
+        '%s에 적용된 정책이 @Auth이면 토큰이 없을 때 401을 반환한다',
+        async (path) => {
+            await fix.httpClient.get(path).unauthorized()
+        }
+    )
+
+    it('@Public 메서드는 잘못된 토큰을 보내도 200을 반환한다', async () => {
+        await fix.httpClient.get('/public').headers({ Authorization: 'Bearer invalid' }).ok()
+    })
+
+    it('@OptionalAuth 메서드는 토큰이 없으면 user에 null을 반환한다', async () => {
+        await fix.httpClient.get('/optional').ok({ expected: { user: null } })
+    })
+
+    it('선택 인증에서 Authorization 헤더의 값이 비어 있으면 401을 반환한다', async () => {
+        await fix.httpClient.get('/optional').headers({ Authorization: '' }).unauthorized()
+    })
+
+    it('JWT 본문의 JSON이 깨졌으면 401을 반환한다', async () => {
+        const [header, , signature] = fix.jwtService.sign({ userId: 'user-1' }).split('.')
+        const malformed = Buffer.from('{').toString('base64url')
+        await fix.httpClient
+            .get('/optional')
+            .headers({ Authorization: `Bearer ${header}.${malformed}.${signature}` })
+            .unauthorized()
+    })
+
+    it.each([
+        { path: '/required', payload: { adminId: 'admin-1' } },
+        { path: '/optional', payload: { userId: 'user-1' } }
+    ])(
+        '$path 요청에서 두 번째 가드만 인증에 성공하면 해당 인증 정보를 반환한다',
+        async ({ path, payload }) => {
+            await fix.httpClient
+                .get(path)
+                .headers(bearer(payload))
+                .ok({ expected: { user: expect.objectContaining(payload) } })
+        }
+    )
+
+    it.each(['/required', '/optional'])(
+        '%s에서 모든 가드가 토큰을 거부하면 401을 반환한다',
+        async (path) => {
+            await fix.httpClient
+                .get(path)
+                .headers(bearer({ userId: 'unknown' }))
+                .unauthorized()
+        }
+    )
+
+    it('사용자 인증에 먼저 성공하면 관리자 인증 서비스가 중단되어도 사용자 정보를 반환한다', async () => {
+        const payload = { userId: 'user-1', adminId: 'unavailable' }
+        await fix.httpClient
+            .get('/required')
+            .headers(bearer(payload))
+            .ok({ expected: { user: expect.objectContaining(payload) } })
+    })
+
+    it('관리자 인증에서 장애가 발생하면 사용자 토큰이 유효해도 503을 반환한다', async () => {
+        await fix.httpClient
+            .get('/optional')
+            .headers(bearer({ userId: 'user-1', adminId: 'unavailable' }))
+            .serviceUnavailable()
+    })
+
+    it('JWT 검증기가 중단되면 두 번째 가드의 토큰이 유효해도 503을 반환한다', async () => {
+        vi.spyOn(JwtVerifier.prototype, 'verify').mockRejectedValueOnce(
+            new ServiceUnavailableException()
+        )
+        await fix.httpClient
+            .get('/required')
+            .headers(bearer({ adminId: 'admin-1' }))
+            .serviceUnavailable()
+    })
+})
+
+it('같은 컨트롤러에 @Public과 @Auth를 선언하면 TypeError를 던진다', () => {
+    @Public()
+    class ConflictingController {}
+
+    expect(() => Auth(BearerOnlyGuard)(ConflictingController)).toThrow(TypeError)
 })
 
 describe('PasswordHasher', () => {

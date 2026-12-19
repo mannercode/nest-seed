@@ -48,6 +48,17 @@ TEST "리프레시 토큰으로 새 액세스 토큰과 리프레시 토큰을 �
 USER_ACCESS_TOKEN=$(RESPONSE_BODY accessToken)
 USER_REFRESH_TOKEN=$(RESPONSE_BODY refreshToken)
 
+TEST "토큰 없이 조회하면 userId에 null을 반환한다" \
+    200 GET /users/viewer
+
+TEST "유효한 토큰으로 조회하면 사용자 ID를 반환한다" \
+    200 GET /users/viewer \
+    -H "Authorization: Bearer ${USER_ACCESS_TOKEN}"
+
+TEST "잘못된 토큰으로 조회하면 401을 반환한다" \
+    401 GET /users/viewer \
+    -H 'Authorization: Bearer invalid-token'
+
 TEST "내 정보를 조회한다" \
     200 GET /users/me \
     -H "Authorization: Bearer ${USER_ACCESS_TOKEN}"
