@@ -1,6 +1,6 @@
 import { JwtService } from '@nestjs/jwt'
 import { createHash } from 'node:crypto'
-import { JwtAuthErrors, type JwtAuthTokens } from '#common/auth'
+import type { JwtAuthTokens } from '#common/auth'
 import {
     type JwtAuthServiceFixture,
     createJwtAuthServiceFixture,
@@ -41,6 +41,21 @@ async function signedRefresh(payload: object, options: object = {}) {
 }
 
 describe('JwtAuthService', () => {
+    const invalidTokenError = {
+        status: 401,
+        response: {
+            code: 'ERR_JWT_AUTH_REFRESH_TOKEN_INVALID',
+            message: 'The provided refresh token is invalid'
+        }
+    }
+    const replacedTokenError = {
+        status: 409,
+        response: {
+            code: 'ERR_JWT_AUTH_REFRESH_TOKEN_REPLACED',
+            message: 'The refresh token has already been replaced'
+        }
+    }
+
     let fix: JwtAuthServiceFixture
     let userSessionIndex: string
     beforeEach(async () => {
@@ -179,13 +194,15 @@ describe('JwtAuthService', () => {
         it('같은 세션의 토큰을 교체하고 업무 클레임을 유지한다', async () => {
             const rotated = await fix.jwtService.refreshAuthTokens(original.refreshToken)
             expect(rotated.accessToken).not.toBe(original.accessToken)
-            expect(rotated.refreshToken).not.toBe(original.refreshToken)
-            expect(decode(rotated.refreshToken)).toMatchObject({
+            const previous = decode(original.refreshToken)
+            const current = decode(rotated.refreshToken)
+            expect(current).toMatchObject({
                 sub: 'u1',
                 email: 'email',
-                sessionId: decode(original.refreshToken).sessionId
+                sessionId: previous.sessionId,
+                jti: expect.any(String)
             })
-            expect(decode(rotated.refreshToken).jti).not.toBe(decode(original.refreshToken).jti)
+            expect(current.jti).not.toBe(previous.jti)
         })
 
         describe('추가 세션 검증이 성공하면', () => {
@@ -228,7 +245,7 @@ describe('JwtAuthService', () => {
             const validateSession = vi.fn<SessionValidator>()
             await expect(
                 fix.jwtService.refreshAuthTokens(original.accessToken, validateSession)
-            ).rejects.toMatchObject({ status: 401, response: JwtAuthErrors.RefreshTokenInvalid() })
+            ).rejects.toMatchObject(invalidTokenError)
             expect(validateSession).not.toHaveBeenCalled()
         })
 
@@ -245,10 +262,9 @@ describe('JwtAuthService', () => {
                     first.refreshToken,
                     original.refreshToken
                 ]) {
-                    await expect(fix.jwtService.refreshAuthTokens(old)).rejects.toMatchObject({
-                        status: 409,
-                        response: JwtAuthErrors.RefreshTokenReplaced()
-                    })
+                    await expect(fix.jwtService.refreshAuthTokens(old)).rejects.toMatchObject(
+                        replacedTokenError
+                    )
                 }
                 await expect(
                     fix.jwtService.refreshAuthTokens(second.refreshToken)
@@ -265,10 +281,7 @@ describe('JwtAuthService', () => {
             const successes = results.filter((result) => result.status === 'fulfilled')
             expect(successes).toHaveLength(1)
             for (const result of results.filter((result) => result.status === 'rejected')) {
-                expect(result.reason).toMatchObject({
-                    status: 409,
-                    response: JwtAuthErrors.RefreshTokenReplaced()
-                })
+                expect(result.reason).toMatchObject(replacedTokenError)
             }
             await expect(
                 fix.jwtService.refreshAuthTokens(successes[0]!.value.refreshToken)
@@ -469,10 +482,7 @@ describe('JwtAuthService', () => {
                 }
                 await expect(
                     fix.jwtService.refreshAuthTokens(token, validateSession)
-                ).rejects.toMatchObject({
-                    status: 401,
-                    response: JwtAuthErrors.RefreshTokenInvalid()
-                })
+                ).rejects.toMatchObject(invalidTokenError)
             })
         })
 
@@ -496,10 +506,9 @@ describe('JwtAuthService', () => {
             const { sub, sessionId } = decode(refreshToken)
             const expired = await signedRefresh({ sub, sessionId }, { expiresIn: '-1s' })
 
-            await expect(fix.jwtService.revokeRefreshToken(expired)).rejects.toMatchObject({
-                status: 401,
-                response: JwtAuthErrors.RefreshTokenInvalid()
-            })
+            await expect(fix.jwtService.revokeRefreshToken(expired)).rejects.toMatchObject(
+                invalidTokenError
+            )
             await expect(fix.jwtService.refreshAuthTokens(refreshToken)).resolves.toMatchObject({
                 refreshToken: expect.any(String)
             })
@@ -525,10 +534,7 @@ describe('JwtAuthService', () => {
                 const validateSession = vi.fn<SessionValidator>()
                 await expect(
                     fix.jwtService.refreshAuthTokens(invalidToken, validateSession)
-                ).rejects.toMatchObject({
-                    status: 401,
-                    response: JwtAuthErrors.RefreshTokenInvalid()
-                })
+                ).rejects.toMatchObject(invalidTokenError)
                 expect(validateSession).not.toHaveBeenCalled()
 
                 await expect(

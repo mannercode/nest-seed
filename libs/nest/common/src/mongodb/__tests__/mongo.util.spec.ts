@@ -57,17 +57,13 @@ describe('newObjectIdString, objectId, objectIds', () => {
 
 describe('mongoToPublic, mongoArrayToPublic, withoutPublicId, encodeMongoValues, plainDateFromMongo', () => {
     it.each(['buddhist', 'japanese', 'hebrew'])(
-        '%s 달력의 날짜를 BSON에서 복원하거나 직접 변환하면 같은 ISO 날짜를 반환한다',
+        '%s 달력의 날짜를 ISO 날짜로 변환하고 BSON에는 UTC 자정으로 저장한다',
         (calendar) => {
-            const date = Temporal.PlainDate.from('2025-01-01').withCalendar(calendar)
-            const stored = encodeMongoValues(date) as Date
-            const restored = plainDateFromMongo(stored)
-            const native = plainDateFromMongo(date)
+            const isoDate = Temporal.PlainDate.from('2025-01-01')
+            const date = isoDate.withCalendar(calendar)
 
-            expect(stored.toISOString()).toBe('2025-01-01T00:00:00.000Z')
-            expect(restored.toString()).toBe('2025-01-01')
-            expect(restored.calendarId).toBe('iso8601')
-            expect(native.equals(restored)).toBe(true)
+            expect(encodeMongoValues(date)).toEqual(new Date('2025-01-01T00:00:00.000Z'))
+            expect(plainDateFromMongo(date).equals(isoDate)).toBe(true)
         }
     )
 
@@ -187,9 +183,10 @@ describe('mongoToPublic, mongoArrayToPublic, withoutPublicId, encodeMongoValues,
 
     it.each([
         { type: 'Instant', value: Temporal.Instant.from('2025-01-01T00:00:00.000Z') },
-        { type: 'Date', value: new Date('2025-01-01T23:59:59.999Z') }
+        { type: 'UTC 자정의 Date', value: new Date('2025-01-01T00:00:00.000Z') },
+        { type: 'UTC 자정 직전의 Date', value: new Date('2025-01-01T23:59:59.999Z') }
     ])('$type 객체를 복원하면 UTC 날짜에 해당하는 PlainDate를 반환한다', ({ value }) => {
-        expect(plainDateFromMongo(value).toString()).toBe('2025-01-01')
+        expect(plainDateFromMongo(value).equals('2025-01-01')).toBe(true)
     })
 })
 

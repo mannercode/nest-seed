@@ -41,12 +41,13 @@ describe('운영 지표', () => {
     }
 
     it('소비자가 멈춘 사이 발행한 메시지를 미처리 수와 저장 용량에 반영한다', async () => {
-        expect((await collect())['nest.events.running']).toBe(1)
+        const before = await collect()
+        expect(before['nest.events.running']).toBe(1)
         await fix.module.get(MessageConsumer).onModuleDestroy()
         await fix.module.get(EventDemoService).publish('user', { message: 'waiting' })
         const exported = await collect()
         expect(exported).toMatchObject({ 'nest.events.running': 0, 'nest.events.pending': 1 })
-        expect(exported['nest.events.bytes']).toBeGreaterThan(0)
+        expect(exported['nest.events.bytes']).toBeGreaterThan(Number(before['nest.events.bytes']))
         expect(exported['nest.events.capacity']).toBeGreaterThan(
             Number(exported['nest.events.bytes'])
         )

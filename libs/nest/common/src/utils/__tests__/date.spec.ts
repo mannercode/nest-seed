@@ -143,13 +143,10 @@ describe('DateUtil', () => {
                 beforeEach(() => {
                     date = Temporal.PlainDate.from('2025-01-01').withCalendar(calendar)
                 })
-                it('Date로 변환하면 같은 날짜의 UTC 자정으로 저장하고 ISO 날짜로 복원한다', () => {
+                it('같은 ISO 날짜의 UTC 자정으로 변환한다', () => {
                     const stored = DateUtil.plainDateToDate(date)
-                    const restored = DateUtil.toPlainDate(stored)
 
                     expect(stored.toISOString()).toBe('2025-01-01T00:00:00.000Z')
-                    expect(restored.calendarId).toBe('iso8601')
-                    expect(restored.toString()).toBe('2025-01-01')
                 })
             }
         )
@@ -170,9 +167,9 @@ describe('DateUtil', () => {
                 plainDate = Temporal.PlainDate.from('2023-06-18')
             })
             it('UTC 자정 Date로 변환하고 복원해도 날짜를 유지한다', () => {
-                expect(
-                    DateUtil.toPlainDate(DateUtil.plainDateToDate(plainDate)).equals(plainDate)
-                ).toBe(true)
+                const stored = DateUtil.plainDateToDate(plainDate)
+                expect(stored.toISOString()).toBe('2023-06-18T00:00:00.000Z')
+                expect(DateUtil.toPlainDate(stored).equals(plainDate)).toBe(true)
             })
         })
 
@@ -182,12 +179,9 @@ describe('DateUtil', () => {
                 plainDate = Temporal.PlainDate.from('0000-01-01')
             })
             it('Date로 변환하고 복원해도 연도를 유지한다', () => {
-                expect(DateUtil.plainDateToDate(plainDate).toISOString()).toBe(
-                    '0000-01-01T00:00:00.000Z'
-                )
-                expect(
-                    DateUtil.toPlainDate(DateUtil.plainDateToDate(plainDate)).equals(plainDate)
-                ).toBe(true)
+                const stored = DateUtil.plainDateToDate(plainDate)
+                expect(stored.toISOString()).toBe('0000-01-01T00:00:00.000Z')
+                expect(DateUtil.toPlainDate(stored).equals(plainDate)).toBe(true)
             })
         })
     })

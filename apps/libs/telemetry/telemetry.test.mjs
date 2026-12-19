@@ -24,11 +24,11 @@ test('웹 요청과 내부 호출의 추적 정보를 OTLP에 연결하고 URL �
     process.env.OTEL_EXPORTER_OTLP_ENDPOINT = await listen(collector)
     process.env.RELEASE_VERSION = 'build-test'
     const { shutdown } = await import('./telemetry.mjs')
-    let parent
+    let traceparent
     let record
     const server = createServer(async (req, res) => {
         if (req.url === '/internal') {
-            parent = req.headers.traceparent
+            traceparent = req.headers.traceparent
         } else {
             record = { message: 'request-started', 'log.level': 'info' }
             channel('nest.ecs.log').publish(record)
@@ -44,9 +44,18 @@ test('웹 요청과 내부 호출의 추적 정보를 OTLP에 연결하고 URL �
     await shutdown()
     assert.match(record['trace.id'], /^[a-f0-9]{32}$/)
     assert.match(record['span.id'], /^[a-f0-9]{16}$/)
-    assert.equal(parent.split('-')[1], record['trace.id'])
-    assert.ok(received['/v1/traces'].includes(Buffer.from(record['trace.id'], 'hex')))
-    assert.ok(received['/v1/traces'].includes(Buffer.from(record['span.id'], 'hex')))
+    const [, traceId, clientSpanId] = traceparent.split('-')
+    assert.equal(traceId, record['trace.id'])
+    assert.match(clientSpanId, /^[a-f0-9]{16}$/)
+    assert.notEqual(clientSpanId, record['span.id'])
+
+    const traces = received['/v1/traces']
+    assert.ok(traces.includes(Buffer.from(traceId, 'hex')))
+    // OTLP Span에서 span_id(필드 2)와 parent_span_id(필드 4)는 각각 8바이트다.
+    for (const id of [record['span.id'], clientSpanId]) {
+        assert.ok(traces.includes(Buffer.from(`1208${id}`, 'hex')), `span_id ${id}`)
+        assert.ok(traces.includes(Buffer.from(`2208${id}`, 'hex')), `parent_span_id ${id}`)
+    }
     assert.ok(received['/v1/metrics'].includes('http.server.request.duration'))
     assert.ok(received['/v1/logs'].includes(JSON.stringify(record)))
     for (const body of Object.values(received))

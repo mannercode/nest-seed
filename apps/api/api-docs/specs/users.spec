@@ -63,7 +63,7 @@ TEST "내 정보를 조회한다" \
     200 GET /users/me \
     -H "Authorization: Bearer ${USER_ACCESS_TOKEN}"
 
-TEST "홈에서 내 정보와 가입할 때 첨부한 사진의 URL을 조회한다" \
+TEST "유효한 토큰으로 홈을 조회하면 200을 반환한다" \
     200 GET /views/web/home \
     -H "Authorization: Bearer ${USER_ACCESS_TOKEN}"
 

@@ -10,6 +10,7 @@ import {
     advancePastUploadDeadline,
     requestRegistrationPhotoUpload,
     createAppTestContext,
+    expectedErrors,
     loginUser,
     uploadAsset,
     testAssets,
@@ -74,7 +75,7 @@ describe('UserRegistrationService', () => {
             await fix.httpClient
                 .post('/users')
                 .body({ ...applicant, photoAssetId: assetId })
-                .notFound()
+                .notFound({ expected: expectedErrors.documentNotFound(assetId) })
             await fix.httpClient.post('/users').body(applicant).created({ schema: UserSchema })
         })
     })
@@ -95,6 +96,32 @@ describe('UserRegistrationService', () => {
                     }
                 })
             expect(await fix.module.get(AssetsService).findOwner(assetId)).toBeNull()
+            await fix.httpClient.post('/users').body(applicant).created({ schema: UserSchema })
+        })
+    })
+    describe('소유권 확정 기한이 지난 사진으로 가입하면', () => {
+        let assetId: string
+        beforeEach(async () => {
+            await overrideConfigGetter(fix.module, 'asset', { uploadExpiresInSec: 60 })
+            const clock = vi.spyOn(DateUtil, 'now')
+            clock.mockReturnValue(Temporal.Instant.from('2026-01-01T12:00:00.750Z'))
+            const upload = await requestRegistrationPhotoUpload(fix)
+            expect((await uploadAsset(testAssets.image.path, upload)).ok).toBe(true)
+            assetId = upload.assetId
+            clock.mockReturnValue(Temporal.Instant.from('2026-01-01T12:01:01Z'))
+        })
+        it('사진 ID와 만료 시각을 담은 404를 반환하고 계정을 만들지 않는다', async () => {
+            await fix.httpClient
+                .post('/users')
+                .body({ ...applicant, photoAssetId: assetId })
+                .notFound({
+                    expected: {
+                        code: 'ERR_ASSET_UPLOAD_EXPIRED',
+                        message: 'The upload request for this asset has expired.',
+                        assetId,
+                        expiresAt: '2026-01-01T12:01:00.750Z'
+                    }
+                })
             await fix.httpClient.post('/users').body(applicant).created({ schema: UserSchema })
         })
     })
@@ -251,19 +278,13 @@ describe('UserRegistrationService', () => {
                 await fix.httpClient
                     .post('/users')
                     .body({ ...applicant, photoAssetId: assetId })
-                    .conflict()
-                await fix.httpClient.post('/users').body(applicant).created({ schema: UserSchema })
-            })
-        })
-        describe('기한이 지난 사진으로 가입하면', () => {
-            beforeEach(async () => {
-                advancePastUploadDeadline(fix)
-            })
-            it('404를 반환하고 계정을 만들지 않는다', async () => {
-                await fix.httpClient
-                    .post('/users')
-                    .body({ ...applicant, photoAssetId: assetId })
-                    .notFound()
+                    .conflict({
+                        expected: {
+                            code: 'ERR_ASSET_ALREADY_OWNED',
+                            message: 'The asset already belongs to another owner.',
+                            assetId
+                        }
+                    })
                 await fix.httpClient.post('/users').body(applicant).created({ schema: UserSchema })
             })
         })

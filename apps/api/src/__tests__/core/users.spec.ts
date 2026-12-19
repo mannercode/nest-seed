@@ -73,11 +73,12 @@ describe('UsersService', () => {
 
         describe('이메일에 대문자와 앞뒤 공백이 있고 이름이 날짜 형식이면', () => {
             const createDto = buildCreateUserDto({
+                birthDate: plainDate('1996-02-29'),
                 email: '  First.Last+Tag@Example.COM  ',
                 name: '2000-01-02'
             })
 
-            it('이메일은 공백을 제거한 소문자로 저장하고 이름은 원래 문자열로 반환한다', async () => {
+            it('이메일만 공백을 제거한 소문자로 저장하고 이름과 생년월일은 그대로 반환한다', async () => {
                 const { body } = await fix.httpClient
                     .post('/users')
                     .body(createDto)

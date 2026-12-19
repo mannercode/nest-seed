@@ -137,10 +137,10 @@ describe('JobDemoService', () => {
     describe('같은 사용자가 서로 다른 텍스트 작업을 제출하면', () => {
         it('각 작업 ID에 해당하는 대문자 변환 결과를 반환한다', async () => {
             const firstId = await submitTextJob('Hello 🌱')
-            const secondId = await submitTextJob('seed')
+            const secondId = await submitTextJob('straße')
             await jobs.waitForWorkflows()
             await expectCompletedJob(firstId, { text: 'HELLO 🌱', characterCount: 7 })
-            await expectCompletedJob(secondId, { text: 'SEED', characterCount: 4 })
+            await expectCompletedJob(secondId, { text: 'STRASSE', characterCount: 7 })
         })
     })
     describe('본인이 제출한 작업이 있어도', () => {

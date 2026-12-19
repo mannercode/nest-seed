@@ -6,6 +6,7 @@ import {
     MongoNotConnectedError
 } from 'mongodb'
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common'
+import { omit } from '@mannercode/utils'
 import type { TransactionContext } from '#common'
 import type { MockInstance } from 'vitest'
 import { OrderDirection } from '#common/pagination'
@@ -95,11 +96,16 @@ describe('CrudRepository', () => {
         message: 'Document not found',
         notFoundId
     })
-    const multipleDocumentsNotFound = (notFoundIds: string[]) => ({
-        code: 'ERR_MONGO_MULTIPLE_DOCUMENTS_NOT_FOUND',
-        message: 'One or more documents not found',
-        notFoundIds
-    })
+    async function expectMissingDocuments(result: Promise<unknown>, notFoundIds: string[]) {
+        await expect(result).rejects.toBeInstanceOf(NotFoundException)
+        await expect(result).rejects.toMatchObject({
+            response: {
+                code: 'ERR_MONGO_MULTIPLE_DOCUMENTS_NOT_FOUND',
+                message: 'One or more documents not found',
+                notFoundIds
+            }
+        })
+    }
 
     beforeEach(async () => {
         fix = await createMongoRepositoryFixture()
@@ -227,7 +233,7 @@ describe('CrudRepository', () => {
             beforeEach(async () => {
                 await fix.soft.createMany(['a', 'b'])
             })
-            it('문서를 수정하면 지정한 반환 옵션에 따라 수정 전후 문서와 수정 개수를 반환한다', async () => {
+            it('findAndUpdateDocument는 반환 옵션에 따라 수정 전후 문서를 반환한다', async () => {
                 expect(
                     await fix.soft.findAndUpdateDocument({ name: 'a' }, { $set: { name: 'old' } })
                 ).toMatchObject({ name: 'a' })
@@ -238,12 +244,19 @@ describe('CrudRepository', () => {
                         { returnDocument: 'after', projection: { _id: 0, name: 1 } }
                     )
                 ).toEqual({ name: 'new' })
-                expect(
-                    await fix.soft.updateDocument({ name: 'b' }, { $set: { name: 'updated' } })
-                ).toMatchObject({ modifiedCount: 1 })
-                expect(
-                    await fix.soft.updateDocuments({}, { $set: { secret: 'shared' } })
-                ).toMatchObject({ modifiedCount: 2 })
+            })
+
+            it.each([
+                ['updateDocument', 1],
+                ['updateDocuments', 2]
+            ] as const)('%s는 조건에 맞는 두 문서 중 %i개를 수정한다', async (method, count) => {
+                await fix.soft.create('other')
+                const filter = { name: { $in: ['a', 'b'] } }
+                const result = await fix.soft[method](filter, { $set: { secret: 'shared' } })
+
+                expect(result.modifiedCount).toBe(count)
+                expect(await fix.soft.countDocuments({ ...filter, secret: 'shared' })).toBe(count)
+                expect(await fix.soft.countDocuments({ name: 'other', secret: 'shared' })).toBe(0)
             })
 
             it('트랜잭션 안에서 여러 문서를 수정·조회한 뒤 실패하면 변경을 모두 되돌린다', async () => {
@@ -635,10 +648,8 @@ describe('CrudRepository', () => {
                 beforeEach(() => {
                     query = { ids: [upperId, missingId.toUpperCase()] }
                 })
-                it('getMany는 누락된 ID만 보고한다', async () => {
-                    await expect(fix.soft.getMany(query)).rejects.toMatchObject({
-                        response: multipleDocumentsNotFound([missingId])
-                    })
+                it('getMany는 누락된 ID만 담은 NotFoundException을 던진다', async () => {
+                    await expectMissingDocuments(fix.soft.getMany(query), [missingId])
                 })
             })
 
@@ -677,10 +688,12 @@ describe('CrudRepository', () => {
                     name: 'sample'
                 })
             })
+            const nameOnly = { _id: 0, name: 1 } as const
+            const withoutId = { _id: false } as const
             describe.each([
-                { condition: '이름만 조회하면', projection: { _id: 0, name: 1 } },
-                { condition: 'ID만 제외하면', projection: { _id: false } }
-            ] as const)('$condition', ({ projection }) => {
+                { condition: '이름만 조회하면', projection: nameOnly },
+                { condition: 'ID만 제외하면', projection: withoutId }
+            ])('$condition', ({ projection }) => {
                 const missingId = '000000000000000000000000'
                 let repository: SamplesRepository<typeof projection>
                 beforeEach(() => {
@@ -690,16 +703,23 @@ describe('CrudRepository', () => {
                         { projection }
                     )
                 })
-                it('getMany는 요청한 문서를 ID 없이 반환한다', async () => {
+                const expected = () =>
+                    'name' in projection ? { name: created.name } : omit(created, ['id'])
+                it('get은 요청한 문서를 ID 없이 반환한다', async () => {
                     const item = await repository.get({ id: created.id })
-                    expectTypeOf(item).not.toExtend<{ id: string }>()
-                    expect(item).not.toHaveProperty('id')
-                    expect(await repository.getMany({ ids: [created.id] })).toEqual([item])
+                    expectTypeOf(item).toEqualTypeOf<{ name: string } | Omit<Sample, 'id'>>()
+                    expect(item).toStrictEqual(expected())
                 })
-                it('getMany는 누락된 ID만 보고한다', async () => {
-                    await expect(
-                        repository.getMany({ ids: [created.id, missingId] })
-                    ).rejects.toMatchObject({ response: multipleDocumentsNotFound([missingId]) })
+                it('getMany는 요청한 문서를 ID 없이 반환한다', async () => {
+                    const items = await repository.getMany({ ids: [created.id] })
+                    expectTypeOf(items).items.toEqualTypeOf<{ name: string } | Omit<Sample, 'id'>>()
+                    expect(items).toStrictEqual([expected()])
+                })
+                it('getMany는 누락된 ID만 담은 NotFoundException을 던진다', async () => {
+                    await expectMissingDocuments(
+                        repository.getMany({ ids: [created.id, missingId] }),
+                        [missingId]
+                    )
                 })
             })
             describe('조회할 ID에 해당하는 문서가 없으면', () => {
@@ -776,10 +796,8 @@ describe('CrudRepository', () => {
                         expect.objectContaining({ id: first.id })
                     ])
                 })
-                it('getMany는 누락된 ID를 담은 예외를 던진다', async () => {
-                    await expect(fix.soft.getMany({ ids })).rejects.toMatchObject({
-                        response: multipleDocumentsNotFound([missingId])
-                    })
+                it('getMany는 누락된 ID만 담은 NotFoundException을 던진다', async () => {
+                    await expectMissingDocuments(fix.soft.getMany({ ids }), [missingId])
                 })
             })
             it('다른 문서가 있어도 getMany는 요청한 두 ID의 문서만 반환한다', async () => {
@@ -817,8 +835,10 @@ describe('CrudRepository', () => {
             beforeEach(() => {
                 query = { id: missingId }
             })
-            it('soft delete를 요청하면 찾을 수 없다는 예외를 던진다', async () => {
-                await expect(fix.soft.delete(query)).rejects.toMatchObject({
+            it('soft delete를 요청하면 NotFoundException을 던진다', async () => {
+                const result = fix.soft.delete(query)
+                await expect(result).rejects.toBeInstanceOf(NotFoundException)
+                await expect(result).rejects.toMatchObject({
                     response: documentNotFound(missingId)
                 })
             })
@@ -992,8 +1012,10 @@ describe('CrudRepository', () => {
             beforeEach(() => {
                 query = { pagination: { size: 6 } }
             })
-            it('상한 초과 예외를 던진다', async () => {
-                await expect(fix.soft.findWithPagination(query)).rejects.toMatchObject({
+            it('상한과 요청 크기를 담은 BadRequestException을 던진다', async () => {
+                const result = fix.soft.findWithPagination(query)
+                await expect(result).rejects.toBeInstanceOf(BadRequestException)
+                await expect(result).rejects.toMatchObject({
                     response: {
                         code: 'ERR_MONGO_MAX_SIZE_EXCEEDED',
                         message: "The 'size' parameter exceeds the maximum allowed value",

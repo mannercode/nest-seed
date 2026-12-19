@@ -195,8 +195,11 @@ describe('CacheService', () => {
     })
 
     describe('executeScript', () => {
-        it('스크립트 실행 결과를 반환한다', async () => {
-            const script = `return redis.call('SET', KEYS[1], ARGV[2])`
+        it('키와 첫 번째 인자에 같은 접두어를 적용하고 스크립트 실행 결과를 반환한다', async () => {
+            const script = `
+                assert(KEYS[1] == ARGV[1] .. ':key', 'cache prefix mismatch')
+                return redis.call('SET', KEYS[1], ARGV[2])
+            `
             const keys = ['key']
             const args = ['value']
 

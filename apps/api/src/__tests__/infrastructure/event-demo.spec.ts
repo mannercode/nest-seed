@@ -235,7 +235,7 @@ describe('메시지 소비자의 입력과 종료', () => {
                 .onModuleDestroy()
                 .catch((error: unknown) => ({ error, running: consumer.isRunning }))
             closing.reject(failure)
-            await expect(closing.promise).rejects.toBe(failure)
+            await closing.promise.catch(() => undefined)
             read.resolve({ done: true, value: undefined })
             await expect(stopped).resolves.toEqual({ error: failure, running: false })
         })
