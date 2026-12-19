@@ -31,15 +31,21 @@ export class HealthService {
         private readonly natsConnection: NatsConnection
     ) {}
 
-    async check() {
-        const results: HealthCheckResult[] = await Promise.all([
+    async check(scope: 'all' | 'ready') {
+        const checks: (Promise<HealthCheckResult> | HealthCheckResult)[] = [
             this.mongoHealth.isHealthy('mongodb', this.mongo),
-            this.redisHealth.isHealthy('redis', this.redisConnection),
-            this.eventConsumer.isRunning
-                ? this.natsHealth.isHealthy('nats', this.natsConnection)
-                : { nats: { status: 'down', reason: 'JetStream message consumer is stopped' } },
-            this.restateHealth.isHealthy('restate')
-        ])
+            this.redisHealth.isHealthy('redis', this.redisConnection)
+        ]
+        // 이벤트나 워크플로만 중단됐을 때도 회원 요청은 처리할 수 있다.
+        if (scope === 'all') {
+            checks.push(
+                this.eventConsumer.isRunning
+                    ? this.natsHealth.isHealthy('nats', this.natsConnection)
+                    : { nats: { status: 'down', reason: 'JetStream message consumer is stopped' } },
+                this.restateHealth.isHealthy('restate')
+            )
+        }
+        const results = await Promise.all(checks)
         const info: HealthCheckResult = {}
         const error: HealthCheckResult = {}
 
@@ -50,7 +56,7 @@ export class HealthService {
             })
         })
 
-        const response = { details: { ...info, ...error }, error, info }
+        const response = scope === 'all' ? { details: { ...info, ...error }, error, info } : {}
 
         if (Object.keys(error).length > 0) {
             throw new ServiceUnavailableException({ status: 'error', ...response })

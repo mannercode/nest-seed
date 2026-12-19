@@ -1,0 +1,79 @@
+name: ${COMPOSE_PROJ_NAME:?}-observability
+
+services:
+    ops-collector:
+        image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+        command: ['--config=/etc/collector.yml']
+        volumes:
+            - ./collector.yml:/etc/collector.yml:ro
+        environment:
+            LOKI_OTLP_ENDPOINT: http://loki:3100/otlp
+            TEMPO_OTLP_ENDPOINT: http://tempo:4318
+        networks: [default, apps]
+
+    loki:
+        image: grafana/loki:3.7.11@sha256:4c86f2ad5003304c8da84d29da2279b04eb999d716f8089c88e4fa4a44b0781e
+        command: ['-config.file=/etc/loki.yml']
+        volumes:
+            - ./loki.yml:/etc/loki.yml:ro
+            - logs:/loki
+
+    tempo:
+        image: grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731
+        command: ['-config.file=/etc/tempo.yml']
+        volumes:
+            - ./tempo.yml:/etc/tempo.yml:ro
+            - traces:/var/tempo
+
+    blackbox:
+        image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
+        command: ['--config.file=/etc/blackbox.yml']
+        volumes:
+            - ./blackbox.yml:/etc/blackbox.yml:ro
+        networks: [default, apps]
+
+    prometheus:
+        image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+        command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.path=/prometheus']
+        volumes:
+            - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+            - metrics:/prometheus
+        configs:
+            - source: probe-targets
+              target: /etc/prometheus/probe-targets.yml
+
+    ops-grafana:
+        image: grafana/grafana:13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64
+        environment:
+            GF_SECURITY_ADMIN_PASSWORD: ${OPS_GRAFANA_PASSWORD:?}
+            GF_ANALYTICS_REPORTING_ENABLED: 'false'
+            GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+            GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+            GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+        volumes:
+            - ./datasources.yml:/etc/grafana/provisioning/datasources/nest.yml:ro
+            - ./dashboards.yml:/etc/grafana/provisioning/dashboards/nest.yml:ro
+            - ./overview.json:/etc/grafana/dashboards/overview.json:ro
+            - ./alerts.yml:/etc/grafana/provisioning/alerting/rules.yml:ro
+        networks: [default, apps]
+
+configs:
+    probe-targets:
+        content: |
+            - targets:
+                - http://api:${API_PORT:?}/health/ready
+                - http://api:${API_PORT:?}/health
+                - http://web:${WEB_PORT:?}/
+                - http://loki:3100/ready
+                - http://tempo:3200/ready
+
+networks:
+    default: { internal: true }
+    apps:
+        name: ${COMPOSE_PROJ_NAME:?}
+        external: true
+
+volumes:
+    logs: {}
+    traces: {}
+    metrics: {}

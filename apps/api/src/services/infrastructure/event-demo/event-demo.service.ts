@@ -37,6 +37,7 @@ export class EventDemoService implements OnModuleInit, OnModuleDestroy {
             maxAgeMs: 7 * 24 * 60 * 60 * 1000,
             duplicateWindowMs: 10 * 60 * 1000,
             ackWaitMs: 30 * 1000,
+            replicas: config.streamReplicas,
             maxBytes
         })
     }
@@ -52,6 +53,9 @@ export class EventDemoService implements OnModuleInit, OnModuleDestroy {
         const event = DemoMessageSchema.parse({ ...input, id: generateUuid(), userId })
         await this.channel.publish(event, event.id)
         return { id: event.id }
+    }
+    stats() {
+        return this.channel.stats()
     }
     consume() {
         return this.channel.consume()

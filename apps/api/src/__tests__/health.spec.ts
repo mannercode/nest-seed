@@ -1,5 +1,11 @@
 import { MessageConsumer } from '#infrastructure'
-import { MongoConnection, RestateEndpoint } from '@mannercode/nest-common'
+import {
+    getRedisConnectionToken,
+    MongoConnection,
+    type RedisConnection,
+    RestateEndpoint
+} from '@mannercode/nest-common'
+import { HttpTestClient } from '@mannercode/nest-testing'
 import { NestFactory } from '@nestjs/core'
 import { MongoNotConnectedError } from 'mongodb'
 import { lookup } from 'node:dns/promises'
@@ -7,10 +13,11 @@ import { once } from 'node:events'
 import { createConnection } from 'node:net'
 import { hostname } from 'node:os'
 import { z } from 'zod'
-import { AppConfigService } from '#config'
+import { AppConfigService, REDIS_CONNECTION_NAME } from '#config'
 import { bootstrap } from '#api/bootstrap'
 import {
     type AppTestContext,
+    buildCreateUserDto,
     createAppTestContext,
     testConfig,
     unregisterRestateDeployment
@@ -35,6 +42,45 @@ describe('Health', () => {
     })
 
     afterEach(() => teardown?.())
+
+    describe('GET /health/live', () => {
+        it('MongoDB와 Redis가 응답하지 않아도 200을 반환한다', async () => {
+            const redis = fix.module.get<RedisConnection>(
+                getRedisConnectionToken(REDIS_CONNECTION_NAME)
+            )
+            vi.spyOn(redis, 'ping').mockRejectedValue(new Error('redis down'))
+            vi.spyOn(fix.module.get(MongoConnection), 'ping').mockRejectedValue(
+                new Error('mongo down')
+            )
+            const { body } = await fix.httpClient.get('/health/live').ok()
+            expect(body).toEqual({ status: 'ok' })
+        })
+    })
+
+    describe('GET /health/ready', () => {
+        it('JetStream 소비자가 종료됐어도 200을 반환한다', async () => {
+            await fix.module.get(MessageConsumer).onModuleDestroy()
+            const { body } = await fix.httpClient.get('/health/ready').ok()
+            expect(body).toEqual({ status: 'ok' })
+        })
+
+        it('MongoDB에 연결할 수 없으면 상세 오류를 제외하고 503을 반환한다', async () => {
+            vi.spyOn(fix.module.get(MongoConnection), 'ping').mockRejectedValueOnce(
+                new Error('mongo down')
+            )
+            const { body } = await fix.httpClient.get('/health/ready').serviceUnavailable()
+            expect(body).toEqual({ status: 'error' })
+        })
+
+        it('Redis에 연결할 수 없으면 상세 오류를 제외하고 503을 반환한다', async () => {
+            const redis = fix.module.get<RedisConnection>(
+                getRedisConnectionToken(REDIS_CONNECTION_NAME)
+            )
+            vi.spyOn(redis, 'ping').mockRejectedValueOnce(new Error('redis down'))
+            const { body } = await fix.httpClient.get('/health/ready').serviceUnavailable()
+            expect(body).toEqual({ status: 'error' })
+        })
+    })
 
     describe('GET /health', () => {
         describe('MongoDB·Redis·NATS·Restate 연결이 정상이면', () => {
@@ -145,6 +191,61 @@ describe('API 시작', () => {
             expect(response.status).toBe(200)
             expect(response.headers.get('x-replica-id')).toBe(hostname())
             expect(await response.json()).toMatchObject({ status: 'ok' })
+        })
+    })
+    describe('배포 도구가 Restate 등록을 담당하면', () => {
+        let app: Awaited<ReturnType<typeof bootstrap>>
+        let client: HttpTestClient
+        let closing: Promise<void> | undefined
+
+        beforeEach(async () => {
+            closing = undefined
+            vi.spyOn(RestateEndpoint.prototype, 'register').mockRejectedValue(
+                new Error('admin down')
+            )
+            app = await bootstrap({ RESTATE_REGISTRATION: 'external' })
+            client = new HttpTestClient(await app.getUrl())
+        })
+        afterEach(() => closing ?? app?.close())
+
+        it('Restate 관리 서버에 연결할 수 없어도 요청을 처리한다', async () => {
+            const { body } = await client.get('/users/viewer').ok()
+            expect(body).toEqual({ userId: null })
+        })
+
+        it('종료할 때 SSE 연결을 끝내고 진행 중인 요청은 마치며 새 요청에는 503을 반환한다', async () => {
+            const user = buildCreateUserDto()
+            await client.post('/users').body(user).created()
+            const { body } = await client
+                .post('/users/login')
+                .body({ email: user.email, password: user.password })
+                .ok()
+            const stream = await fetch(new URL('/event-demo/event-stream', client.serverUrl), {
+                headers: { Authorization: 'Bearer ' + body.accessToken }
+            })
+            expect(stream.status).toBe(200)
+            const mongo = app.get(MongoConnection)
+            const ping = mongo.ping.bind(mongo)
+            const started = Promise.withResolvers<void>()
+            const release = Promise.withResolvers<void>()
+            vi.spyOn(mongo, 'ping').mockImplementationOnce(async () => {
+                started.resolve()
+                await release.promise
+                await ping()
+            })
+            const pending = client.get('/health/ready').ok()
+            await started.promise
+            closing = app.close()
+            try {
+                expect((await stream.text()).trim()).toBe('')
+                const response = await fetch(new URL('/users/viewer', client.serverUrl))
+                expect(response.status).toBe(503)
+                expect(response.headers.get('connection')).toBe('close')
+            } finally {
+                release.resolve()
+                await pending
+            }
+            await closing
         })
     })
     describe('HTTP 본문 크기 설정이 유효하지 않으면', () => {

@@ -38,6 +38,9 @@ export class AppConfigService extends BaseConfigService {
         MONGO_URI: requiredString,
         MONGO_DATABASE: requiredString,
         NODE_ENV: z.enum(['development', 'production', 'test']),
+        REDIS_TLS: booleanFromEnvironment.optional(),
+        REDIS_PASSWORD: requiredString.optional(),
+        REDIS_USERNAME: requiredString.optional(),
         REDIS_HOST1: requiredString,
         REDIS_HOST2: requiredString,
         REDIS_HOST3: requiredString,
@@ -46,6 +49,9 @@ export class AppConfigService extends BaseConfigService {
         REDIS_PORT2: numberFromEnvironment,
         REDIS_PORT3: numberFromEnvironment,
 
+        NATS_TLS: booleanFromEnvironment.optional(),
+        NATS_TOKEN: requiredString.optional(),
+        NATS_STREAM_REPLICAS: numberFromEnvironment.pipe(z.number().int().min(1).max(5)).optional(),
         NATS_HOST: requiredString,
         NATS_PORT: numberFromEnvironment,
 
@@ -53,12 +59,13 @@ export class AppConfigService extends BaseConfigService {
         RESTATE_INGRESS_URL: z.url(),
         RESTATE_SERVICE_PORT: numberFromEnvironment.pipe(z.number().int().min(0).max(65_535)),
 
-        S3_ACCESS_KEY: requiredString,
+        S3_CREDENTIALS: z.enum(['static', 'provider']).optional(),
+        S3_ACCESS_KEY: requiredString.optional(),
         S3_BUCKET: requiredString,
         S3_ENDPOINT: requiredString,
         S3_FORCE_PATH_STYLE: booleanFromEnvironment,
         S3_REGION: requiredString,
-        S3_SECRET_KEY: requiredString,
+        S3_SECRET_KEY: requiredString.optional(),
 
         PROJECT_ID: requiredString,
 
@@ -66,7 +73,13 @@ export class AppConfigService extends BaseConfigService {
         ASSET_DOWNLOAD_EXPIRES_SEC: numberFromEnvironment
     })
 
-    static deploymentSchema = z.object({ RESTATE_DEPLOYMENT_URI: httpUrl })
+    static deploymentSchema = z.discriminatedUnion('RESTATE_REGISTRATION', [
+        z.object({
+            RESTATE_REGISTRATION: z.undefined().optional(),
+            RESTATE_DEPLOYMENT_URI: httpUrl
+        }),
+        z.object({ RESTATE_REGISTRATION: z.literal('external') })
+    ])
 
     get auth() {
         return {
@@ -112,11 +125,25 @@ export class AppConfigService extends BaseConfigService {
             { host: this.getString('REDIS_HOST3'), port: this.getNumber('REDIS_PORT3') }
         ]
 
-        return { nodes }
+        return {
+            nodes,
+            security: {
+                username: this.settings.get<string>('REDIS_USERNAME'),
+                password: this.settings.get<string>('REDIS_PASSWORD'),
+                tls: this.settings.get<boolean>('REDIS_TLS') ? {} : undefined
+            }
+        }
     }
 
     get nats() {
-        return { servers: [`${this.getString('NATS_HOST')}:${this.getNumber('NATS_PORT')}`] }
+        return {
+            servers: [`${this.getString('NATS_HOST')}:${this.getNumber('NATS_PORT')}`],
+            token: this.settings.get<string>('NATS_TOKEN'),
+            tls: this.settings.get<boolean>('NATS_TLS') ? {} : undefined
+        }
+    }
+    get streamReplicas() {
+        return this.settings.get<number>('NATS_STREAM_REPLICAS')
     }
 
     get restate() {
@@ -130,10 +157,13 @@ export class AppConfigService extends BaseConfigService {
     get s3() {
         return {
             bucket: this.getString('S3_BUCKET'),
-            credentials: {
-                accessKeyId: this.getString('S3_ACCESS_KEY'),
-                secretAccessKey: this.getString('S3_SECRET_KEY')
-            },
+            credentials:
+                this.settings.get('S3_CREDENTIALS') === 'provider'
+                    ? undefined
+                    : {
+                          accessKeyId: this.getString('S3_ACCESS_KEY'),
+                          secretAccessKey: this.getString('S3_SECRET_KEY')
+                      },
             endpoint: this.getString('S3_ENDPOINT'),
             forcePathStyle: this.getBoolean('S3_FORCE_PATH_STYLE'),
             region: this.getString('S3_REGION')
@@ -148,9 +178,9 @@ export class AppConfigService extends BaseConfigService {
     }
 
     constructor(
-        configService: ConfigService,
+        private readonly settings: ConfigService,
         @Inject(PROJECT_ID_TOKEN) readonly projectId: string
     ) {
-        super(configService)
+        super(settings)
     }
 }

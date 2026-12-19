@@ -14,6 +14,9 @@
 !/libs/utils/tsconfig.build.json
 !/libs/utils/src/
 
+!/apps/libs/telemetry/package.json
+!/apps/libs/telemetry/telemetry.mjs
+!/apps/api/scripts/data/
 !/apps/libs/contracts/package.json
 !/apps/libs/contracts/tsconfig.json
 !/apps/libs/contracts/src/

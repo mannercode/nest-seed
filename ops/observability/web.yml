@@ -1,0 +1,7 @@
+services:
+    web:
+        environment:
+            NODE_OPTIONS: --import=./telemetry.mjs
+            OTEL_SERVICE_NAME: web
+            OTEL_METRIC_EXPORT_INTERVAL: 10000
+            OTEL_EXPORTER_OTLP_ENDPOINT: http://ops-collector:4318

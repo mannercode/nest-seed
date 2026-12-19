@@ -10,6 +10,7 @@ import {
     type TransactionContext
 } from '@mannercode/nest-common'
 import { getByPath } from '@mannercode/utils'
+import { metrics } from '@opentelemetry/api'
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { AppConfigService } from '#config'
 import { AssetsRepository } from './assets.repository.js'
@@ -30,6 +31,11 @@ const CLEANUP_LOCK_TTL_MS = 5 * 60 * 1000
 
 @Injectable()
 export class AssetsService {
+    private readonly meter = metrics.getMeter('nest.assets')
+    private readonly cronTime = this.meter.createHistogram('nest.cron.duration', { unit: 's' })
+    private readonly lastSuccess = this.meter.createGauge('nest.cron.last_success')
+    private readonly failures = this.meter.createCounter('nest.cron.failures')
+    private readonly deleteFailures = this.meter.createCounter('nest.assets.delete.failures')
     private readonly logger = new Logger(AssetsService.name)
 
     constructor(
@@ -42,16 +48,26 @@ export class AssetsService {
     async cleanupExpiredUploads() {
         // 모든 복제본이 실행하므로 한 복제본만 작업하도록 분산 락을 쓴다.
         await this.cache.withLock(CLEANUP_LOCK_KEY, CLEANUP_LOCK_TTL_MS, async () => {
-            const now = DateUtil.now()
-            await this.repository.requestExpiredDeletion(now)
-            const expiredAssets = await this.repository.findPendingDeletion(now)
+            const attributes = { 'job.name': CLEANUP_LOCK_KEY }
+            const start = performance.now()
+            try {
+                const now = DateUtil.now()
+                await this.repository.requestExpiredDeletion(now)
+                const expiredAssets = await this.repository.findPendingDeletion(now)
 
-            if (0 < expiredAssets.length) {
-                const assetIds = pickIds(expiredAssets)
-                await this.deleteStoredAssets(assetIds)
-                // 서명이 만료되기 전에 시작한 업로드가 파일을 지운 뒤에 끝날 수 있다.
-                // 첫 삭제 후에도 발급 당시 유효기간만큼 기다린다.
-                await this.repository.markStorageCleaned(assetIds, now)
+                if (0 < expiredAssets.length) {
+                    const assetIds = pickIds(expiredAssets)
+                    await this.deleteStoredAssets(assetIds)
+                    // 서명이 만료되기 전에 시작한 업로드가 파일을 지운 뒤에 끝날 수 있다.
+                    // 첫 삭제 후에도 발급 당시 유효기간만큼 기다린다.
+                    await this.repository.markStorageCleaned(assetIds, now)
+                }
+                this.lastSuccess.record(Date.now() / 1000, attributes)
+            } catch (error) {
+                this.failures.add(1, attributes)
+                throw error
+            } finally {
+                this.cronTime.record((performance.now() - start) / 1000, attributes)
             }
         })
     }
@@ -98,6 +114,7 @@ export class AssetsService {
             .filter((r) => r.status === 'rejected')
             .map((r) => r.reason)
         if (errors.length > 0) {
+            this.deleteFailures.add(errors.length)
             this.logger.warn('partial S3 delete failure; DB rows retained for retry', {
                 failedCount: errors.length,
                 reasons: errors.map((error) => getByPath(error, 'message', String(error))),

@@ -58,8 +58,9 @@ describe('HttpExceptionLoggerFilter', () => {
         })
 
         describe('등록되지 않은 경로이면', () => {
-            it('오류 로그에 실제 요청 경로를 기록한다', async () => {
-                await fix.httpClient.get('/missing-route').notFound()
+            it('오류 로그에 실제 요청 경로를 남기고 쿼리를 제외한다', async () => {
+                await fix.httpClient.get('/missing-route?token=query-secret').notFound()
+                expect(JSON.stringify(fix.spyWarn.mock.calls)).not.toContain('query-secret')
 
                 expect(fix.spyWarn).toHaveBeenCalledWith(
                     'fail',

@@ -9,6 +9,8 @@ services:
         build:
             args:
                 WEB_COVERAGE: ${WEB_COVERAGE_DIR:+1}
+                NEXT_PUBLIC_SENTRY_DSN: http://test@web.localhost:${WEB_PORT:?}/1
+                NEXT_PUBLIC_RELEASE_VERSION: &releaseVersion web-e2e
         environment:
             NODE_OPTIONS: ${WEB_COVERAGE_DIR:+--require=/tmp/server.cjs}
             WEB_SERVER_COVERAGE_PATH: ${WEB_SERVER_COVERAGE_PATH-}
@@ -27,6 +29,7 @@ services:
             # 기본 설정으로 실행하는 웹 서버와 달리 직접 호출한 라우트는 프록시 헤더를 신뢰한다.
             BFF_TRUST_PROXY_HEADERS: 'true'
             WEB_BASE_URL: http://web.localhost:${WEB_PORT:?}
+            SENTRY_TEST_RELEASE_VERSION: *releaseVersion
             S3_ENDPOINT: ${S3_ENDPOINT:?}
             S3_BUCKET: ${S3_BUCKET:?}
             WEB_COVERAGE_DIR: ${WEB_COVERAGE_DIR-}

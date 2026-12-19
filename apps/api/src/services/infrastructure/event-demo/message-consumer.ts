@@ -1,4 +1,5 @@
 import { type DurableMessage, type DurableMessages } from '@mannercode/nest-common'
+import { metrics } from '@opentelemetry/api'
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common'
 import { DemoMessageSchema } from './dtos.js'
 import { EventDemoService } from './event-demo.service.js'
@@ -6,6 +7,7 @@ import { EventDemoService } from './event-demo.service.js'
 @Injectable()
 export class MessageConsumer implements OnModuleInit, OnModuleDestroy {
     private readonly logger = new Logger(MessageConsumer.name)
+    private readonly retries = metrics.getMeter('nest.events').createCounter('nest.events.retries')
     private messages: DurableMessages | undefined
     private task: Promise<void> | undefined
     private running = false
@@ -52,6 +54,7 @@ export class MessageConsumer implements OnModuleInit, OnModuleDestroy {
             message.acknowledge()
         } catch (error) {
             this.logger.error('Demo message delivery failed', error)
+            this.retries.add(1)
             message.retryAfter(1000)
         }
     }

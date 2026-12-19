@@ -1,0 +1,119 @@
+{{- include "nest.check" . }}
+{{- if eq .Values.phase "platform" }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: nest-api
+  annotations: {{ toJson .Values.apiServiceAccountAnnotations }}
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: nest-api}
+data:
+  {{- range $key,$value := merge (deepCopy .Values.api) .Values.storage }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nest-edge
+  annotations: {{ toJson .Values.loadBalancerAnnotations }}
+spec:
+  type: LoadBalancer
+  externalTrafficPolicy: Local
+  selector: {app.kubernetes.io/name: nest-edge}
+  ports: [{port: 443, targetPort: 8443, name: https}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: nest-web}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: nest-web}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: nest-edge}
+      ports: [{port: 3200}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: nest-api}
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: nest-api}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app.kubernetes.io/name: nest-web}
+      ports: [{port: 3000}]
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ required "restateNamespace" .Values.restateNamespace | quote }}
+          podSelector:
+            matchLabels: {nest-seed.io/restate: 'true'}
+      ports: [{port: 9080}]
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: nest-edge}
+data:
+  host: {{ .Values.host | quote }}
+  nginx.conf: |
+{{ tpl (.Files.Get "nginx.conf") . | indent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: nest-edge}
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate: {maxUnavailable: 0}
+  selector:
+    matchLabels: {app.kubernetes.io/name: nest-edge}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: nest-edge}
+      annotations:
+        checksum/config: {{ tpl (.Files.Get "nginx.conf") . | sha256sum }}
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app.kubernetes.io/name: nest-edge}
+      containers:
+        - name: nginx
+          image: {{ .Values.nginxImage | quote }}
+          securityContext:
+            {{- include "nest.security" . | nindent 12 }}
+            runAsUser: 101
+          ports: [{containerPort: 8443}]
+          readinessProbe: {tcpSocket: {port: 8443}}
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          volumeMounts:
+            - {name: conf, mountPath: /etc/nginx/nginx.conf, subPath: nginx.conf, readOnly: true}
+            - {name: tls, mountPath: /etc/tls, readOnly: true}
+      volumes:
+        - name: conf
+          configMap: {name: nest-edge}
+        - name: tls
+          secret: {secretName: nest-tls}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: nest-edge}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app.kubernetes.io/name: nest-edge}
+{{- end }}

@@ -1,0 +1,11 @@
+# 하루에 한 번 백업하고 완료에 최대 한 시간이 걸리는 환경의 예시다.
+groups:
+    - name: nest-backup
+      rules:
+          - alert: NestBackupOverdue
+            expr: >-
+                time() - max(kube_cronjob_status_last_successful_time{namespace="nest-production",cronjob="nest-backup"}) > 25 * 3600
+                or absent(kube_cronjob_status_last_successful_time{namespace="nest-production",cronjob="nest-backup"})
+            for: 5m
+            annotations:
+                summary: 최근 백업 완료를 확인할 수 없습니다. CronJob 실행 결과와 메트릭 수집을 확인하세요.

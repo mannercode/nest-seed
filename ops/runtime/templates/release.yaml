@@ -1,0 +1,142 @@
+{{- if eq .Values.phase "release" }}
+{{- $rev := .Values.revision }}
+{{- range $role := list "api" "web" }}
+{{- $isApi := eq $role "api" }}
+{{- $name := printf "nest-%s-%s" $role $rev }}
+{{- $port := ternary 3000 3200 $isApi }}
+{{- $labels := dict "app.kubernetes.io/name" (printf "nest-%s" $role) "nest-seed.io/release" $rev }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{ toJson $labels }}
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate: {maxUnavailable: 0}
+  selector:
+    matchLabels: {{ toJson $labels }}
+  template:
+    metadata:
+      labels: {{ toJson $labels }}
+    spec:
+      automountServiceAccountToken: false
+      {{- if $isApi }}
+      serviceAccountName: nest-api
+      {{- end }}
+      terminationGracePeriodSeconds: 90
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{ toJson $labels }}
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{ toJson $labels }}
+      {{- include "nest.ca" $ | nindent 6 }}
+      containers:
+        - name: {{ $role }}
+          image: {{ index $.Values.images $role | quote }}
+          securityContext:
+            {{- include "nest.security" . | nindent 12 }}
+            runAsUser: 1000
+          {{- include "nest.mount" $ | nindent 10 }}
+          ports:
+            - {name: http, containerPort: {{ $port }}}
+            {{- if $isApi }}
+            - {name: worker, containerPort: 9080}
+            {{- end }}
+          {{- if $isApi }}
+          envFrom:
+            - configMapRef: {name: nest-api}
+          {{- end }}
+          env:
+            - {name: NODE_ENV, value: production}
+            - {name: RELEASE_VERSION, value: {{ $rev | quote }}}
+            - {name: NODE_OPTIONS, value: "--import=./telemetry.mjs"}
+            - {name: OTEL_SERVICE_NAME, value: {{ $role }}}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: {{ required "otlpEndpoint" $.Values.otlpEndpoint | quote }}}
+            - {name: OTEL_METRIC_EXPORT_INTERVAL, value: "10000"}
+            {{- if $.Values.privateCa }}
+            - {name: NODE_EXTRA_CA_CERTS, value: /etc/nest-ca/ca.crt}
+            {{- end }}
+            {{- if $isApi }}
+            {{- $credentials := list "AUTH_ACCESS_SECRET" "AUTH_REFRESH_SECRET" "MONGO_URI" "NATS_TOKEN" "REDIS_PASSWORD" }}
+            {{- if eq $.Values.api.S3_CREDENTIALS "static" }}
+            {{- $credentials = concat $credentials (list "S3_ACCESS_KEY" "S3_SECRET_KEY") }}
+            {{- end }}
+            {{- range $key := $credentials }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef: {name: nest-api, key: {{ $key }}}
+            {{- end }}
+            - name: REDIS_USERNAME
+              valueFrom:
+                secretKeyRef: {name: nest-api, key: REDIS_USERNAME, optional: true}
+            - {name: AWS_EC2_METADATA_DISABLED, value: "true"}
+            - {name: API_PORT, value: {{ $port | quote }}}
+            - {name: RESTATE_REGISTRATION, value: external}
+            - {name: RESTATE_SERVICE_PORT, value: "9080"}
+            {{- else }}
+            - {name: PORT, value: {{ $port | quote }}}
+            - {name: BFF_TRUST_PROXY_HEADERS, value: "true"}
+            - {name: API_BASE_URL, value: "http://nest-api-{{ $rev }}:3000"}
+            {{- range $key := list "S3_BUCKET" "S3_ENDPOINT" }}
+            - name: {{ $key }}
+              valueFrom:
+                configMapKeyRef: {name: nest-api, key: {{ $key }}}
+            {{- end }}
+            {{- end }}
+          startupProbe:
+            httpGet: {path: {{ ternary "/health/live" "/" $isApi }}, port: http}
+            periodSeconds: 3
+            failureThreshold: 30
+          livenessProbe:
+            httpGet: {path: {{ ternary "/health/live" "/" $isApi }}, port: http}
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: {{ ternary "/health/ready" "/" $isApi }}, port: http}
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 250m, memory: 384Mi}
+            limits: {memory: 1Gi}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{ toJson $labels }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {{ toJson $labels }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels: {{ toJson $labels }}
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: {{ $name }}}
+  minReplicas: 2
+  maxReplicas: {{ $.Values.limits.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: {{ $.Values.limits.cpuPercent }}}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nest-api-{{ $rev }}
+  labels: {nest-seed.io/release: {{ $rev | quote }}}
+spec:
+  selector: {app.kubernetes.io/name: nest-api, nest-seed.io/release: {{ $rev | quote }}}
+  ports: [{port: 3000, targetPort: http, name: http}]
+{{- end }}

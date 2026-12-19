@@ -1,0 +1,69 @@
+appNamespace: ''
+restate:
+    clusterName: ''
+    image: docker.restate.dev/restatedev/restate:1.8.2@sha256:3877c26b8f9db2f294100dc0a251bb88c746401d706418490c48524bc250104d
+    storageClassName: ''
+    storageRequestBytes: ''
+    resources:
+        requests: { cpu: '1', memory: 4Gi }
+        limits: { memory: 4Gi }
+    snapshots:
+        destination: ''
+        region: ''
+        endpoint: ''
+        credentialsSecret: ''
+        serviceAccountAnnotations: {}
+        networkEgressRules: []
+nats:
+    fullnameOverride: nats
+    natsBox:
+        enabled: false
+    tlsCA:
+        enabled: true
+        configMapName: nats-route-ca
+    config:
+        cluster:
+            enabled: true
+            replicas: 3
+            routeURLs:
+                useFQDN: true
+            tls:
+                enabled: true
+                secretName: nats-route-tls
+        nats:
+            tls:
+                enabled: true
+                secretName: nats-server-tls
+        jetstream:
+            enabled: true
+            fileStore:
+                pvc:
+                    enabled: true
+                    storageClassName: ''
+                    size: ''
+        merge:
+            authorization:
+                token: '<< $NATS_TOKEN >>'
+    container:
+        image:
+            fullImageName: nats:2.15.4-alpine@sha256:fa092d225d8f01cf6a2e8dd0cb51f2dc9457a4cabc47996c18eb1c0bd79aa523
+        env:
+            NATS_TOKEN:
+                valueFrom:
+                    secretKeyRef:
+                        name: nats-auth
+                        key: NATS_TOKEN
+        resources:
+            requests: { cpu: 500m, memory: 1Gi }
+            limits: { memory: 1Gi }
+    podTemplate:
+        merge:
+            spec:
+                automountServiceAccountToken: false
+                affinity:
+                    podAntiAffinity:
+                        requiredDuringSchedulingIgnoredDuringExecution:
+                            - topologyKey: kubernetes.io/hostname
+                              labelSelector:
+                                  matchLabels:
+                                      app.kubernetes.io/component: nats

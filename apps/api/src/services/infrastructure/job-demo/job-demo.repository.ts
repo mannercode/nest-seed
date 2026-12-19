@@ -26,6 +26,11 @@ export class JobDemoRepository extends MongoDocumentRepository<TextJob> {
         if (!job) throw new NotFoundException(MongoErrors.DocumentNotFound(jobId))
         return job
     }
+    pendingCount() {
+        return this.collection.countDocuments(this.activeFilter({ result: null }), {
+            maxTimeMS: 2000
+        })
+    }
     async complete(jobId: string, result: TextJobResult) {
         await this.updateDocument(
             this.activeFilter(this.idFilter(jobId)),

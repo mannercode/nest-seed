@@ -1,0 +1,72 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: ops-collector }
+spec:
+    podSelector:
+        matchLabels: { app.kubernetes.io/name: ops-collector }
+    policyTypes: [Ingress]
+    ingress:
+        - from:
+              - namespaceSelector:
+                    matchLabels: { kubernetes.io/metadata.name: nest-production }
+                podSelector:
+                    matchExpressions:
+                        - key: app.kubernetes.io/name
+                          operator: In
+                          values: [nest-api, nest-web]
+          ports: [{ port: 4318 }]
+        - from:
+              - podSelector:
+                    matchLabels: { app.kubernetes.io/name: prometheus }
+          ports: [{ port: 8888 }, { port: 8889 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: ops-collector }
+spec:
+    # Prometheus가 누적 메트릭을 읽는 동안 같은 앱의 샘플을 한 곳에 모은다.
+    replicas: 1
+    strategy: { type: Recreate }
+    selector:
+        matchLabels: { app.kubernetes.io/name: ops-collector }
+    template:
+        metadata:
+            labels: { app.kubernetes.io/name: ops-collector }
+        spec:
+            automountServiceAccountToken: false
+            containers:
+                - name: collector
+                  image: otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0
+                  args: ['--config=/etc/nest/collector.yml']
+                  securityContext:
+                      readOnlyRootFilesystem: true
+                      runAsNonRoot: true
+                      allowPrivilegeEscalation: false
+                      capabilities: { drop: [ALL] }
+                      seccompProfile: { type: RuntimeDefault }
+                  resources:
+                      requests: { cpu: 100m, memory: 128Mi }
+                      limits: { memory: 512Mi }
+                  ports:
+                      - { name: otlp-http, containerPort: 4318 }
+                      - { name: pipeline, containerPort: 8888 }
+                      - { name: metrics, containerPort: 8889 }
+                  readinessProbe:
+                      tcpSocket: { port: otlp-http }
+                  envFrom:
+                      - configMapRef: { name: nest-otel-endpoints }
+                  volumeMounts:
+                      - { name: config, mountPath: /etc/nest, readOnly: true }
+            volumes:
+                - name: config
+                  configMap: { name: nest-otel }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: ops-collector }
+spec:
+    selector: { app.kubernetes.io/name: ops-collector }
+    ports:
+        - { name: otlp-http, port: 4318 }
+        - { name: pipeline, port: 8888 }
+        - { name: metrics, port: 8889 }

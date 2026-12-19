@@ -37,7 +37,7 @@ services:
             RESTATE_DEPLOYMENT_URI: http://api:${RESTATE_SERVICE_PORT:?}
         logging: { driver: json-file, options: { max-size: '10m', max-file: '3' } }
         healthcheck:
-            test: 'curl -fsS http://localhost:$${API_PORT:?}/health'
+            test: 'curl -fsS http://localhost:$${API_PORT:?}/health/ready'
             interval: 10s
             timeout: 5s
             retries: 5

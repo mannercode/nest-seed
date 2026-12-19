@@ -21,6 +21,7 @@ import {
 } from '#gateway'
 import { AssetsModule, EventDemoModule, JobDemoModule, TextJobWorkflow } from '#infrastructure'
 import { WebHomeViewModule } from '#view'
+import { OperationalMetrics } from './modules/operational-metrics.js'
 import { AppConfigModule, GlobalModule, HealthModule } from './modules/index.js'
 
 @Module({
@@ -43,6 +44,7 @@ import { AppConfigModule, GlobalModule, HealthModule } from './modules/index.js'
     ],
     providers: [
         LoginRateLimiterService,
+        OperationalMetrics,
         UserAuthGuard,
         {
             provide: RestateEndpoint,
@@ -53,7 +55,10 @@ import { AppConfigModule, GlobalModule, HealthModule } from './modules/index.js'
                 logger: AppLoggerService
             ) => new RestateEndpoint([workflow.definition], config.restate.servicePort, logger)
         },
-        { provide: 'LOGGING_EXCLUDE_HTTP_PATHS', useValue: ['/health'] },
+        {
+            provide: 'LOGGING_EXCLUDE_HTTP_PATHS',
+            useValue: ['/health', '/health/live', '/health/ready']
+        },
         { provide: APP_GUARD, useClass: RequireExplicitAuthGuard },
         { provide: APP_PIPE, useClass: RequestValidationPipe },
         { provide: APP_FILTER, useClass: HttpExceptionLoggerFilter },

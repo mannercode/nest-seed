@@ -9,6 +9,18 @@ export class HealthController {
     @Get()
     @Public()
     health() {
-        return this.service.check()
+        return this.service.check('all')
+    }
+
+    @Get('live')
+    @Public()
+    live() {
+        return { status: 'ok' }
+    }
+
+    @Get('ready')
+    @Public()
+    ready() {
+        return this.service.check('ready')
     }
 }

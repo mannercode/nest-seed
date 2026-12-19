@@ -39,6 +39,7 @@ export type JetStreamChannelOptions = {
     maxAgeMs: number
     duplicateWindowMs: number
     maxBytes: number
+    replicas?: number
     ackWaitMs: number
 }
 
@@ -69,6 +70,20 @@ export class JetStreamChannel {
             expect: { streamName: this.options.streamName },
             msgID: messageId
         })
+    }
+
+    async stats() {
+        const manager = await jetstreamManager(this.connection)
+        const { streamName, consumerName } = this.options
+        const [stream, consumer] = await Promise.all([
+            manager.streams.info(streamName),
+            manager.consumers.info(streamName, consumerName)
+        ])
+        return {
+            bytes: stream.state.bytes,
+            capacity: stream.config.max_bytes,
+            pending: consumer.num_pending + consumer.num_ack_pending
+        }
     }
 
     async consume(): Promise<DurableMessages> {
@@ -121,7 +136,7 @@ export class JetStreamChannel {
             max_age: nanos(options.maxAgeMs),
             max_bytes: options.maxBytes,
             name: options.streamName,
-            num_replicas: 1,
+            num_replicas: options.replicas ?? 1,
             retention: RetentionPolicy.Limits,
             storage: StorageType.File,
             subjects: [options.subject]

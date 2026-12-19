@@ -1,0 +1,32 @@
+{{- if eq .Values.phase "migration" }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nest-migrate-{{ .Values.revision }}
+  labels: {nest-seed.io/release: {{ .Values.revision | quote }}}
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      automountServiceAccountToken: false
+      restartPolicy: Never
+      {{- include "nest.ca" . | nindent 6 }}
+      containers:
+        - name: migrate
+          image: {{ .Values.images.api | quote }}
+          command: [node, scripts/data/migrate.js, apply]
+          securityContext:
+            {{- include "nest.security" . | nindent 12 }}
+            runAsUser: 1000
+          {{- include "nest.mount" . | nindent 10 }}
+          env:
+            {{- if .Values.privateCa }}
+            - {name: NODE_EXTRA_CA_CERTS, value: /etc/nest-ca/ca.crt}
+            {{- end }}
+            - name: MONGO_DATABASE
+              valueFrom:
+                configMapKeyRef: {name: nest-api, key: MONGO_DATABASE}
+            - name: MONGO_URI
+              valueFrom:
+                secretKeyRef: {name: nest-migrate, key: MONGO_URI}
+{{- end }}

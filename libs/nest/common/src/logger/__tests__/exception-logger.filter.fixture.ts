@@ -41,8 +41,8 @@ class TestController {
     }
 
     @Post('exception')
-    postHttpException(@Body() _body: unknown) {
-        throw new NotFoundException({ code: 'ERR_CODE', message: 'message' })
+    postHttpException(@Body() body: unknown) {
+        throw new NotFoundException({ code: 'ERR_CODE', message: 'message' }, { cause: body })
     }
 
     @Get('slow-exception')

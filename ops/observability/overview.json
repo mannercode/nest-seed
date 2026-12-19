@@ -1,0 +1,286 @@
+{
+    "title": "nest-seed",
+    "uid": "nest-seed",
+    "schemaVersion": 41,
+    "version": 1,
+    "refresh": "30s",
+    "time": { "from": "now-1h", "to": "now" },
+    "panels": [
+        {
+            "id": 1,
+            "title": "HTTP 응답 상태",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 0, "y": 0, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "short", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "probe_success{job=\"probe\"}",
+                    "legendFormat": "{{instance}}"
+                }
+            ]
+        },
+        {
+            "id": 2,
+            "title": "초당 HTTP 요청",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 12, "y": 0, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "reqps", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "sum by(job) (rate(http_server_request_duration_seconds_count{job=~\"api|web\"}[5m]))",
+                    "legendFormat": "{{job}}"
+                }
+            ]
+        },
+        {
+            "id": 3,
+            "title": "HTTP 응답 시간 · p95",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 0, "y": 7, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "s", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "histogram_quantile(0.95, sum by(le, job) (rate(http_server_request_duration_seconds_bucket{job=~\"api|web\"}[5m])))",
+                    "legendFormat": "{{job}}"
+                }
+            ]
+        },
+        {
+            "id": 4,
+            "title": "HTTP 5xx 비율",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 12, "y": 7, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "(sum by(job) (rate(http_server_request_duration_seconds_count{job=~\"api|web\",http_response_status_code=~\"5..\"}[5m])) or sum by(job) (rate(http_server_request_duration_seconds_count{job=~\"api|web\"}[5m])) * 0) / sum by(job) (rate(http_server_request_duration_seconds_count{job=~\"api|web\"}[5m]))",
+                    "legendFormat": "{{job}}"
+                }
+            ]
+        },
+        {
+            "id": 5,
+            "title": "CPU 사용률 · 코어 1개 기준",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 0, "y": 14, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0 } },
+            "targets": [
+                { "refId": "A", "expr": "nest_process_cpu", "legendFormat": "{{job}} {{instance}}" }
+            ]
+        },
+        {
+            "id": 6,
+            "title": "프로세스 메모리",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 12, "y": 14, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "nest_process_memory",
+                    "legendFormat": "{{job}} {{instance}}"
+                }
+            ]
+        },
+        {
+            "id": 7,
+            "title": "MongoDB 연결 수",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 0, "y": 21, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "short", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "sum by(instance, db_client_connection_state) (db_client_connection_count{job=\"api\"})",
+                    "legendFormat": "{{instance}} {{db_client_connection_state}}"
+                }
+            ]
+        },
+        {
+            "id": 8,
+            "title": "SSE 연결 수",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 12, "y": 21, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "short", "min": 0 } },
+            "targets": [
+                { "refId": "A", "expr": "nest_sse_connections", "legendFormat": "{{instance}}" }
+            ]
+        },
+        {
+            "id": 9,
+            "title": "미완료 작업과 미처리 메시지",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 0, "y": 28, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "short", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "max(nest_job_pending)",
+                    "legendFormat": "결과가 없는 MongoDB 작업"
+                },
+                {
+                    "refId": "B",
+                    "expr": "max(nest_events_pending)",
+                    "legendFormat": "JetStream 메시지"
+                }
+            ]
+        },
+        {
+            "id": 10,
+            "title": "JetStream 저장 공간 사용률",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 12, "y": 28, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "max(nest_events_bytes / nest_events_capacity)",
+                    "legendFormat": "사용률"
+                },
+                {
+                    "refId": "B",
+                    "expr": "max((predict_linear(nest_events_bytes[1h], 3600) / nest_events_capacity) and (count_over_time(nest_events_bytes[1h]) >= 120))",
+                    "legendFormat": "한 시간 뒤 예상"
+                }
+            ]
+        },
+        {
+            "id": 11,
+            "title": "최근 10분간 실패와 재시도",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 0, "y": 35, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "short", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "sum(increase(nest_upload_failures_total[10m]))",
+                    "legendFormat": "사진 업로드"
+                },
+                {
+                    "refId": "B",
+                    "expr": "sum(increase(nest_assets_delete_failures_total[10m]))",
+                    "legendFormat": "S3 삭제"
+                },
+                {
+                    "refId": "C",
+                    "expr": "sum(increase(nest_events_retries_total[10m]))",
+                    "legendFormat": "이벤트 재시도"
+                },
+                {
+                    "refId": "D",
+                    "expr": "sum(increase(nest_cron_failures_total[10m]))",
+                    "legendFormat": "정리 작업"
+                }
+            ]
+        },
+        {
+            "id": 12,
+            "title": "정리 작업 성공 후 경과 시간",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 12, "y": 35, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "s", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "time() - max by(job_name) (nest_cron_last_success > 0)",
+                    "legendFormat": "{{job_name}}"
+                }
+            ]
+        },
+        {
+            "id": 13,
+            "title": "이벤트 소비자 실행 상태",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 0, "y": 42, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "short", "min": 0 } },
+            "targets": [
+                { "refId": "A", "expr": "nest_events_running", "legendFormat": "{{instance}}" }
+            ]
+        },
+        {
+            "id": 14,
+            "title": "관측 데이터 전송 큐 사용률",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 12, "y": 42, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "otelcol_exporter_queue_size / otelcol_exporter_queue_capacity",
+                    "legendFormat": "{{exporter}}"
+                }
+            ]
+        },
+        {
+            "id": 15,
+            "title": "정리 작업 실행 시간 · 평균",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 0, "y": 49, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "s", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "sum by(job_name) (increase(nest_cron_duration_seconds_sum[1h])) / sum by(job_name) (increase(nest_cron_duration_seconds_count[1h]))",
+                    "legendFormat": "{{job_name}}"
+                }
+            ]
+        },
+        {
+            "id": 16,
+            "title": "지속 볼륨 여유 공간 · Kubernetes",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 12, "y": 49, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "min by(namespace, persistentvolumeclaim) (kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes)",
+                    "legendFormat": "{{namespace}} {{persistentvolumeclaim}}"
+                }
+            ]
+        },
+        {
+            "id": 18,
+            "title": "Restate 호출별 최근 5분 최대 재실행 횟수",
+            "type": "timeseries",
+            "datasource": { "type": "loki", "uid": "nest-loki" },
+            "gridPos": { "x": 0, "y": 56, "w": 24, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "short", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "max(sum by (invocation) (count_over_time({service_name=\"api\"} |= \"Replaying invocation.\" | json invocation=\"restate.invocationId\", workflow=\"restate.serviceName\", msg=\"message\" | __error__=\"\" | workflow=~\"TextJob-.+\" | msg=\"Replaying invocation.\" | invocation!=\"\" [5m])))",
+                    "legendFormat": "재실행 횟수"
+                }
+            ]
+        },
+        {
+            "id": 17,
+            "title": "API 및 웹 로그",
+            "type": "logs",
+            "datasource": { "type": "loki", "uid": "nest-loki" },
+            "gridPos": { "x": 0, "y": 63, "w": 24, "h": 10 },
+            "targets": [{ "refId": "A", "expr": "{service_name=~\"api|web\"}" }]
+        }
+    ]
+}

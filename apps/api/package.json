@@ -10,7 +10,7 @@
         "start": "node --enable-source-maps _output/dist/index.js",
         "dev": "pnpm build:deps && pnpm dev:server",
         "dev:server": "nest start -w",
-        "test": "run-s test:vitest test:restate test:api-docs",
+        "test": "run-s test:vitest test:data test:restate test:api-docs",
         "pretest:vitest": "pnpm build:deps",
         "test:vitest": "vitest run --coverage",
         "pretest:mutation": "pnpm build:deps",
@@ -29,7 +29,10 @@
         "app:down": "docker compose down --rmi local api",
         "compose:clean": "docker compose down -vt 0 --remove-orphans --rmi local",
         "race": "bash tests/race/run.sh",
-        "benchmark": "bash tests/benchmark/run.sh"
+        "benchmark": "bash tests/benchmark/run.sh",
+        "db:migrate": "node scripts/data/migrate.js",
+        "db:recovery": "node scripts/data/recovery.js",
+        "test:data": "node --test infra/tests/data-operations.test.js"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "3.1191.0",
@@ -46,6 +49,7 @@
         "@nestjs/jwt": "12.0.5",
         "@nestjs/platform-express": "12.7.0",
         "@nestjs/schedule": "12.0.4",
+        "@opentelemetry/api": "1.10.0",
         "@restatedev/restate-sdk": "1.19.0",
         "@restatedev/restate-sdk-clients": "1.19.0",
         "argon2": "0.45.3",
@@ -63,6 +67,7 @@
         "@nestjs/cli": "12.0.15",
         "@nestjs/schematics": "12.0.17",
         "@nestjs/testing": "12.7.0",
+        "@opentelemetry/sdk-metrics": "3.2.0",
         "@rspack/core": "2.3.7",
         "@stryker-mutator/core": "10.1.1",
         "@stryker-mutator/vitest-runner": "10.1.1",

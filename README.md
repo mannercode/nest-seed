@@ -47,6 +47,10 @@ API, 웹, `nest-common`, `utils`의 전체 테스트는 구문·분기·함수·
 
 [API 변이 테스트](apps/api/README.md#변이-테스트)와 [웹 몽키 테스트](apps/web/README.md#몽키-테스트)는 `pnpm test`와 별도로 실행한다.
 
+## 운영 환경
+
+[운영 가이드](ops/README.md)에서 Kubernetes 배포와 롤백, 백업·복구 훈련, 인증서와 비밀값 교체, `pnpm test:ops` 실행 조건을 확인한다. [관측 환경](ops/observability/README.md)은 개발용 Compose에서도 따로 실행할 수 있다.
+
 ## 환경 설정
 
 `COMPOSE_PROJECT_NAME`은 Compose 파일의 프로젝트 이름을 덮어쓰므로 설정하지 않는다.

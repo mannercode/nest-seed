@@ -1,0 +1,131 @@
+apiVersion: 1
+groups:
+    - orgId: 1
+      name: 서비스 상태
+      folder: nest-seed
+      interval: 30s
+      rules:
+          - &availability
+            uid: nest-health
+            title: 서비스 응답 또는 수집 실패
+            condition: A
+            noDataState: Alerting
+            execErrState: Alerting
+            for: 1m
+            data:
+                - &query
+                  refId: A
+                  datasourceUid: nest-prometheus
+                  relativeTimeRange: { from: 300, to: 0 }
+                  model: &instant
+                      refId: A
+                      instant: true
+                      range: false
+                      expr: >-
+                          min by(instance, job)
+                          ({__name__=~"up|probe_success",job=~"probe|collector|pipeline"}) == bool 0
+          - &metric
+            <<: *availability
+            uid: nest-telemetry
+            title: 앱 프로세스 또는 비동기 작업 메트릭 누락
+            noDataState: OK
+            for: 2m
+            data:
+                - <<: *query
+                  model:
+                      <<: *instant
+                      expr: >-
+                          absent(nest_process_memory{job="api"}) or absent(nest_process_memory{job="web"})
+                          or absent(nest_job_pending{job="api"}) or absent(nest_events_pending{job="api"})
+                          or absent(nest_events_running{job="api"})
+          - <<: *metric
+            uid: nest-errors
+            title: HTTP 5xx 비율 5% 초과
+            for: 5m
+            data:
+                - <<: *query
+                  model:
+                      <<: *instant
+                      expr: >-
+                          sum by(job) (rate(http_server_request_duration_seconds_count{job=~"api|web",http_response_status_code=~"5.."}[5m]))
+                          / sum by(job) (rate(http_server_request_duration_seconds_count{job=~"api|web"}[5m])) > bool 0.05
+          - <<: *metric
+            uid: nest-stream
+            title: JetStream 저장 공간 사용률 80% 초과
+            data:
+                - <<: *query
+                  model:
+                      <<: *instant
+                      expr: max(nest_events_bytes / nest_events_capacity) > bool 0.8
+          - <<: *metric
+            uid: nest-stream-forecast
+            title: JetStream 저장 공간 1시간 이내 소진 예상
+            for: 5m
+            data:
+                - <<: *query
+                  model:
+                      <<: *instant
+                      expr: >-
+                          max((predict_linear(nest_events_bytes[1h], 3600) / nest_events_capacity)
+                          and (count_over_time(nest_events_bytes[1h]) >= 120)) >= bool 1
+          - <<: *metric
+            uid: nest-worker-replay
+            title: 같은 Restate 작업이 5분 동안 세 번 이상 재실행됨
+            for: 0s
+            data:
+                - <<: *query
+                  datasourceUid: nest-loki
+                  model:
+                      refId: A
+                      queryType: instant
+                      expr: >-
+                          max(sum by (invocation) (count_over_time({service_name="api"}
+                          |= "Replaying invocation."
+                          | json invocation="restate.invocationId", workflow="restate.serviceName", msg="message"
+                          | __error__="" | workflow=~"TextJob-.+" | msg="Replaying invocation." | invocation!=""
+                          [5m]))) >= bool 3
+          - <<: *metric
+            uid: nest-backlog
+            title: 미완료 작업 또는 미처리 메시지 100건 초과
+            for: 5m
+            data:
+                - <<: *query
+                  model:
+                      <<: *instant
+                      expr: max by(job) ({__name__=~"nest_job_pending|nest_events_pending"}) > bool 100
+          - <<: *metric
+            uid: nest-cron
+            title: 정리 작업 성공 기록 누락
+            for: 11m
+            data:
+                - <<: *query
+                  model:
+                      <<: *instant
+                      expr: time() - max by(job_name) (nest_cron_last_success) > bool 600 or absent(nest_cron_last_success)
+          - <<: *metric
+            uid: nest-consumer
+            title: 이벤트 소비자 중단
+            data:
+                - <<: *query
+                  model:
+                      <<: *instant
+                      expr: nest_events_running == bool 0
+          - <<: *metric
+            uid: nest-exporters
+            title: 관측 데이터 전송 큐 사용률 80% 초과
+            data:
+                - <<: *query
+                  model:
+                      <<: *instant
+                      expr: otelcol_exporter_queue_size / otelcol_exporter_queue_capacity > bool 0.8
+          - <<: *metric
+            uid: nest-volume
+            title: Kubernetes 지속 볼륨 여유 공간 10% 미만
+            for: 5m
+            data:
+                - <<: *query
+                  model:
+                      <<: *instant
+                      expr: >-
+                          min by(namespace, persistentvolumeclaim)
+                          (kubelet_volume_stats_available_bytes / kubelet_volume_stats_capacity_bytes) < bool 0.1

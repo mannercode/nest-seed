@@ -1,0 +1,9 @@
+apiVersion: v2
+name: nest-stateful
+description: NATS JetStream and Restate for nest-seed
+version: 0.1.0
+kubeVersion: '>=1.33.0-0'
+dependencies:
+    - name: nats
+      version: 2.15.3
+      repository: https://nats-io.github.io/k8s/helm/charts/

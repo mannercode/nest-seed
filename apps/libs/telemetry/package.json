@@ -1,0 +1,22 @@
+{
+    "name": "@mannercode/telemetry",
+    "version": "0.0.0",
+    "type": "module",
+    "private": true,
+    "files": [
+        "telemetry.mjs"
+    ],
+    "dependencies": {
+        "@opentelemetry/api": "1.10.0",
+        "@opentelemetry/core": "3.2.0",
+        "@opentelemetry/exporter-trace-otlp-proto": "0.303.0",
+        "@opentelemetry/instrumentation-http": "0.303.0",
+        "@opentelemetry/instrumentation-mongodb": "0.80.0",
+        "@opentelemetry/instrumentation-undici": "0.37.0",
+        "@opentelemetry/resources": "3.2.0",
+        "@opentelemetry/sdk-node": "0.303.0"
+    },
+    "scripts": {
+        "test": "node --test telemetry.test.mjs"
+    }
+}

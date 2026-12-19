@@ -1,7 +1,11 @@
 import { z } from 'zod'
 export const CreateTextJobSchema = z.strictObject({ text: z.string().min(1).max(1000) })
 export type CreateTextJobDto = z.infer<typeof CreateTextJobSchema>
-export const TextJobInputSchema = CreateTextJobSchema.extend({ jobId: z.string() })
+export const TextJobInputSchema = CreateTextJobSchema.extend({
+    jobId: z.string(),
+    traceparent: z.string().optional()
+})
+export type TextJobInput = z.infer<typeof TextJobInputSchema>
 export const TextJobResultSchema = z.strictObject({
     text: z.string(),
     characterCount: z.number().int()

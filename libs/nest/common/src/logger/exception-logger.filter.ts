@@ -46,10 +46,12 @@ export class HttpExceptionLoggerFilter extends BaseExceptionFilter {
                 ...httpLogBase,
                 error: {
                     ...(code === undefined ? {} : { code }),
-                    ...(exception.cause === undefined ? {} : { cause: exception.cause }),
+                    ...(exception.getStatus() < 500 ? {} : { cause: exception.cause }),
                     name: exception.name
                 },
-                stack: defaultTo(exception.stack, '').split('\n'),
+                // Nest의 404 예외 메시지에 요청 쿼리 전체가 들어갈 수 있다.
+                stack:
+                    exception.getStatus() < 500 ? [] : defaultTo(exception.stack, '').split('\n'),
                 statusCode: exception.getStatus()
             } as HttpErrorLog
 

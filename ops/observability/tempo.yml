@@ -1,0 +1,18 @@
+usage_report: { reporting_enabled: false }
+server:
+    http_listen_port: 3200
+distributor:
+    receivers:
+        otlp:
+            protocols:
+                http:
+                    endpoint: 0.0.0.0:4318
+storage:
+    trace:
+        backend: local
+        wal: { path: /var/tempo/wal }
+        local: { path: /var/tempo/blocks }
+overrides:
+    defaults:
+        compaction:
+            block_retention: 48h

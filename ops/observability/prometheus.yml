@@ -1,0 +1,28 @@
+global:
+    scrape_interval: 15s
+storage:
+    tsdb:
+        retention:
+            time: 7d
+            size: 2GB
+scrape_configs:
+    - job_name: collector
+      honor_labels: true
+      static_configs:
+          - targets: ['ops-collector:8889']
+    - job_name: pipeline
+      static_configs:
+          - targets: ['ops-collector:8888']
+    - job_name: probe
+      metrics_path: /probe
+      params:
+          module: [http_200]
+      file_sd_configs:
+          - files: [probe-targets.yml]
+      relabel_configs:
+          - source_labels: [__address__]
+            target_label: __param_target
+          - source_labels: [__param_target]
+            target_label: instance
+          - target_label: __address__
+            replacement: blackbox:9115

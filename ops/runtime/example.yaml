@@ -1,0 +1,20 @@
+host: seed.example.com
+restateNamespace: restate
+otlpEndpoint: http://ops-collector.monitoring.svc:4318
+storage:
+    S3_BUCKET: seed-photos
+    S3_ENDPOINT: https://storage.example.com
+    S3_REGION: ap-northeast-2
+    S3_FORCE_PATH_STYLE: 'true'
+api:
+    PROJECT_ID: seed-production
+    AUTH_ISSUER: seed
+    AUTH_AUDIENCE: seed-api
+    MONGO_DATABASE: seed
+    REDIS_HOST1: cache-a.example.com
+    REDIS_HOST2: cache-b.example.com
+    REDIS_HOST3: cache-c.example.com
+    NATS_HOST: nats.messaging.svc
+    RESTATE_ADMIN_URL: http://restate.restate.svc:9070
+    RESTATE_INGRESS_URL: http://restate.restate.svc:8080
+    S3_CREDENTIALS: static

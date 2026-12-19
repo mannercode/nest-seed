@@ -1,0 +1,30 @@
+{{- $pvc := .Values.nats.config.jetstream.fileStore.pvc -}}
+{{- $_ := required "specify NATS storage class" $pvc.storageClassName -}}
+{{- $_ := required "specify NATS storage per pod" $pvc.size -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: nats
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: nats
+      app.kubernetes.io/instance: {{ .Release.Name | quote }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/component: nats
+              app.kubernetes.io/instance: {{ .Release.Name | quote }}
+      ports:
+        - port: {{ .Values.nats.config.cluster.port }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ required "specify appNamespace" .Values.appNamespace | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: nest-api
+      ports:
+        - port: {{ .Values.nats.config.nats.port }}

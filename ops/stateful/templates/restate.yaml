@@ -1,0 +1,95 @@
+{{- $app := required "specify appNamespace" .Values.appNamespace -}}
+{{- $restate := .Values.restate -}}
+{{- $name := required "specify restate.clusterName" $restate.clusterName -}}
+{{- $snap := $restate.snapshots -}}
+{{- if or (eq $name .Release.Namespace) (eq $name $app) (eq $app .Release.Namespace) }}
+{{- fail "use separate namespaces for Restate, NATS and the application" }}
+{{- end }}
+{{- if lt ($restate.storageRequestBytes | int64) (int64 1) }}
+{{- fail "specify positive restate.storageRequestBytes" }}
+{{- end }}
+{{- if not (regexMatch "^s3://[^/]+/.+" $snap.destination) }}
+{{- fail "specify restate.snapshots.destination as s3://bucket/prefix" }}
+{{- end }}
+{{- if and $snap.endpoint (not (hasPrefix "https://" $snap.endpoint)) }}
+{{- fail "use an HTTPS snapshot endpoint" }}
+{{- end }}
+{{- if eq (empty $snap.credentialsSecret) (empty $snap.serviceAccountAnnotations) }}
+{{- fail "specify either credentialsSecret or serviceAccountAnnotations for snapshots" }}
+{{- end }}
+apiVersion: restate.dev/v1
+kind: RestateCluster
+metadata:
+  name: {{ $name | quote }}
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  cluster:
+    autoProvision: true
+  compute:
+    image: {{ $restate.image }}
+    replicas: 3
+    resources: {{ $restate.resources | toYaml | nindent 6 }}
+    labels:
+      nest-seed.io/restate: 'true'
+    affinity:
+      podAntiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+          - topologyKey: kubernetes.io/hostname
+            labelSelector:
+              matchLabels:
+                nest-seed.io/restate: 'true'
+    {{- with $snap.credentialsSecret }}
+    env:
+      {{- range $key := list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" }}
+      - name: {{ $key }}
+        valueFrom:
+          secretKeyRef:
+            name: {{ $snap.credentialsSecret | quote }}
+            key: {{ $key }}
+      {{- end }}
+    {{- end }}
+  storage:
+    storageClassName: {{ required "specify restate.storageClassName" $restate.storageClassName | quote }}
+    storageRequestBytes: {{ $restate.storageRequestBytes | int64 }}
+  security:
+    isolateNamespace: true
+    {{- with $snap.serviceAccountAnnotations }}
+    serviceAccountAnnotations: {{ . | toYaml | nindent 6 }}
+    {{- end }}
+    networkPeers:
+      ingress:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $app | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: nest-api
+    networkEgressRules:
+      - to:
+          - namespaceSelector:
+              matchLabels:
+                kubernetes.io/metadata.name: {{ $app | quote }}
+            podSelector:
+              matchLabels:
+                app.kubernetes.io/name: nest-api
+        ports:
+          - protocol: TCP
+            port: 9080
+      {{- with $snap.networkEgressRules }}
+      {{- . | toYaml | nindent 6 }}
+      {{- end }}
+  config: |
+    roles = ["worker", "admin", "log-server", "metadata-server", "http-ingress"]
+    auto-provision = false
+    default-replication = 2
+
+    [metadata-client]
+    addresses = ["http://restate-cluster:5122/"]
+
+    [worker.snapshots]
+    destination = {{ $snap.destination | quote }}
+    aws-region = {{ required "specify restate.snapshots.region" $snap.region | quote }}
+    {{- with $snap.endpoint }}
+    aws-endpoint-url = {{ . | quote }}
+    {{- end }}

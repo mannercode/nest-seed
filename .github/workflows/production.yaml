@@ -1,0 +1,85 @@
+name: Production
+on:
+    workflow_dispatch:
+        inputs:
+            action:
+                type: choice
+                options: [deploy, rollback, retire]
+                required: true
+            revision:
+                description: 'rollback 또는 retire 대상 버전'
+                type: string
+
+permissions:
+    contents: read
+concurrency:
+    group: nest-production
+    cancel-in-progress: false
+
+jobs:
+    verify:
+        if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-26.04-arm
+        steps:
+            - uses: actions/checkout@v7.0.1
+            - if: inputs.action == 'deploy'
+              uses: devcontainers/ci@v0.3.1900000450
+              with:
+                  push: never
+                  runCmd: pnpm lint && pnpm test
+            - if: inputs.action != 'deploy'
+              shell: bash
+              env:
+                  REVISION: ${{ inputs.revision }}
+              run: '[[ "$REVISION" =~ ^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]$ && "$REVISION" != inactive ]]'
+    release:
+        needs: verify
+        runs-on: [self-hosted, nest-production]
+        environment: production
+        steps:
+            - uses: actions/checkout@v7.0.1
+              with:
+                  persist-credentials: false
+            - name: Check manifests and Terraform plans with mock providers
+              if: inputs.action == 'deploy'
+              shell: bash
+              run: WORKSPACE_ROOT="$GITHUB_WORKSPACE" bash ops/verify.sh
+            - name: Build and publish immutable images
+              if: inputs.action == 'deploy'
+              env:
+                  REPOSITORY: ${{ vars.IMAGE_REPOSITORY }}
+                  NEXT_PUBLIC_SENTRY_DSN: ${{ vars.NEXT_PUBLIC_SENTRY_DSN }}
+                  PLATFORMS: ${{ vars.IMAGE_PLATFORMS }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  revision="r$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+                  echo "REVISION=$revision" >> "$GITHUB_ENV"
+                  for role in api web; do
+                      repository="${REPOSITORY:?}/$role"
+                      args=()
+                      if [[ "$role" == web ]]; then
+                          args+=(--build-arg NEXT_PUBLIC_SENTRY_DSN --build-arg "NEXT_PUBLIC_RELEASE_VERSION=$revision")
+                      fi
+                      metadataPath=$(mktemp)
+                      docker buildx build --push --platform "${PLATFORMS:?}" --metadata-file "$metadataPath" \
+                          -f "apps/$role/Dockerfile" -t "$repository:$revision" "${args[@]}" .
+                      digest=$(jq -er '."containerimage.digest"' "$metadataPath")
+                      rm -- "$metadataPath"
+                      echo "${role^^}_IMAGE=$repository@$digest" >> "$GITHUB_ENV"
+                  done
+            - name: Switch traffic or retire a drained deployment
+              env:
+                  KUBE_CONTEXT: ${{ vars.KUBE_CONTEXT }}
+                  NAMESPACE: ${{ vars.NAMESPACE }}
+                  VALUES_PATH: ${{ vars.VALUES_PATH }}
+                  RESTATE_ADMIN_URL: ${{ vars.RESTATE_ADMIN_URL }}
+                  RESTATE_ADMIN_TOKEN: ${{ secrets.RESTATE_ADMIN_TOKEN }}
+                  ACTION: ${{ inputs.action }}
+                  TARGET: ${{ inputs.revision }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  if [[ "$ACTION" == deploy ]]; then TARGET=${REVISION:?}; fi
+                  node ops/release/deploy.mjs "$ACTION" "$TARGET"
+                  printf '%s %s\n' "$ACTION" "$TARGET" >> "$GITHUB_STEP_SUMMARY"

@@ -1,6 +1,6 @@
 # 웹 앱
 
-브라우저는 웹 페이지와 같은 출처로 요청을 보낸다. Next.js는 `/api` 요청을 API로, `/storage` 요청을 Docker 네트워크의 S3로 전달한다.
+브라우저는 웹 페이지와 같은 출처로 요청을 보낸다. Next.js는 `/api` 요청을 API로, `/storage` 요청을 설정한 S3 엔드포인트로 전달한다.
 
 `/api`는 본문이 1 MiB를 넘으면 413을 반환한다. API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 이 제한은 그대로다.
 
@@ -27,6 +27,12 @@ API가 401을 반환하고 갱신 쿠키가 있으면 웹 서버가 토큰 갱�
 웹 서버와 API의 `S3_ENDPOINT`와 `S3_BUCKET`을 일치시킨다. `/storage`는 해당 엔드포인트와 버킷을 가리키는 URL로만 요청을 전달한다.
 
 S3 서명이 유효하도록 API가 발급한 URL의 호스트, 경로, 쿼리를 그대로 쓴다. 웹 서버는 버킷 이름이 포함된 호스트명으로도 [S3에 접속](../api/infra/compose.s3.yml)할 수 있어야 한다.
+
+## 브라우저 오류 수집
+
+웹을 빌드할 때 `NEXT_PUBLIC_SENTRY_DSN`에 [Sentry](https://docs.sentry.io/platforms/javascript/configuration/filtering/) 프로젝트의 브라우저용 DSN을 지정하면 처리되지 않은 예외와 Promise 거부를 전송한다. 비워 두면 수집하지 않는다. `NEXT_PUBLIC_RELEASE_VERSION`에는 배포 버전을 지정한다. 두 값은 브라우저에 공개되며 변경하면 웹을 다시 빌드해야 한다.
+
+오류에는 표준 예외 종류, 빌드 버전과 Next.js 번들 파일의 줄·열 번호를 남긴다. 예외 메시지, 쿠키, 요청 본문, URL 쿼리, 사용자 입력은 제외한다. 오류를 받는 서버에는 브라우저가 직접 연결하므로 네트워크 주소가 보일 수 있다.
 
 ## 웹 테스트
 

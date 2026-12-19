@@ -531,6 +531,7 @@ describe('JetStreamChannel', () => {
     let channel: JetStreamChannel
     let manager: Awaited<ReturnType<typeof jetstreamManager>>
     let streamName: string
+    let options: ConstructorParameters<typeof JetStreamChannel>[1]
     let messages: DurableMessages | undefined
     const consumerName = 'consumer'
     const ackWaitMs = 30_000
@@ -556,7 +557,7 @@ describe('JetStreamChannel', () => {
         })
         messages = undefined
         cleanup.defer(() => messages?.close())
-        channel = new JetStreamChannel(connection, {
+        options = {
             streamName,
             consumerName,
             subject: streamName + '.event',
@@ -565,7 +566,8 @@ describe('JetStreamChannel', () => {
             duplicateWindowMs: 10_000,
             maxBytes: 1024 * 1024,
             ackWaitMs
-        })
+        }
+        channel = new JetStreamChannel(connection, options)
     })
     afterEach(() => cleanup.disposeAsync())
 
@@ -586,6 +588,26 @@ describe('JetStreamChannel', () => {
 
         await channel.publish({ value: 'one' }, 'id-2')
         expect((await manager.streams.info(streamName)).state.messages).toBe(2)
+    })
+
+    it('단일 NATS 서버에서 복제본 세 개를 요구하면 스트림 생성이 실패한다', async () => {
+        const replicated = new JetStreamChannel(connection, { ...options, replicas: 3 })
+        await expect(replicated.initialize()).rejects.toThrow(/replicas/i)
+    })
+
+    it('처리 완료 전까지 수신한 메시지와 대기 중인 메시지를 모두 집계한다', async () => {
+        await channel.publish({ value: 1 }, 'one')
+        await channel.publish({ value: 2 }, 'two')
+        messages = await channel.consume()
+        const first = await messages[Symbol.asyncIterator]().next()
+        expect(await channel.stats()).toEqual({
+            bytes: (await manager.streams.info(streamName)).state.bytes,
+            capacity: 1024 * 1024,
+            pending: 2
+        })
+        first.value.acknowledge()
+        await connection.flush()
+        await expect.poll(async () => (await channel.stats()).pending).toBe(1)
     })
 
     describe('다른 스트림이 같은 subject를 사용하면', () => {

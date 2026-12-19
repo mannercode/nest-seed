@@ -86,3 +86,33 @@ describe('AppLoggerService', () => {
         })
     })
 })
+
+it('로그의 중첩된 인증 정보와 서명 URL을 가리고 오류 코드는 남긴다', () => {
+    const logger = createTestLogger('info')
+    const sink = spyConsoleTransport(logger)
+    try {
+        logger.error('Bearer originalToken', {
+            failure: {
+                password: 'rawPassword',
+                authorization: 'rawHeader',
+                code: 'UPLOAD',
+                endpoint: 'mongodb://user:passwd@db:27017',
+                url: '/storage?url=signed',
+                remote: 'https://bucket.example/file?signature=private'
+            }
+        })
+        expect(JSON.parse(sink.getOutput())).toMatchObject({
+            message: 'Bearer [REDACTED]',
+            failure: {
+                password: '[REDACTED]',
+                authorization: '[REDACTED]',
+                code: 'UPLOAD',
+                endpoint: 'mongodb://[REDACTED]@db:27017',
+                url: '/storage?[REDACTED]',
+                remote: 'https://bucket.example/file?[REDACTED]'
+            }
+        })
+    } finally {
+        logger.close()
+    }
+})

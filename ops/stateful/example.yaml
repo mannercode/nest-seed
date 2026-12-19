@@ -1,0 +1,17 @@
+appNamespace: nest-production
+restate:
+    clusterName: restate
+    storageClassName: fast-ssd
+    storageRequestBytes: 107374182400
+    snapshots:
+        destination: s3://example-restate-snapshots/prod
+        region: ap-northeast-2
+        credentialsSecret: snapshot-credentials
+nats:
+    config:
+        jetstream:
+            fileStore:
+                maxSize: 40Gi
+                pvc:
+                    storageClassName: fast-ssd
+                    size: 50Gi

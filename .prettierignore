@@ -3,3 +3,5 @@ pnpm-lock.yaml
 apps/web/tsconfig.json
 # devcontainers/ci 액션이 빌드 시 자동 생성하는 lock 파일이다.
 .devcontainer/devcontainer-lock.json
+
+ops/**/templates/**/*.yaml

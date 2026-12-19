@@ -1,0 +1,5 @@
+apiVersion: v2
+name: nest-data
+description: MongoDB replica set and user photo backup and restore drill
+kubeVersion: '>=1.33.0-0'
+version: 0.1.0

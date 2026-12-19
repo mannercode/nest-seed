@@ -1,0 +1,6 @@
+services:
+    ops-grafana:
+        environment:
+            OPS_ALERT_WEBHOOK_URL: ${OPS_ALERT_WEBHOOK_URL:?}
+        volumes:
+            - ./contact.yml:/etc/grafana/provisioning/alerting/contact.yml:ro

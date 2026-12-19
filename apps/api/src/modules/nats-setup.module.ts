@@ -5,10 +5,7 @@ import { AppConfigService, NATS_CONNECTION_NAME } from '#config'
 @Module({
     imports: [
         NatsModule.forRootAsync(
-            {
-                inject: [AppConfigService],
-                useFactory: (config: AppConfigService) => ({ servers: config.nats.servers })
-            },
+            { inject: [AppConfigService], useFactory: (config: AppConfigService) => config.nats },
             NATS_CONNECTION_NAME
         )
     ]

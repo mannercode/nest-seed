@@ -1,0 +1,5 @@
+apiVersion: v2
+name: nest-runtime
+version: 0.1.0
+type: application
+kubeVersion: '>=1.33.0-0'

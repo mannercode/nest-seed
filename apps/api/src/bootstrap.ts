@@ -1,20 +1,59 @@
 import { AppLoggerService, JsonUtil, RestateEndpoint } from '@mannercode/nest-common'
 import type { INestApplication } from '@nestjs/common'
+import { SSE_METADATA } from '@nestjs/common/constants'
 import { NestFactory } from '@nestjs/core'
+import { ExpressAdapter } from '@nestjs/platform-express'
 import compression from 'compression'
 import express from 'express'
 import { hostname } from 'node:os'
+import { ReplaySubject, takeUntil } from 'rxjs'
+import type { z } from 'zod'
 import { AppConfigService } from '#config'
 import { AppModule } from './app.module.js'
 
-export async function bootstrap(deploymentUri?: string) {
+class DrainingExpressAdapter extends ExpressAdapter {
+    private readonly pending = new Set<Promise<void>>()
+    private readonly closing = new ReplaySubject<void>(1)
+
+    trackRequests(app: INestApplication) {
+        app.use((_req: express.Request, res: express.Response, next: express.NextFunction) => {
+            const completed = Promise.withResolvers<void>()
+            this.pending.add(completed.promise)
+            res.once('close', () => {
+                this.pending.delete(completed.promise)
+                completed.resolve()
+            })
+            next()
+        })
+        app.useGlobalInterceptors({
+            intercept: (context, next) =>
+                Reflect.getMetadata(SSE_METADATA, context.getHandler())
+                    ? next.handle().pipe(takeUntil(this.closing))
+                    : next.handle()
+        })
+    }
+
+    override async beforeClose() {
+        // Nest가 DB 연결을 닫기 전에 새 요청을 차단하고 SSE 구독과 진행 중인 응답을 끝낸다.
+        super.beforeClose()
+        this.closing.next()
+        await Promise.all(this.pending)
+    }
+}
+
+export async function bootstrap(deployment?: z.infer<typeof AppConfigService.deploymentSchema>) {
     // Nest 시작 로그도 ECS 형식으로 표준 출력에 쓰기 위해 로거가 준비될 때까지 모아 둔다.
-    const app = await NestFactory.create(AppModule, { bufferLogs: true })
+    const adapter = new DrainingExpressAdapter()
+    const app = await NestFactory.create(AppModule, adapter, {
+        bufferLogs: true,
+        return503OnClosing: true
+    })
     await using setup = new AsyncDisposableStack()
     setup.defer(() => app.close())
     const { http } = app.get(AppConfigService)
     const logger = app.get(AppLoggerService)
     app.useLogger(logger)
+    adapter.trackRequests(app)
 
     // 테스트에서 어느 API 서버가 응답했는지 알 수 있도록 x-replica-id 헤더에 컨테이너의 호스트명을 넣는다.
     const replicaId = hostname()
@@ -26,7 +65,9 @@ export async function bootstrap(deploymentUri?: string) {
     configureHttpApp(app)
     app.enableShutdownHooks()
 
-    await initializeApi(app, deploymentUri)
+    if (deployment?.RESTATE_REGISTRATION !== 'external') {
+        await initializeApi(app, deployment?.RESTATE_DEPLOYMENT_URI)
+    }
     const server = await app.listen(http.port)
     // NGINX는 API 연결을 60초간 쓰지 않으면 닫는다. NGINX가 먼저 닫도록 Node의 대기 시간은 65초로 둔다.
     server.keepAliveTimeout = 65_000
@@ -34,6 +75,7 @@ export async function bootstrap(deploymentUri?: string) {
 
     logger.log('Application is running', { url: await app.getUrl() })
     setup.move()
+    return app
 }
 
 export function configureHttpApp(app: INestApplication): void {

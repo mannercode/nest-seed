@@ -90,6 +90,16 @@ describe('AppConfigService.schema', () => {
 })
 
 describe('AppConfigService.deploymentSchema', () => {
+    it('배포 도구가 등록하면 API에 워크플로 주소를 요구하지 않는다', () => {
+        const input = { RESTATE_REGISTRATION: 'external' }
+        expect(AppConfigService.deploymentSchema.parse(input)).toEqual(input)
+    })
+
+    it('등록 방식이 잘못되면 주소가 있어도 검증에 실패한다', () => {
+        const input = { RESTATE_REGISTRATION: 'typo', RESTATE_DEPLOYMENT_URI: 'http://worker:9080' }
+        expect(AppConfigService.deploymentSchema.safeParse(input).success).toBe(false)
+    })
+
     describe.each([
         { condition: '없으면', uri: undefined },
         { condition: 'HTTP 주소가 아니면', uri: 'ftp://worker:9080' }
@@ -126,5 +136,40 @@ describe('AppConfigService.log', () => {
         it('로그 서비스 이름으로 주입된 프로젝트 ID를 반환한다', () => {
             expect(config.log.serviceName).toBe('injected')
         })
+    })
+})
+
+describe('운영 인프라 연결 설정', () => {
+    it('공급자 인증을 지정하면 S3 정적 키 없이 연결 설정을 만든다', () => {
+        const config = new AppConfigService(
+            new ConfigService({
+                S3_CREDENTIALS: 'provider',
+                S3_BUCKET: 'photo',
+                S3_ENDPOINT: 'https://storage.example.com',
+                S3_FORCE_PATH_STYLE: false,
+                S3_REGION: 'region'
+            }),
+            'test'
+        )
+        expect(config.s3.credentials).toBeUndefined()
+    })
+    it('보안 연결을 지정하면 Redis와 NATS에서 TLS와 서버별 인증을 사용한다', () => {
+        const values = AppConfigService.schema.parse({
+            ...process.env,
+            REDIS_TLS: 'true',
+            REDIS_PASSWORD: 'redis-password',
+            REDIS_USERNAME: 'seed',
+            NATS_TLS: 'true',
+            NATS_TOKEN: 'nats-token',
+            NATS_STREAM_REPLICAS: '3'
+        })
+        const config = new AppConfigService(new ConfigService(values), 'test')
+        expect(config.redis.security).toEqual({
+            tls: {},
+            username: 'seed',
+            password: 'redis-password'
+        })
+        expect(config.nats).toMatchObject({ tls: {}, token: 'nats-token' })
+        expect(config.streamReplicas).toBe(3)
     })
 })

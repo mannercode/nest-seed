@@ -12,14 +12,15 @@
         "dev": "pnpm -F './apps/*' dev:server",
         "apps:up": "pnpm -F './apps/*' app:up",
         "apps:down": "pnpm -F './apps/*' app:down",
-        "test": "pnpm run -rs test",
+        "test": "node --test ops/release/*.test.mjs && pnpm run -rs test",
         "prelint": "pnpm -F './libs/**' -F './apps/libs/*' build",
         "lint": "run-p lint:**",
         "lint:workspaces": "pnpm -r lint",
         "lint:format": "prettier -c .",
         "lint:code": "oxlint .",
         "lint:md": "docker run --rm -v \"${WORKSPACE_ROOT:?}:/workspace\" lycheeverse/lychee --offline --include-fragments --hidden --extensions=md /workspace",
-        "lint:shell": "set -o pipefail && git ls-files -z -- '*.sh' '.husky/*' | xargs -0 bash -c 'shfmt -d -- \"$@\" && shellcheck -S warning -ax -- \"$@\"' --"
+        "lint:shell": "set -o pipefail && git ls-files -z -- '*.sh' '.husky/*' | xargs -0 bash -c 'shfmt -d -- \"$@\" && shellcheck -S warning -ax -- \"$@\"' --",
+        "test:ops": "bash ops/verify.sh"
     },
     "devDependencies": {
         "@aws-sdk/client-s3": "3.1191.0",
