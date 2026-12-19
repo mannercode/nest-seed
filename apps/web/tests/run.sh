@@ -54,7 +54,7 @@ else
     "${run[@]}" e2e "$@" || status=$?
     if [[ -n ${WEB_COVERAGE_DIR-} ]]; then
         if ! docker compose cp "web:$WEB_SERVER_COVERAGE_PATH" "$WEB_COVERAGE_DIR/server.json" ||
-            ! node instrumentation/report.cjs; then
+            ! node instrumentation/report.cjs "$@"; then
             if [[ $status == 0 ]]; then status=1; fi
         fi
         rm -r "$WEB_COVERAGE_DIR"

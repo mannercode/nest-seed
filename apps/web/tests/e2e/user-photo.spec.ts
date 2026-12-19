@@ -11,12 +11,28 @@ import { GET as downloadPhoto } from '@/app/storage/route'
 import { photoUrl } from '@/lib/photos'
 
 const storage = new URL(S3_ENDPOINT)
-const storagePhotoUrl = (bucket: string) => `${storage.href.replace(/\/$/, '')}/${bucket}/photo.png`
+const basePath = storage.pathname.replace(/\/$/, '')
+const storagePhotoUrl = (bucket: string) => `${storage.origin}${basePath}/${bucket}/photo.png`
+const bucketHostPhotoUrl = (bucket: string) =>
+    `${storage.protocol}//${bucket}.${storage.host}${basePath}/photo.png`
 const storedPhoto = storagePhotoUrl(S3_BUCKET)
 
-test.describe('사진 다운로드를 취소하면', () => {
+for (const [name, value] of Object.entries({ S3_ENDPOINT, S3_BUCKET })) {
+    test(`사진 프록시에 ${name} 설정이 없으면 해당 설정이 필요하다는 예외를 던진다`, async () => {
+        const request = new NextRequest(new URL(photoUrl(storedPhoto), WEB_BASE_URL))
+        delete process.env[name]
+        try {
+            await expect(downloadPhoto(request)).rejects.toThrow(`${name} is required`)
+        } finally {
+            process.env[name] = value
+        }
+    })
+}
+
+test.describe('버킷 이름이 호스트명에 있는 사진 주소로 다운로드하면', () => {
     test.afterEach(() => mock.restoreAll())
-    test('저장소 요청도 중단된다', async () => {
+    test('주소와 쿼리를 그대로 전달하고 다운로드를 취소하면 저장소 요청도 중단한다', async () => {
+        const target = bucketHostPhotoUrl(S3_BUCKET) + '?X-Amz-Credential=test%2Fregion'
         const fetchStorage = globalThis.fetch
         const cancelled: string[] = []
         mock.method(globalThis, 'fetch', (url: URL, options: RequestInit) => {
@@ -24,23 +40,29 @@ test.describe('사진 다운로드를 취소하면', () => {
             return fetchStorage(url, options)
         })
         const controller = new AbortController()
-        const request = new NextRequest(new URL(photoUrl(storedPhoto), WEB_BASE_URL), {
+        const request = new NextRequest(new URL(photoUrl(target), WEB_BASE_URL), {
             signal: controller.signal
         })
         const download = downloadPhoto(request)
         controller.abort()
         await expect(download).rejects.toMatchObject({ name: 'AbortError' })
-        expect(cancelled).toContain(storedPhoto)
+        expect(cancelled).toContain(target)
     })
 })
 
 const otherStorage = new URL(storedPhoto)
 otherStorage.hostname = 'other-storage.example'
 const otherBucket = S3_BUCKET + '-other'
+const unsupportedProtocol = new URL(storedPhoto)
+unsupportedProtocol.protocol = 'ftp:'
+const withCredentials = new URL(storedPhoto)
+withCredentials.username = 'user'
 for (const [condition, target] of [
     ['다른 저장소', otherStorage.href],
     ['경로에 있는 다른 버킷', storagePhotoUrl(otherBucket)],
-    ['호스트명에 있는 다른 버킷', `${storage.protocol}//${otherBucket}.${storage.host}/photo.png`]
+    ['호스트명에 있는 다른 버킷', bucketHostPhotoUrl(otherBucket)],
+    ['지원하지 않는 FTP 주소', unsupportedProtocol.href],
+    ['사용자 이름이 포함된 주소', withCredentials.href]
 ] as const) {
     test.describe(`사진 주소의 대상이 ${condition}이면`, () => {
         test('사진 프록시가 400을 반환한다', async ({ request }) => {

@@ -58,7 +58,7 @@ pnpm lint && pnpm test
 | `pnpm -C libs/testing test`    | 테스트 도구 라이브러리                             |
 | `pnpm -C apps/web test`        | [브라우저와 웹 서버](apps/web/README.md#웹-테스트) |
 
-API와 common은 구문·분기·함수·줄 커버리지가 모두 100%여야 통과한다.
+API와 common, 웹의 전체 테스트는 구문·분기·함수·줄 커버리지가 모두 100%여야 통과한다.
 
 [웹 몽키 테스트](apps/web/README.md#몽키-테스트)는 `pnpm test`와 별도로 실행한다.
 

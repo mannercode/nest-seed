@@ -28,7 +28,9 @@
 
 [실행 전 주의사항](../../README.md#검사)을 확인하고 Dev Container의 저장소 루트에서 실행한다.
 
-일반 E2E 실행에서는 Istanbul이 브라우저와 Next.js 서버, Playwright에서 직접 호출한 라우트의 실행 기록을 `src/`의 원본 TS·TSX 파일별로 합산한다. 정적 페이지를 빌드할 때만 실행된 코드는 0%로 표시된다.
+일반 E2E 실행에서는 브라우저와 Next.js 서버, Playwright에서 직접 실행한 코드의 커버리지를 `src/`의 원본 TS·TSX 파일별로 합산한다. 빌드 중에만 실행된 코드는 집계하지 않는다.
+
+인자 없이 실행하면 [전체 커버리지 기준](../../README.md#검사)을 검사한다. 파일명이나 `--grep` 등 Playwright 인자를 지정하면 결과만 보고한다.
 
 `tests/e2e/`에서 테스트를 작성할 때는 [커버리지를 수집하는 `test`](tests/instrumentation/test.ts)를 가져온다. 일반 앱 빌드와 몽키 테스트, Playwright UI에서는 커버리지를 수집하지 않는다.
 

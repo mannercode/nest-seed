@@ -22,3 +22,17 @@ const reportDir = '_output/coverage'
 rmSync(reportDir, { recursive: true, force: true })
 const context = createContext({ dir: reportDir, coverageMap })
 for (const reporter of ['lcov', 'text-summary']) create(reporter).execute(context)
+
+// 파일이나 필터를 지정한 부분 실행은 실행하지 않은 코드도 보고서에 포함된다.
+if (process.argv.length === 2) {
+    for (const filePath of coverageMap.files()) {
+        const summary = coverageMap.fileCoverageFor(filePath).toSummary()
+        for (const metric of ['statements', 'branches', 'functions', 'lines']) {
+            const { total, covered } = summary[metric]
+            if (covered !== total) {
+                console.error(`${filePath} ${metric} ${covered}/${total} (100% 필요)`)
+                process.exitCode = 1
+            }
+        }
+    }
+}

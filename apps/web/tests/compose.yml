@@ -24,6 +24,8 @@ services:
         volumes: ['${WORKSPACE_ROOT:?}:${WORKSPACE_ROOT:?}']
         environment:
             API_BASE_URL: http://api:${API_PORT:?}
+            # 기본 설정으로 실행하는 웹 서버와 달리 직접 호출한 라우트는 프록시 헤더를 신뢰한다.
+            BFF_TRUST_PROXY_HEADERS: 'true'
             WEB_BASE_URL: http://web.localhost:${WEB_PORT:?}
             S3_ENDPOINT: ${S3_ENDPOINT:?}
             S3_BUCKET: ${S3_BUCKET:?}

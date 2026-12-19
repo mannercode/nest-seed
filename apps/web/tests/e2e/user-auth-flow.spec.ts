@@ -3,15 +3,19 @@ import {
     type APIRequestContext,
     type BrowserContext,
     type Page,
+    type Route,
     type Response as BrowserResponse
 } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { mock } from 'node:test'
 import { NextRequest } from 'next/server.js'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 
 import { test } from '../instrumentation/test'
 import { API_BASE_URL, WEB_BASE_URL } from '../playwright.config'
-import { GET } from '@/app/api/[...path]/route'
+import RootLayout from '@/app/layout'
+import { GET, POST } from '@/app/api/[...path]/route'
 
 const PASSWORD = 'DevPassword1234!'
 const ACCESS_COOKIE = 'nest-seed-user-access'
@@ -19,6 +23,11 @@ const REFRESH_COOKIE = 'nest-seed-user-refresh'
 
 function userEmail() {
     return `e2e-user-${randomUUID()}@example.com`
+}
+
+async function fillCredentials(page: Page, email: string, password: string) {
+    await page.getByLabel('이메일').fill(email)
+    await page.getByLabel('비밀번호').fill(password)
 }
 
 async function sendJsonFromBrowser(
@@ -94,6 +103,114 @@ function requestMe(cookie: string) {
     return GET(request, { params: Promise.resolve({ path: ['users', 'me'] }) })
 }
 
+// fetch는 취소 사유를 그대로 전달하므로 문자열로 취소하면 Error 객체가 없는 경로를 거친다.
+async function cancelRequest(page: Page, path: string) {
+    await page.addInitScript((path) => {
+        const send = window.fetch
+        window.fetch = (input, init) =>
+            input === path
+                ? send(input, { ...init, signal: AbortSignal.abort('cancelled') })
+                : send(input, init)
+    }, path)
+}
+
+test('서버에서 렌더링한 문서는 한국어로 설정되고 본문에 페이지를 포함한다', async ({ page }) => {
+    const children = createElement('main', null, '내 정보')
+    await page.setContent(renderToStaticMarkup(createElement(RootLayout, { children })))
+    await expect(page.locator('html')).toHaveAttribute('lang', 'ko')
+    await expect(page.getByRole('main')).toHaveText('내 정보')
+})
+
+for (const [path, action, endpoint] of [
+    ['/signup', '회원가입', '/api/users'],
+    ['/login', '로그인', '/api/users/login']
+] as const) {
+    test(`${action} 화면은 14자와 129자 비밀번호를 그대로 두고 유효하지 않은 값으로 판정한다`, async ({
+        page
+    }) => {
+        await page.goto(path)
+        const input = page.getByLabel('비밀번호')
+        for (const length of [14, 129]) {
+            const password = '🌱'.repeat(length)
+            await input.fill(password)
+            await expect(input).toHaveValue(password)
+            expect(await input.evaluate((element) => element.matches(':invalid'))).toBe(true)
+        }
+    })
+
+    test(`${action} 요청이 취소되면 오류를 표시하고 다시 제출할 수 있다`, async ({ page }) => {
+        await cancelRequest(page, endpoint)
+        await page.goto(path)
+        if (path === '/signup') await page.getByLabel('이름').fill('Seed Tester')
+        await fillCredentials(page, userEmail(), PASSWORD)
+        const submit = page.getByRole('button', { name: action })
+        await submit.click()
+        await expect(page.getByRole('main').getByRole('alert')).toHaveText(action + ' 실패')
+        await expect(submit).toBeEnabled()
+    })
+}
+
+for (const cancelled of [false, true]) {
+    const failure = cancelled ? '취소되면' : '실패하면'
+    const message = '잠시 후 다시 시도하세요.'
+    async function failRequest(page: Page, path: string) {
+        if (cancelled) return cancelRequest(page, path)
+        await page.route(path, (route) =>
+            route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', message } })
+        )
+    }
+
+    test(`홈 조회가 ${failure} 오류와 로그인 링크를 표시한다`, async ({ page }) => {
+        await failRequest(page, '/api/views/web/home')
+        await page.goto('/')
+        await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+            cancelled ? '내 정보를 불러올 수 없습니다.' : message
+        )
+        await expect(page.getByRole('link', { name: '로그인' })).toBeVisible()
+    })
+
+    test(`로그아웃이 ${failure} 개인정보를 숨기고 오류를 표시한다`, async ({ page, request }) => {
+        const email = await loginByHttp(page, request, '/api/users/login')
+        await failRequest(page, '/api/users/logout')
+        await page.goto('/')
+        await expect(page.getByText(email)).toBeVisible()
+        await page.getByRole('button', { name: '로그아웃' }).click()
+        await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+            cancelled ? '로그아웃에 실패했습니다.' : message
+        )
+        await expect(page.getByText(email)).toHaveCount(0)
+    })
+}
+
+test('홈을 떠난 뒤 이전 조회가 성공해도 다시 연 홈에서 받은 401을 덮어쓰지 않는다', async ({
+    page
+}) => {
+    const path = '/api/views/web/home'
+    const first = Promise.withResolvers<Route>()
+    await page.route(path, (route) => first.resolve(route), { times: 1 })
+    await page.route('/api/users/login', (route) => route.fulfill({ status: 204 }))
+    await page.goto('/login')
+    await fillCredentials(page, userEmail(), PASSWORD)
+    await page.getByRole('button', { name: '로그인' }).click()
+    const pending = await first.promise
+    await expect(page.getByText('불러오는 중…')).toBeVisible()
+    await page.goBack()
+    await expect(page.getByRole('heading', { name: '로그인' })).toBeVisible()
+    const [anonymous] = await Promise.all([page.waitForResponse(path), page.goForward()])
+    expect(anonymous.status()).toBe(401)
+    const login = page.getByRole('link', { name: '로그인' })
+    await expect(login).toBeVisible()
+    const [late] = await Promise.all([
+        page.waitForResponse(path),
+        pending.fulfill({ json: { user: { name: '이전 사용자' }, photoUrl: null } })
+    ])
+    expect(late.status()).toBe(200)
+    await late.finished()
+    await expect(login).toBeVisible()
+    await expect(page.getByText('이전 사용자')).toHaveCount(0)
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0)
+})
+
 test('사진 없이 가입하고 앞뒤 공백을 포함한 128자 비밀번호로 로그인하면 홈에 본인 정보를 표시한다', async ({
     page,
     context
@@ -112,8 +229,7 @@ test('사진 없이 가입하고 앞뒤 공백을 포함한 128자 비밀번호�
 
     await page.goto('/signup')
     await page.getByLabel('이름').fill(name)
-    await page.getByLabel('이메일').fill(email)
-    await page.getByLabel('비밀번호').fill(password)
+    await fillCredentials(page, email, password)
     await page.getByLabel('생년월일').fill(birthDate)
     await Promise.all([
         waitForSubmit('/api/users', 201),
@@ -121,8 +237,7 @@ test('사진 없이 가입하고 앞뒤 공백을 포함한 128자 비밀번호�
     ])
     await expect(page).toHaveURL('/login')
 
-    await page.getByLabel('이메일').fill(email)
-    await page.getByLabel('비밀번호').fill(password)
+    await fillCredentials(page, email, password)
     const [login, home] = await Promise.all([
         waitForSubmit('/api/users/login', 204),
         page.waitForResponse('/api/views/web/home'),
@@ -143,24 +258,6 @@ test('사진 없이 가입하고 앞뒤 공백을 포함한 128자 비밀번호�
     await expect(page.getByText('등록한 사진이 없습니다.')).toBeVisible()
 })
 
-for (const [name, pathname] of [
-    ['가입', '/signup'],
-    ['로그인', '/login']
-] as const) {
-    test(`${name} 화면은 14자와 129자 비밀번호를 그대로 두고 유효하지 않은 값으로 판정한다`, async ({
-        page
-    }) => {
-        await page.goto(pathname)
-        const input = page.getByLabel('비밀번호')
-        for (const length of [14, 129]) {
-            const password = '🌱'.repeat(length)
-            await input.fill(password)
-            await expect(input).toHaveValue(password)
-            expect(await input.evaluate((element) => element.matches(':invalid'))).toBe(true)
-        }
-    })
-}
-
 for (const { condition, status, body } of [
     { condition: '빈 HTTP 200', status: 200, body: '' },
     { condition: 'HTML 본문이 있는 HTTP 503', status: 503, body: '<h1>Unavailable</h1>' }
@@ -172,8 +269,7 @@ for (const { condition, status, body } of [
             route.fulfill({ status, contentType: 'text/html', body })
         )
         await page.goto('/login')
-        await page.getByLabel('이메일').fill('login@example.com')
-        await page.getByLabel('비밀번호').fill(PASSWORD)
+        await fillCredentials(page, 'login@example.com', PASSWORD)
         await page.getByRole('button', { name: '로그인' }).click()
         await expect(page.getByRole('main').getByRole('alert')).toContainText(String(status))
         await expect(page).toHaveURL('/login')
@@ -279,6 +375,41 @@ test.describe('로그인 후', () => {
         await expectSignedOut(context)
         expect((await page.goto('/api/users/me'))?.status()).toBe(401)
         expect((await refreshSession(api)).status()).toBe(401)
+    })
+
+    test('갱신 후 본인 조회가 실패해도 새 쿠키를 보내고 1초 동안만 갱신 결과를 재사용한다', async () => {
+        const cookie = REFRESH_COOKIE + '=' + refreshToken
+        const fetchApi = globalThis.fetch
+        const upstream = mock.method(globalThis, 'fetch', (url: URL, init: RequestInit) => {
+            if (url.pathname === '/users/me' && new Headers(init.headers).has('authorization'))
+                throw new TypeError('User service unavailable')
+            return fetchApi(url, init)
+        })
+        mock.timers.enable({ apis: ['setTimeout'] })
+        try {
+            const failed = await requestMe(cookie)
+            expect(failed.status).toBe(502)
+            expect(await failed.json()).toEqual({ message: 'Upstream service unavailable' })
+            upstream.mock.restore()
+
+            mock.timers.tick(999)
+            const reused = await requestMe(cookie)
+            expect(reused.status).toBe(200)
+            expect(await reused.json()).toMatchObject({ email })
+            for (const name of [ACCESS_COOKIE, REFRESH_COOKIE]) {
+                const issued = failed.cookies.get(name)?.value
+                expect(issued).toMatch(/\S/)
+                expect(reused.cookies.get(name)?.value).toBe(issued)
+            }
+
+            mock.timers.tick(1)
+            const expired = await requestMe(cookie)
+            expect(expired.status).toBe(409)
+            expect(expired.headers.has('set-cookie')).toBe(false)
+        } finally {
+            mock.timers.reset()
+            mock.restoreAll()
+        }
     })
 
     test.describe('액세스 쿠키의 토큰이 유효하지 않으면', () => {
@@ -420,5 +551,131 @@ test.describe('로그인 후', () => {
             expect(await response?.json()).toEqual({ code, message })
             expect(await response?.headerValue('set-cookie')).toBeNull()
         })
+    })
+})
+
+test.describe('API 프록시', () => {
+    test.afterEach(() => {
+        mock.restoreAll()
+        process.env.API_BASE_URL = API_BASE_URL
+    })
+
+    function postUser(operation: 'login' | 'logout', headers: HeadersInit = {}, body?: BodyInit) {
+        const path = ['users', operation]
+        const url = new URL('/api/' + path.join('/'), WEB_BASE_URL)
+        const request = new NextRequest(url, { method: 'POST', headers, body })
+        return POST(request, { params: Promise.resolve({ path }) })
+    }
+
+    test('요청 출처를 확인할 수 없거나 다른 출처이면 403을 반환한다', async () => {
+        const { origin, host } = new URL(WEB_BASE_URL)
+        const invalidOrigins: HeadersInit[] = [
+            { origin },
+            { host, origin: 'invalid' },
+            { host, origin: 'http://other.example' }
+        ]
+        for (const headers of invalidOrigins) {
+            const response = await postUser('login', headers)
+            expect(response.status).toBe(403)
+            expect(await response.json()).toEqual({ message: 'Invalid request origin' })
+        }
+    })
+
+    test('신뢰하는 프록시가 보낸 마지막 주소가 유효할 때만 API로 전달한다', async () => {
+        const base = new URL('/v1/', API_BASE_URL)
+        process.env.API_BASE_URL = base.href
+        mock.method(globalThis, 'fetch', async (url: URL, { headers }: RequestInit) =>
+            Response.json(
+                { url: url.href, ip: new Headers(headers).get('x-forwarded-for') },
+                { status: 400 }
+            )
+        )
+        for (const [headers, ip] of [
+            [{ 'x-forwarded-for': '192.0.2.1, 192.0.2.2' }, '192.0.2.2'],
+            [{ 'x-forwarded-for': 'invalid', 'x-real-ip': '192.0.2.1' }, null],
+            [{ 'x-real-ip': '2001:db8::1' }, '2001:db8::1'],
+            [{ 'x-real-ip': 'invalid' }, null]
+        ] as const) {
+            const response = await postUser('login', headers, '')
+            expect(response.status).toBe(400)
+            expect(await response.json()).toEqual({ url: new URL('users/login', base).href, ip })
+        }
+    })
+
+    test('선언한 크기나 실제 본문이 1 MiB를 넘으면 전송 취소가 실패해도 413을 반환한다', async () => {
+        const limit = 1024 * 1024
+        const declared = await postUser('login', { 'content-length': String(limit + 1) })
+        const body = new ReadableStream({
+            start(controller) {
+                controller.enqueue(new Uint8Array(limit))
+                controller.enqueue(new Uint8Array(1))
+            },
+            cancel() {
+                throw new Error('Upload cancellation failed')
+            }
+        })
+        const streamed = await postUser('login', {}, body)
+        for (const response of [declared, streamed]) {
+            expect(response.status).toBe(413)
+            expect(await response.json()).toMatchObject({ code: 'ERR_BFF_PAYLOAD_TOO_LARGE' })
+        }
+    })
+
+    test('요청 본문을 읽지 못하면 원래 오류를 던진다', async () => {
+        const failure = new Error('Upload interrupted')
+        const body = new ReadableStream({ start: (controller) => controller.error(failure) })
+        await expect(postUser('login', {}, body)).rejects.toBe(failure)
+    })
+
+    test('API 주소가 없으면 조회 시 502를 반환하고 로그아웃 시 인증 쿠키를 지운다', async () => {
+        delete process.env.API_BASE_URL
+        expect((await requestMe('')).status).toBe(502)
+        for (const [cookie, status] of [
+            [REFRESH_COOKIE + '=expired', 502],
+            [ACCESS_COOKIE + '=old', 204]
+        ] as const) {
+            const response = await postUser('logout', { cookie })
+            expect(response.status).toBe(status)
+            for (const name of [ACCESS_COOKIE, REFRESH_COOKIE]) {
+                expect(response.cookies.get(name)).toMatchObject({
+                    value: '',
+                    expires: new Date(0)
+                })
+            }
+        }
+    })
+
+    test('로그인 응답의 JSON이나 토큰이 잘못되면 쿠키를 발급하지 않고 502를 반환한다', async () => {
+        const upstream = mock.method(globalThis, 'fetch')
+        const token = (payload: object) =>
+            `header.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.signature`
+        const accessToken = token({ exp: 2_000_000_000 })
+        for (const invalid of [
+            new Response('invalid JSON'),
+            Response.json({ accessToken, refreshToken: 'invalid' }),
+            Response.json({ accessToken, refreshToken: token({}) })
+        ]) {
+            upstream.mock.mockImplementationOnce(async () => invalid)
+            const response = await postUser('login')
+            expect(response.status).toBe(502)
+            expect(await response.json()).toEqual({ message: 'Invalid authentication response' })
+            expect(response.headers.has('set-cookie')).toBe(false)
+        }
+    })
+
+    test('갱신 응답에 토큰이나 충돌 정보가 빠지면 502를 반환하고 쿠키를 유지한다', async () => {
+        const upstream = mock.method(globalThis, 'fetch')
+        const conflict = Response.json({ code: 'conflict' }, { status: 409 })
+        for (const invalid of [Response.json({}), conflict]) {
+            const body = new ReadableStream({
+                start: (controller) => controller.error(new Error('Connection closed'))
+            })
+            upstream.mock.mockImplementation(async () => invalid)
+            upstream.mock.mockImplementationOnce(async () => new Response(body, { status: 401 }))
+            const response = await requestMe(REFRESH_COOKIE + '=expired')
+            expect(response.status).toBe(502)
+            expect(await response.json()).toEqual({ message: 'Authentication service unavailable' })
+            expect(response.headers.has('set-cookie')).toBe(false)
+        }
     })
 })
