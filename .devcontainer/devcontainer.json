@@ -8,38 +8,37 @@
         },
         "ghcr.io/devcontainers/features/github-cli": {}
     },
-    "initializeCommand": {
-        "project-network": "network='${localEnv:USER}-${localWorkspaceFolderBasename}'; docker network inspect \"$network\" >/dev/null 2>&1 || docker network create \"$network\"",
-        "codex": "mkdir -p '${localEnv:HOME}/.codex/${localWorkspaceFolderBasename}' '${localEnv:HOME}/.codex/skills'",
-        "github": "mkdir -p ${localEnv:HOME}/.config/gh"
-    },
+    "initializeCommand": ["bash", ".devcontainer/initialize.sh", "${localWorkspaceFolderBasename}"],
     "runArgs": [
+        "--env-file",
+        "${localWorkspaceFolder}/_output/testcontainers.env",
         "--env-file",
         "${localWorkspaceFolder}/apps/api/infra/.env.infra",
         "--env-file",
         "${localWorkspaceFolder}/apps/api/.env.api",
         "--env-file",
         "${localWorkspaceFolder}/apps/web/.env.web",
-        "--name=${localEnv:USER}-${localWorkspaceFolderBasename}",
-        "--network=${localEnv:USER}-${localWorkspaceFolderBasename}"
+        "--name=${localWorkspaceFolderBasename}",
+        "--network=${localWorkspaceFolderBasename}"
     ],
     "containerEnv": {
         "WORKSPACE_ROOT": "${containerWorkspaceFolder}",
-        "COMPOSE_PROJ_NAME": "${localEnv:USER}-${localWorkspaceFolderBasename}"
+        "COMPOSE_PROJ_NAME": "${localWorkspaceFolderBasename}"
     },
-    "remoteUser": "node",
+    "remoteUser": "${localEnv:DEVCONTAINER_USER:root}",
     "forwardPorts": [9323],
     "portsAttributes": { "9323": { "label": "Playwright UI", "requireLocalPort": true } },
     "workspaceMount": "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
     "workspaceFolder": "${localWorkspaceFolder}",
     "mounts": [
-        "source=${localEnv:HOME}/.codex/${localWorkspaceFolderBasename},target=/home/node/.codex,type=bind",
-        "source=${localEnv:HOME}/.codex,target=/home/node/.codex-shared,type=bind",
-        "source=${localEnv:HOME}/.config/gh,target=/home/node/.config/gh,type=bind"
+        "source=${localEnv:XDG_RUNTIME_DIR}/docker.sock,target=/var/run/docker-host.sock,type=bind",
+        "source=${localEnv:HOME}/.codex/${localWorkspaceFolderBasename},target=${localEnv:DEVCONTAINER_HOME:/root}/.codex,type=bind",
+        "source=${localEnv:HOME}/.codex,target=${localEnv:DEVCONTAINER_HOME:/root}/.codex-shared,type=bind",
+        "source=${localEnv:HOME}/.config/gh,target=${localEnv:DEVCONTAINER_HOME:/root}/.config/gh,type=bind"
     ],
     "postCreateCommand": {
-        "codex-install": "CODEX_HOME=/home/node/.local/share/codex CODEX_NON_INTERACTIVE=1 bash -o pipefail -c 'curl -fsSL https://chatgpt.com/codex/install.sh | sh'",
-        "codex-config": "ln -sfn /home/node/.codex-shared/config.toml /home/node/.codex-shared/auth.json /home/node/.codex-shared/skills /home/node/.codex/"
+        "codex-install": "CODEX_HOME=$HOME/.local/share/codex CODEX_NON_INTERACTIVE=1 bash -o pipefail -c 'curl -fsSL https://chatgpt.com/codex/install.sh | sh'",
+        "codex-config": "ln -sfn ~/.codex-shared/config.toml ~/.codex-shared/auth.json ~/.codex-shared/skills ~/.codex/"
     },
     "postStartCommand": {
         "api-infra": "pnpm -C apps/api compose:clean && pnpm -C apps/api infra:up"

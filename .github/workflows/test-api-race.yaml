@@ -31,9 +31,8 @@ jobs:
                   echo "$!" > "${RUNNER_TEMP}/api-race-disks.pid"
             - name: Run in devcontainer
               id: race
-              uses: devcontainers/ci@v0.3.1900000450
+              uses: ./.github/actions/devcontainer
               with:
-                  push: never
                   runCmd: |
                       set -e
                       for ((run = 1; run <= 25; run++)); do

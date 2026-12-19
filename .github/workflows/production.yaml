@@ -23,9 +23,8 @@ jobs:
         steps:
             - uses: actions/checkout@v7.0.1
             - if: inputs.action == 'deploy'
-              uses: devcontainers/ci@v0.3.1900000450
+              uses: ./.github/actions/devcontainer
               with:
-                  push: never
                   runCmd: pnpm lint && pnpm test
             - if: inputs.action != 'deploy'
               shell: bash

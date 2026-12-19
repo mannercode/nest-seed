@@ -94,9 +94,8 @@ jobs:
         steps:
             - uses: actions/checkout@v7.0.1
             - name: Run in devcontainer
-              uses: devcontainers/ci@v0.3.1900000450
+              uses: ./.github/actions/devcontainer
               with:
-                  push: never
                   runCmd: |
                       set -e
                       ${{ matrix.setup }}

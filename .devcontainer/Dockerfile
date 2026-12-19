@@ -11,7 +11,7 @@ RUN set -eu; apt-get update; DEBIAN_FRONTEND=noninteractive \
 RUN --mount=type=bind,source=package.json,target=/package.json \
     npm install -g "$(node -p 'require("/package.json").packageManager')"
 
-RUN cat >> /home/node/.bashrc <<'BASHRC'
+RUN tee -a /root/.bashrc /home/node/.bashrc >/dev/null <<'BASHRC'
 export PATH="$HOME/.local/bin:$PATH"
 export GCC_COLORS='error=01;31:warning=01;35:note=01;36:caret=01;32:locus=01:quote=01'
 case "$TERM" in

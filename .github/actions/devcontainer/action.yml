@@ -1,0 +1,17 @@
+name: Run in Dev Container
+description: GitHub 호스팅 러너의 시스템 Docker에서 검사 명령을 실행한다.
+inputs:
+    runCmd:
+        description: Dev Container에서 실행할 명령
+        required: true
+runs:
+    using: composite
+    steps:
+        - uses: devcontainers/ci@v0.3.1900000450
+          env:
+              XDG_RUNTIME_DIR: /var/run
+              DEVCONTAINER_USER: node
+              DEVCONTAINER_HOME: /home/node
+          with:
+              push: never
+              runCmd: ${{ inputs.runCmd }}

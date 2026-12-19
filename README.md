@@ -6,11 +6,13 @@ NestJS API와 Next.js 웹 앱을 위한 템플릿이다. 사진을 첨부하는 
 
 > **[Dev Container](.devcontainer/devcontainer.json)를 시작할 때마다 이 프로젝트의 개발 데이터가 초기화된다.**
 >
-> 같은 Docker 호스트에서 같은 계정으로 여러 번 복제할 때는 폴더 이름을 다르게 지정한다. 상위 경로가 달라도 이름이 같으면 다른 복사본의 데이터까지 초기화될 수 있다.
+> 같은 Docker 데몬에서 여러 복사본을 쓸 때는 폴더 이름을 다르게 지정한다. 상위 경로가 달라도 폴더 이름이 같으면 다른 복사본의 데이터까지 초기화될 수 있다.
 >
 > 컨테이너는 Docker 호스트의 Codex(`~/.codex`)와 GitHub CLI(`~/.config/gh`) 인증 정보에 접근할 수 있다.
 
-VS Code의 Remote SSH로 Docker 호스트에 접속해 저장소를 열고 `Reopen in Container`를 실행한다. 컨테이너가 준비되면 저장소 루트에서 `pnpm dev`로 API와 웹을 시작한다.
+VS Code의 Remote SSH로 Linux 호스트에 접속한다. [루트리스 Docker](https://docs.docker.com/engine/security/rootless/)를 설치하고 `docker context use rootless`로 사용자 소켓(`$XDG_RUNTIME_DIR/docker.sock`)을 선택한다. Dev Container의 `root`는 호스트의 로그인 계정에 매핑된다.
+
+저장소를 열고 `Reopen in Container`를 실행한다. 컨테이너가 준비되면 저장소 루트에서 `pnpm dev`로 API와 웹을 시작한다.
 
 - **API** — 다른 터미널에서 `curl -ifsS "http://localhost:${API_PORT:?}/health"`로 HTTP 200과 `"status":"ok"`를 확인한다.
 - **웹** — `echo "$WEB_PORT"`로 포트 번호를 확인한다. VS Code 포트 패널에서 해당 포트를 전달한 뒤 브라우저로 연다.
@@ -55,7 +57,9 @@ API, 웹, `nest-common`, `utils`의 전체 테스트는 구문·분기·함수·
 
 `COMPOSE_PROJECT_NAME`은 Compose 파일의 프로젝트 이름을 덮어쓰므로 설정하지 않는다.
 
-Dev Container는 다음 파일을 `--env-file`로 읽는다. 컨테이너 안의 모든 프로세스가 개발용 인증 키를 포함한 환경 변수를 읽을 수 있다.
+Dev Container는 생성할 때 Testcontainers에 Docker 소켓 경로와 호스트 IPv4 주소를 전달한다. 호스트 IP가 바뀌면 컨테이너를 다시 빌드한다.
+
+다음 파일은 `--env-file`로 읽는다. 컨테이너 안의 모든 프로세스가 개발용 인증 키를 포함한 환경 변수를 읽을 수 있다.
 
 - [`.env.infra`](apps/api/infra/.env.infra) — 인프라 주소·포트와 이미지 버전, [사진 프록시의 S3 설정](apps/web/README.md#사진-프록시)
 - [`.env.api`](apps/api/.env.api) — [웹에서도 쓰는 `API_PORT`](apps/web/.env), 인증과 로그 설정
