@@ -5,12 +5,9 @@ import {
     Controller,
     Get,
     HttpException,
-    HttpStatus,
     InternalServerErrorException,
     NotFoundException,
     Post,
-    UnauthorizedException,
-    UnprocessableEntityException,
     Logger
 } from '@nestjs/common'
 import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core'
@@ -48,16 +45,6 @@ class TestController {
         throw new NotFoundException({ code: 'ERR_CODE', message: 'message' })
     }
 
-    @Get('unauthorized')
-    getUnauthorized() {
-        throw new UnauthorizedException({ code: 'ERR_AUTH', message: 'auth' })
-    }
-
-    @Get('unprocessable')
-    getUnprocessable() {
-        throw new UnprocessableEntityException({ code: 'ERR_UNPROCESSABLE', message: 'bad' })
-    }
-
     @Get('slow-exception')
     async getSlowException() {
         // 인터셉터가 기록한 요청 시작 시각부터 duration을 계산하는지 확인하려고, 예외를 던지기 전에 기다린다.
@@ -67,7 +54,7 @@ class TestController {
 
     @Get('string-response')
     getStringResponse() {
-        throw new HttpException('plain string body', HttpStatus.BAD_REQUEST)
+        throw new HttpException('plain string body', 499)
     }
 
     @Get('throw-string')

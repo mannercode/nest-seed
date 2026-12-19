@@ -15,7 +15,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { test } from '../instrumentation/test'
 import { API_BASE_URL, WEB_BASE_URL } from '../playwright.config'
 import RootLayout from '@/app/layout'
-import { GET, POST } from '@/app/api/[...path]/route'
+import { GET, PATCH, POST } from '@/app/api/[...path]/route'
 
 const PASSWORD = 'DevPassword1234!'
 const ACCESS_COOKIE = 'nest-seed-user-access'
@@ -79,6 +79,11 @@ async function sessionCookie(context: BrowserContext, name: string) {
     return cookie!
 }
 
+async function cookieHeader(context: BrowserContext) {
+    const cookies = await context.cookies(WEB_BASE_URL)
+    return cookies.map(({ name, value }) => name + '=' + value).join('; ')
+}
+
 async function expectLoginCookies(context: BrowserContext, login: BrowserResponse) {
     const headers = await login.headerValues('set-cookie')
     for (const name of [ACCESS_COOKIE, REFRESH_COOKIE]) {
@@ -102,9 +107,19 @@ async function expectSignedOut(context: BrowserContext) {
     expect(names).not.toContain(REFRESH_COOKIE)
 }
 
+function requestApi(
+    method: 'GET' | 'PATCH' | 'POST',
+    path: string[],
+    headers: HeadersInit,
+    body?: BodyInit
+) {
+    const url = new URL('/api/' + path.join('/'), WEB_BASE_URL)
+    const request = new NextRequest(url, { method, headers, body })
+    return { GET, PATCH, POST }[method](request, { params: Promise.resolve({ path }) })
+}
+
 function requestMe(cookie: string) {
-    const request = new NextRequest(new URL('/api/users/me', WEB_BASE_URL), { headers: { cookie } })
-    return GET(request, { params: Promise.resolve({ path: ['users', 'me'] }) })
+    return requestApi('GET', ['users', 'me'], { cookie })
 }
 
 // fetch는 취소 사유를 그대로 전달하므로 문자열로 취소하면 Error 객체가 없는 경로를 거친다.
@@ -450,8 +465,7 @@ test.describe('로그인 후', () => {
         test('갱신 서비스 연결 실패 시 502를 반환하고 복구 후 같은 쿠키로 다시 요청할 수 있다', async ({
             context
         }) => {
-            const cookies = await context.cookies(WEB_BASE_URL)
-            const cookie = cookies.map(({ name, value }) => name + '=' + value).join('; ')
+            const cookie = await cookieHeader(context)
             const fetchApi = globalThis.fetch
             const mockFetch = mock.method(globalThis, 'fetch', (url: URL, init: RequestInit) => {
                 if (url.href === new URL('/users/refresh', API_BASE_URL).href)
@@ -477,42 +491,89 @@ test.describe('로그인 후', () => {
             expect(issued?.value === refreshToken).toBe(false)
         })
 
-        for (const [timing, concurrent] of [
-            ['홈 조회 응답 직후', false],
-            ['홈 조회와 동시에', true]
-        ] as const) {
-            test(`같은 쿠키로 ${timing} 이름 수정을 요청하면 두 브라우저 모두 같은 새 토큰을 받는다`, async ({
-                browser,
-                context,
-                page
-            }) => {
-                const otherPage = await browser.newPage({
-                    baseURL: WEB_BASE_URL,
-                    storageState: await context.storageState()
-                })
-                try {
-                    const newName = 'Updated User'
-                    const getHome = () =>
-                        otherPage.goto('/api/views/web/home', { waitUntil: 'commit' })
-                    const updateName = () =>
-                        sendJsonFromBrowser(page, 'PATCH', '/api/users/me', { name: newName })
-                    const [home, updated] = concurrent
-                        ? await Promise.all([getHome(), updateName()])
-                        : [await getHome(), await updateName()]
-
-                    expect(home?.status()).toBe(200)
-                    expect(updated.status).toBe(200)
-                    expect(await home!.json()).toMatchObject({ user: { email } })
-                    expect(JSON.parse(updated.body)).toMatchObject({ email, name: newName })
-                    const issued = await refreshedCookies(otherPage.context(), refreshToken)
-                    const reused = await refreshedCookies(context, refreshToken)
-                    expect(reused.access === issued.access, ACCESS_COOKIE).toBe(true)
-                    expect(reused.refresh === issued.refresh, REFRESH_COOKIE).toBe(true)
-                } finally {
-                    await otherPage.close()
-                }
+        test('홈 조회 응답 직후 같은 쿠키로 이름을 수정하면 두 브라우저 모두 같은 새 토큰을 받는다', async ({
+            browser,
+            context,
+            page
+        }) => {
+            const otherPage = await browser.newPage({
+                baseURL: WEB_BASE_URL,
+                storageState: await context.storageState()
             })
-        }
+            try {
+                const name = 'Updated User'
+                const home = await otherPage.goto('/api/views/web/home', { waitUntil: 'commit' })
+                const updated = await sendJsonFromBrowser(page, 'PATCH', '/api/users/me', { name })
+
+                expect(home?.status()).toBe(200)
+                expect(updated.status).toBe(200)
+                expect(await home!.json()).toMatchObject({ user: { email } })
+                expect(JSON.parse(updated.body)).toMatchObject({ email, name })
+                const issued = await refreshedCookies(otherPage.context(), refreshToken)
+                const reused = await refreshedCookies(context, refreshToken)
+                expect(reused.access === issued.access, ACCESS_COOKIE).toBe(true)
+                expect(reused.refresh === issued.refresh, REFRESH_COOKIE).toBe(true)
+            } finally {
+                await otherPage.close()
+            }
+        })
+
+        test('홈 조회와 이름 수정이 겹치면 한 번만 갱신하고 두 응답에 같은 새 토큰을 반환한다', async ({
+            context
+        }) => {
+            const cookie = await cookieHeader(context)
+            const refreshStarted = Promise.withResolvers<void>()
+            const firstPatch = Promise.withResolvers<Response>()
+            const refreshStatuses: number[] = []
+            const fetchApi = globalThis.fetch
+            async function fetchDuringRefresh(url: URL, init: RequestInit) {
+                if (url.pathname === '/users/refresh') {
+                    refreshStarted.resolve()
+                    // 이름 수정이 401을 받을 때까지 갱신을 보류해 완료된 결과의 재사용과 구분한다.
+                    await firstPatch.promise
+                    const response = await fetchApi(url, init)
+                    refreshStatuses.push(response.status)
+                    return response
+                }
+                const response = fetchApi(url, init)
+                if (init.method === 'PATCH') firstPatch.resolve(response)
+                return response
+            }
+            const upstream = mock.method(globalThis, 'fetch', fetchDuringRefresh)
+            try {
+                const home = requestApi('GET', ['views', 'web', 'home'], { cookie })
+                const earlyHome = await Promise.race([refreshStarted.promise, home])
+                expect(earlyHome?.status, '토큰 갱신 전에 홈 조회가 끝났다').toBeUndefined()
+
+                const name = 'Updated User'
+                const update = requestApi(
+                    'PATCH',
+                    ['users', 'me'],
+                    { cookie, 'Content-Type': 'application/json' },
+                    JSON.stringify({ name })
+                )
+                const initial = await Promise.race([firstPatch.promise, update])
+                expect(initial.status).toBe(401)
+
+                const [view, updated] = await Promise.all([home, update])
+                expect(view.status).toBe(200)
+                expect(updated.status).toBe(200)
+                expect(refreshStatuses).toEqual([200])
+                expect(await view.json()).toMatchObject({ user: { email } })
+                expect(await updated.json()).toMatchObject({ email, name })
+                for (const [key, previous] of [
+                    [ACCESS_COOKIE, invalidAccess],
+                    [REFRESH_COOKIE, refreshToken]
+                ]) {
+                    const issued = view.cookies.get(key)?.value
+                    expect(issued, key).toMatch(/\S/)
+                    expect(issued === previous, key).toBe(false)
+                    expect(updated.cookies.get(key)?.value === issued, key).toBe(true)
+                }
+            } finally {
+                upstream.mock.restore()
+            }
+        })
 
         test('서로 다른 사용자가 동시에 요청하면 각자 본인 정보와 서로 다른 새 토큰을 받는다', async ({
             otherPage,
@@ -579,10 +640,7 @@ test.describe('API 프록시', () => {
     })
 
     function postUser(operation: 'login' | 'logout', headers: HeadersInit = {}, body?: BodyInit) {
-        const path = ['users', operation]
-        const url = new URL('/api/' + path.join('/'), WEB_BASE_URL)
-        const request = new NextRequest(url, { method: 'POST', headers, body })
-        return POST(request, { params: Promise.resolve({ path }) })
+        return requestApi('POST', ['users', operation], headers, body)
     }
 
     test('요청 출처를 확인할 수 없거나 다른 출처이면 403을 반환한다', async () => {

@@ -224,19 +224,12 @@ describe('JwtAuthService', () => {
             })
         })
 
-        describe('서명이 유효하지 않은 리프레시 토큰이면', () => {
-            let validateSession: ReturnType<typeof vi.fn<SessionValidator>>
-            let invalidToken: string
-            beforeEach(() => {
-                validateSession = vi.fn<SessionValidator>().mockResolvedValue(undefined)
-                invalidToken = original.accessToken
-            })
-            it('401 예외를 던지고 추가 세션 검증을 실행하지 않는다', async () => {
-                await expect(
-                    fix.jwtService.refreshAuthTokens(invalidToken, validateSession)
-                ).rejects.toMatchObject({ status: 401 })
-                expect(validateSession).not.toHaveBeenCalled()
-            })
+        it('액세스 토큰으로 갱신하면 추가 세션 검증 전에 401 예외를 던진다', async () => {
+            const validateSession = vi.fn<SessionValidator>()
+            await expect(
+                fix.jwtService.refreshAuthTokens(original.accessToken, validateSession)
+            ).rejects.toMatchObject({ status: 401, response: JwtAuthErrors.RefreshTokenInvalid() })
+            expect(validateSession).not.toHaveBeenCalled()
         })
 
         describe('같은 세션의 토큰을 두 번 교체했으면', () => {

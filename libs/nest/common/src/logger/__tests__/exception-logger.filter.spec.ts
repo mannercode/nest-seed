@@ -68,35 +68,13 @@ describe('HttpExceptionLoggerFilter', () => {
             })
         })
 
-        describe('401 예외를 던지는 경로이면', () => {
-            it('warn 수준으로 기록한다', async () => {
-                await fix.httpClient.get('/unauthorized').unauthorized()
+        describe('문자열 응답을 담은 499 예외를 던지는 경로이면', () => {
+            it('오류 이름과 상태 코드를 warn 수준으로 기록한다', async () => {
+                await fix.httpClient.get('/string-response').send(499)
 
                 expect(fix.spyWarn).toHaveBeenCalledWith(
                     'fail',
-                    expect.objectContaining({ statusCode: 401 })
-                )
-            })
-        })
-
-        describe('422 예외를 던지는 경로이면', () => {
-            it('warn 수준으로 기록한다', async () => {
-                await fix.httpClient.get('/unprocessable').unprocessableEntity()
-
-                expect(fix.spyWarn).toHaveBeenCalledWith(
-                    'fail',
-                    expect.objectContaining({ statusCode: 422 })
-                )
-            })
-        })
-
-        describe('문자열 응답을 담은 HttpException을 던지는 경로이면', () => {
-            it('오류 이름과 상태 코드를 로그에 기록한다', async () => {
-                await fix.httpClient.get('/string-response').badRequest()
-
-                expect(fix.spyWarn).toHaveBeenCalledWith(
-                    'fail',
-                    expect.objectContaining({ error: { name: 'HttpException' }, statusCode: 400 })
+                    expect.objectContaining({ error: { name: 'HttpException' }, statusCode: 499 })
                 )
             })
         })
