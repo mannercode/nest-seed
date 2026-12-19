@@ -29,7 +29,7 @@ S3 쓰기와 메시지 발행은 콜백 밖에서 처리한다. 드라이버가 
 
 필수·선택 인증에는 `AuthGuard`를 상속한 가드를 하나 이상 지정하고 각각 싱글턴으로 등록한다.
 
-전역 가드는 `authenticate()`를 호출한다. 기존에 `@UseGuards`로 등록한 가드의 `canActivate()`에 추가한 검증은 `authenticate()`로 옮긴다.
+`@UseGuards`에서 전역 가드 `RequireExplicitAuthGuard`로 전환할 때는 `canActivate()`의 검증 로직을 `authenticate()`로 옮긴다.
 
 ## 세션·메시지·캐시
 
