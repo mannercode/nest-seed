@@ -25,22 +25,26 @@ services:
 
     s3-setup:
         extends: { file: ./compose.common.yml, service: common-options }
-        image: amazon/aws-cli:2.44.2@sha256:8e55a5c3781f1955396e0192a05385a2f654796a17f77dee5180ea34a7dac315
+        image: rclone/rclone:1.73.0@sha256:9f59fda717a48aced38d7f27e9ec8fd9992b5651e7a03897bebf204d3a9197d6
         depends_on:
             s3:
                 condition: service_healthy
-        entrypoint: /bin/sh
-        command: >
-            -c "
-            aws s3 mb s3://${S3_BUCKET:?} ||
-            aws s3 ls s3://${S3_BUCKET:?}
-            "
+        command:
+            [
+                'mkdir',
+                ':s3:${S3_BUCKET:?}',
+                '--config=/dev/null',
+                '--retries=1',
+                '--low-level-retries=1'
+            ]
         environment:
-            AWS_ENDPOINT_URL: http://s3:7070
-            AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?}
-            AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?}
-            AWS_DEFAULT_REGION: ${S3_REGION:?}
-            AWS_EC2_METADATA_DISABLED: 'true'
+            RCLONE_S3_PROVIDER: Other
+            RCLONE_S3_ENDPOINT: ${S3_ENDPOINT:?}
+            RCLONE_S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?}
+            RCLONE_S3_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?}
+            RCLONE_S3_REGION: ${S3_REGION:?}
+            RCLONE_S3_LOCATION_CONSTRAINT: ${S3_REGION:?}
+            RCLONE_S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:?}
 
 volumes:
     s3_data:

@@ -16,12 +16,20 @@ services:
             WEB_SERVER_COVERAGE_PATH: ${WEB_SERVER_COVERAGE_PATH-}
         volumes: ['./instrumentation/server.cjs:/tmp/server.cjs:ro']
 
+    # NEXT_PUBLIC_*는 빌드할 때 브라우저 번들에 포함된다.
+    web-no-sentry:
+        extends: { service: web }
+        build:
+            args:
+                NEXT_PUBLIC_SENTRY_DSN: ''
+
     e2e:
         image: mcr.microsoft.com/playwright:v${PLAYWRIGHT_VERSION:?}-noble
         init: true
         depends_on:
             api: { condition: service_healthy }
             web: { condition: service_healthy }
+            web-no-sentry: { condition: service_healthy }
         working_dir: ${WORKSPACE_ROOT:?}/apps/web/tests
         volumes: ['${WORKSPACE_ROOT:?}:${WORKSPACE_ROOT:?}']
         environment:
@@ -29,6 +37,7 @@ services:
             # 기본 설정으로 실행하는 웹 서버와 달리 직접 호출한 라우트는 프록시 헤더를 신뢰한다.
             BFF_TRUST_PROXY_HEADERS: 'true'
             WEB_BASE_URL: http://web.localhost:${WEB_PORT:?}
+            WEB_NO_SENTRY_URL: http://web-no-sentry:${WEB_PORT:?}
             SENTRY_TEST_RELEASE_VERSION: *releaseVersion
             S3_ENDPOINT: ${S3_ENDPOINT:?}
             S3_BUCKET: ${S3_BUCKET:?}

@@ -30,18 +30,11 @@ const photosDir = join(backupDir, 'photos')
 
 function storage(prefix) {
     const env = (key) => required.parse(process.env[prefix + key])
-    const auth = z
-        .enum(['static', 'provider'])
-        .optional()
-        .parse(process.env[prefix + 'CREDENTIALS'])
     const client = new S3Client({
         endpoint: env('ENDPOINT'),
         region: env('REGION'),
         forcePathStyle: z.enum(['true', 'false']).parse(env('FORCE_PATH_STYLE')) === 'true',
-        credentials:
-            auth === 'provider'
-                ? undefined
-                : { accessKeyId: env('ACCESS_KEY'), secretAccessKey: env('SECRET_KEY') }
+        credentials: { accessKeyId: env('ACCESS_KEY'), secretAccessKey: env('SECRET_KEY') }
     })
     return { client, bucket: env('BUCKET') }
 }

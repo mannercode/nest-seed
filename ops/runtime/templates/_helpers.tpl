@@ -12,7 +12,6 @@
 {{- if or (empty $value) (not (kindIs "string" $value)) }}{{ fail (printf "%s must be a nonempty string" $key) }}{{ end }}
 {{- if regexMatch "SECRET|PASSWORD|TOKEN$|ACCESS_KEY|MONGO_URI" $key }}{{ fail "Store credentials in Secrets" }}{{ end }}
 {{- end }}
-{{- if not (has .Values.api.S3_CREDENTIALS (list "provider" "static")) }}{{ fail "Choose S3_CREDENTIALS" }}{{ end }}
 {{- if not (hasPrefix "https://" .Values.storage.S3_ENDPOINT) }}{{ fail "S3 requires HTTPS" }}{{ end }}
 {{- if or (ne .Values.api.REDIS_TLS "true") (ne .Values.api.NATS_TLS "true") }}{{ fail "Redis and NATS require TLS" }}{{ end }}
 {{- range $k,$v := .Values.limits }}{{ if not (regexMatch "^[1-9][0-9]*$" (toString $v)) }}{{ fail (printf "Invalid %s" $k) }}{{ end }}{{ end }}

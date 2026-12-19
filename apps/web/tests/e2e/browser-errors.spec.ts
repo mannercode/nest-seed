@@ -1,14 +1,32 @@
 import { expect, type Page } from '@playwright/test'
-import { isInitialized } from '@sentry/browser'
 import { test } from '../instrumentation/test'
-import '@/instrumentation-client'
+import { WEB_NO_SENTRY_URL } from '../playwright.config'
 
-test('DSN을 설정하지 않으면 오류 수집을 시작하지 않는다', () => {
-    expect(isInitialized()).toBe(false)
+const endpoint = '**/envelope/**'
+
+test('DSN 없이 빌드한 페이지에서는 처리되지 않은 예외가 발생해도 전송하지 않는다', async ({
+    page
+}) => {
+    const sent: string[] = []
+    await page.route(endpoint, (route) => {
+        sent.push(route.request().url())
+        return route.fulfill({ json: {} })
+    })
+    await page.goto(new URL('/login', WEB_NO_SENTRY_URL).href)
+    const error = page.waitForEvent('pageerror')
+    await page.evaluate(() => {
+        queueMicrotask(() => {
+            throw new Error('unreported')
+        })
+    })
+    expect((await error).message).toBe('unreported')
+    // 예외가 발생한 직후부터 다음 화면을 표시할 때까지 전송 요청을 관찰한다.
+    await page.getByRole('link', { name: '회원가입' }).click()
+    await expect(page.getByRole('heading', { name: '회원가입' })).toBeVisible()
+    expect(sent).toEqual([])
 })
 
 async function report(page: Page, trigger: () => void) {
-    const endpoint = '**/envelope/**'
     await page.route(endpoint, (route) => route.fulfill({ json: {} }))
     await page.goto('/login?token=private-query')
     const sent = page.waitForRequest(endpoint)

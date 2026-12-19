@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { json } from 'node:stream/consumers'
 import test from 'node:test'
 import { promisify } from 'node:util'
@@ -13,7 +14,15 @@ const target = 'http://nest-worker-a:9080'
 const earlier = { name: 'workflow', revision: 1, deployment_id: 'dp_1' }
 const current = { name: 'workflow', revision: 2, deployment_id: 'dp_2' }
 
-async function admin(t, { latest, rows, uri = target + '/' }) {
+function queryInvocations(query, invocations) {
+    using db = new DatabaseSync(':memory:')
+    db.exec('CREATE TABLE sys_invocation_status (pinned_deployment_id TEXT, status TEXT)')
+    const insert = db.prepare('INSERT INTO sys_invocation_status VALUES (?, ?)')
+    for (const [deployment, status] of invocations) insert.run(deployment.deployment_id, status)
+    return db.prepare(query).all()
+}
+
+async function admin(t, { latest, invocations = [], missingCount, uri = target + '/' }) {
     const deployment = { id: earlier.deployment_id, uri, type: 'http', services: [earlier] }
     const deployments = latest ? [deployment] : []
     const server = createServer(async (request, response) => {
@@ -38,9 +47,16 @@ async function admin(t, { latest, rows, uri = target + '/' }) {
                 return reply({ deployments })
             case 'GET /services':
                 return reply({ services: [latest] })
-            case 'POST /query':
-                return reply({ rows })
-            case 'DELETE /deployments/dp_1?force=true':
+            case 'POST /query': {
+                const { query } = await json(request)
+                if (missingCount) return reply({ rows: [] })
+                try {
+                    return reply({ rows: queryInvocations(query, invocations) })
+                } catch (error) {
+                    return reply({ message: error.message }, 400)
+                }
+            }
+            case `DELETE /deployments/${deployment.id}?force=true`:
                 deployments.length = 0
                 return reply({}, 202)
             default:
@@ -76,20 +92,30 @@ test('이전 주소를 다시 등록해도 최신 버전을 덮어쓰지 않고 
     await assert.rejects(invoke('register'), /not current/)
 })
 
-for (const [condition, latest, rows, reason] of [
-    ['최신 버전이면', earlier, [{ inv_count: 0 }], /latest deployment/],
-    ['작업이 남아 있으면', current, [{ inv_count: 1 }], /drained/],
-    ['작업 수를 확인할 수 없으면', current, [], /drained/]
+for (const [condition, state, reason] of [
+    ['최신 버전이면', { latest: earlier }, /latest deployment/],
+    [
+        '해당 배포에 중단된 작업이 남아 있으면',
+        { latest: current, invocations: [[earlier, 'suspended']] },
+        /drained/
+    ],
+    ['작업 수를 확인할 수 없으면', { latest: current, missingCount: true }, /drained/]
 ]) {
     test(`${condition} 배포를 삭제하지 않고 실패한다`, async (t) => {
-        const { invoke, deployments } = await admin(t, { latest, rows })
+        const { invoke, deployments } = await admin(t, state)
         await assert.rejects(invoke('retire'), reason)
         assert.equal(deployments.length, 1)
     })
 }
 
-test('이전 버전의 작업이 없으면 배포를 삭제하고 재실행에도 성공한다', async (t) => {
-    const { invoke, deployments } = await admin(t, { latest: current, rows: [{ inv_count: 0 }] })
+test('이전 버전의 작업만 완료되면 그 배포를 삭제하고 재실행에도 성공한다', async (t) => {
+    const { invoke, deployments } = await admin(t, {
+        latest: current,
+        invocations: [
+            [earlier, 'completed'],
+            [current, 'suspended']
+        ]
+    })
     await invoke('retire')
     assert.deepEqual(deployments, [])
     await invoke('retire')

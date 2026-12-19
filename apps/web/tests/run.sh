@@ -67,4 +67,4 @@ elif [[ $status != 0 ]]; then
 fi
 
 docker compose ps -aq --status exited e2e e2e-ui | xargs -r docker rm
-docker compose down --rmi local web api
+docker compose down --rmi local web web-no-sentry api

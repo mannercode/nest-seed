@@ -3,18 +3,22 @@ import { spawnSync } from 'node:child_process'
 import { json } from 'node:stream/consumers'
 
 // 저장소와 프로세스 인자에 자격 증명을 남기지 않는다.
-export function secretData(name, mode, values) {
-    assert(['nest-api', 'nest-migrate'].includes(name), 'Invalid secret name')
+function secretData(name, values) {
     assert(
         values !== null && typeof values === 'object' && !Array.isArray(values),
         'Expected a JSON object'
     )
     const keys = ['MONGO_URI']
     if (name === 'nest-api') {
-        assert(['static', 'provider'].includes(mode), 'Specify static or provider')
-        keys.push('AUTH_ACCESS_SECRET', 'AUTH_REFRESH_SECRET', 'REDIS_PASSWORD', 'NATS_TOKEN')
+        keys.push(
+            'AUTH_ACCESS_SECRET',
+            'AUTH_REFRESH_SECRET',
+            'REDIS_PASSWORD',
+            'NATS_TOKEN',
+            'S3_ACCESS_KEY',
+            'S3_SECRET_KEY'
+        )
         if ('REDIS_USERNAME' in values) keys.push('REDIS_USERNAME')
-        if (mode === 'static') keys.push('S3_ACCESS_KEY', 'S3_SECRET_KEY')
         assert(
             values.AUTH_ACCESS_SECRET !== values.AUTH_REFRESH_SECRET,
             'Use separate signing keys'
@@ -38,16 +42,16 @@ export function secretData(name, mode, values) {
 if (import.meta.main) {
     const { KUBE_CONTEXT: cluster, NAMESPACE: namespace } = process.env
     assert(cluster && namespace, 'Set KUBE_CONTEXT and NAMESPACE')
-    const [name, mode, ...extra] = process.argv.slice(2)
+    const [name, ...extra] = process.argv.slice(2)
     assert(
-        !extra.length && (name === 'nest-api' || !mode),
-        'Usage: sync-secrets.mjs nest-api static|provider or sync-secrets.mjs nest-migrate'
+        ['nest-api', 'nest-migrate'].includes(name) && !extra.length,
+        'Usage: sync-secrets.mjs nest-api|nest-migrate'
     )
     // JSON.parse의 구문 오류는 입력의 일부를 포함할 수 있다.
     const values = await json(process.stdin).catch(() => {
         throw new Error('Invalid secret JSON')
     })
-    const data = secretData(name, mode, values)
+    const data = secretData(name, values)
     const result = spawnSync(
         'kubectl',
         [

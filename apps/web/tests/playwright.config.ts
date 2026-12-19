@@ -8,6 +8,7 @@ function requiredEnvironment(name: string): string {
 
 export const API_BASE_URL = requiredEnvironment('API_BASE_URL')
 export const WEB_BASE_URL = requiredEnvironment('WEB_BASE_URL')
+export const WEB_NO_SENTRY_URL = requiredEnvironment('WEB_NO_SENTRY_URL')
 export const S3_ENDPOINT = requiredEnvironment('S3_ENDPOINT')
 export const S3_BUCKET = requiredEnvironment('S3_BUCKET')
 

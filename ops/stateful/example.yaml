@@ -5,8 +5,7 @@ restate:
     storageRequestBytes: 107374182400
     snapshots:
         destination: s3://example-restate-snapshots/prod
-        region: ap-northeast-2
-        credentialsSecret: snapshot-credentials
+        configSecret: snapshot-config
 nats:
     config:
         jetstream:

@@ -59,13 +59,12 @@ export class AppConfigService extends BaseConfigService {
         RESTATE_INGRESS_URL: z.url(),
         RESTATE_SERVICE_PORT: numberFromEnvironment.pipe(z.number().int().min(0).max(65_535)),
 
-        S3_CREDENTIALS: z.enum(['static', 'provider']).optional(),
-        S3_ACCESS_KEY: requiredString.optional(),
+        S3_ACCESS_KEY: requiredString,
         S3_BUCKET: requiredString,
         S3_ENDPOINT: requiredString,
         S3_FORCE_PATH_STYLE: booleanFromEnvironment,
         S3_REGION: requiredString,
-        S3_SECRET_KEY: requiredString.optional(),
+        S3_SECRET_KEY: requiredString,
 
         PROJECT_ID: requiredString,
 
@@ -157,13 +156,10 @@ export class AppConfigService extends BaseConfigService {
     get s3() {
         return {
             bucket: this.getString('S3_BUCKET'),
-            credentials:
-                this.settings.get('S3_CREDENTIALS') === 'provider'
-                    ? undefined
-                    : {
-                          accessKeyId: this.getString('S3_ACCESS_KEY'),
-                          secretAccessKey: this.getString('S3_SECRET_KEY')
-                      },
+            credentials: {
+                accessKeyId: this.getString('S3_ACCESS_KEY'),
+                secretAccessKey: this.getString('S3_SECRET_KEY')
+            },
             endpoint: this.getString('S3_ENDPOINT'),
             forcePathStyle: this.getBoolean('S3_FORCE_PATH_STYLE'),
             region: this.getString('S3_REGION')

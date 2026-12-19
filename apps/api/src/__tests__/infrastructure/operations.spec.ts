@@ -41,6 +41,7 @@ describe('운영 지표', () => {
     }
 
     it('소비자가 멈춘 사이 발행한 메시지를 미처리 수와 저장 용량에 반영한다', async () => {
+        expect((await collect())['nest.events.running']).toBe(1)
         await fix.module.get(MessageConsumer).onModuleDestroy()
         await fix.module.get(EventDemoService).publish('user', { message: 'waiting' })
         const exported = await collect()
@@ -73,14 +74,31 @@ describe('운영 지표', () => {
         expect(Object.keys(exported)).not.toContain('nest.events.pending')
         expect(Object.keys(exported)).not.toContain('nest.job.pending')
     })
-    it('Restate로 전달하지 못한 작업을 미완료 수에 반영한다', async () => {
+    it('완료된 작업은 제외하고 Restate로 전달하지 못한 작업만 미완료 수에 반영한다', async () => {
         const { accessToken } = await createAndLoginUser(fix)
+        const headers = { Authorization: 'Bearer ' + accessToken }
+        const { body: completed } = await fix.httpClient
+            .post('/job-demo/jobs')
+            .headers(headers)
+            .body({ text: 'done' })
+            .accepted()
+        await expect
+            .poll(async () => {
+                const { body } = await fix.httpClient
+                    .get('/job-demo/jobs/' + completed.jobId)
+                    .headers(headers)
+                    .ok()
+                return body.status
+            })
+            .toBe('completed')
+        expect((await collect())['nest.job.pending']).toBe(0)
+
         vi.spyOn(RestateWorkflowClient.prototype, 'submit').mockRejectedValueOnce(
             new Error('offline')
         )
         await fix.httpClient
             .post('/job-demo/jobs')
-            .headers({ Authorization: 'Bearer ' + accessToken })
+            .headers(headers)
             .body({ text: 'waiting' })
             .internalServerError()
         expect((await collect())['nest.job.pending']).toBe(1)

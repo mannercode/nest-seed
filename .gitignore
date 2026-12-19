@@ -10,11 +10,4 @@ next-env.d.ts
 desktop.ini
 scheduled_tasks.lock
 
-.terraform/
-*.tfstate
-*.tfstate.*
-*.tfvars
-*.tfvars.json
-*.tfplan
-
 /ops/stateful/charts/

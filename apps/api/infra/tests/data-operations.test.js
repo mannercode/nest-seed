@@ -27,6 +27,14 @@ function command(script, env, ...args) {
     })
 }
 
+async function migrationStatus(uri) {
+    const { stdout } = await command('migrate.js', { MONGO_URI: uri }, 'status')
+    return stdout
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line))
+}
+
 // --oplog는 전체 replica set을 내보내므로 개발용 DB가 없는 컨테이너를 새로 만든다.
 async function startMongo(cleanup, replica = false) {
     const name = 'db-' + randomUUID()
@@ -65,16 +73,32 @@ test('인덱스 충돌로 중단한 마이그레이션은 충돌을 해소하고
     const jobs = db.collection('textjobs')
     const conflict = await jobs.createIndex({ createdAt: -1 }, { name: 'pending_by_creation' })
     await assert.rejects(migrate('apply'), /MongoServerError \((85|86)\)/)
-    const { runId } = JSON.parse((await migrate('status')).stdout)
+    const { _id, runId, startedAt } = (await migrationStatus(uri)).find(
+        (record) => record.runId && !record.finishedAt
+    )
     await jobs.dropIndex(conflict)
     await assert.rejects(migrate('apply'), /Unfinished migration/)
     await assert.rejects(migrate('resume', randomUUID()), /No matching unfinished migration/)
     await migrate('resume', runId)
-    await migrate('apply')
     await migrate('verify')
+    const resumed = (await migrationStatus(uri)).find((record) => record._id === _id)
+    assert.ok(resumed.finishedAt)
+    assert.ok(resumed.runId && resumed.runId !== runId)
+    assert.deepEqual(resumed.interrupted, [{ runId, startedAt }])
     const index = (await jobs.indexes()).find(({ name }) => name === conflict)
     assert.deepEqual(index.key, { createdAt: 1 })
     assert.deepEqual(index.partialFilterExpression, { deletedAt: null, result: null })
+})
+
+test('완료한 마이그레이션에 apply를 다시 실행해도 실행 이력이 바뀌지 않는다', async () => {
+    await using cleanup = new AsyncDisposableStack()
+    const { uri } = await startMongo(cleanup)
+    const apply = () => command('migrate.js', { MONGO_URI: uri }, 'apply')
+    await apply()
+    const completed = await migrationStatus(uri)
+    assert.ok(completed.every((record) => record.finishedAt))
+    await apply()
+    assert.deepEqual(await migrationStatus(uri), completed)
 })
 
 test('이메일 인덱스 생성에 실패해도 로그에는 중복된 회원 정보를 출력하지 않는다', async () => {

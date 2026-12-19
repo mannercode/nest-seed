@@ -42,9 +42,8 @@ describe('S3ObjectModule.register', () => {
                         imports: [StorageConfigModule],
                         inject: [bucket],
                         useFactory: (bucketName: string) => ({
-                            bucket: bucketName,
-                            region: 'us-east-1',
-                            credentials: { accessKeyId: 'test', secretAccessKey: 'test' }
+                            ...JSON.parse(process.env.TESTLIB_S3_OPTIONS!),
+                            bucket: bucketName
                         })
                     })
                 ]

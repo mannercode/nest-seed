@@ -1,6 +1,5 @@
 {{- $mode := .Values.mode }}
 {{- if not (has $mode (list "backup" "verify" "restore-photos")) }}{{ fail "mode must be backup, verify or restore-photos" }}{{ end }}
-{{- if and (ne $mode "verify") (not (has .Values.s3Credentials (list "static" "provider"))) }}{{ fail "s3Credentials must be static or provider" }}{{ end }}
 {{- if and (ne $mode "backup") (not (regexMatch "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" .Values.snapshot)) }}{{ fail "snapshot must be the backup Pod UID" }}{{ end }}
 apiVersion: batch/v1
 kind: {{ if eq $mode "backup" }}CronJob{{ else }}Job{{ end }}

@@ -11,12 +11,6 @@
 {{- if not (regexMatch "^s3://[^/]+/.+" $snap.destination) }}
 {{- fail "specify restate.snapshots.destination as s3://bucket/prefix" }}
 {{- end }}
-{{- if and $snap.endpoint (not (hasPrefix "https://" $snap.endpoint)) }}
-{{- fail "use an HTTPS snapshot endpoint" }}
-{{- end }}
-{{- if eq (empty $snap.credentialsSecret) (empty $snap.serviceAccountAnnotations) }}
-{{- fail "specify either credentialsSecret or serviceAccountAnnotations for snapshots" }}
-{{- end }}
 apiVersion: restate.dev/v1
 kind: RestateCluster
 metadata:
@@ -39,24 +33,17 @@ spec:
             labelSelector:
               matchLabels:
                 nest-seed.io/restate: 'true'
-    {{- with $snap.credentialsSecret }}
     env:
-      {{- range $key := list "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" }}
-      - name: {{ $key }}
+      - name: RESTATE_WORKER__SNAPSHOTS
         valueFrom:
           secretKeyRef:
-            name: {{ $snap.credentialsSecret | quote }}
-            key: {{ $key }}
-      {{- end }}
-    {{- end }}
+            name: {{ required "specify restate.snapshots.configSecret" $snap.configSecret | quote }}
+            key: options
   storage:
     storageClassName: {{ required "specify restate.storageClassName" $restate.storageClassName | quote }}
     storageRequestBytes: {{ $restate.storageRequestBytes | int64 }}
   security:
     isolateNamespace: true
-    {{- with $snap.serviceAccountAnnotations }}
-    serviceAccountAnnotations: {{ . | toYaml | nindent 6 }}
-    {{- end }}
     networkPeers:
       ingress:
         - namespaceSelector:
@@ -89,7 +76,3 @@ spec:
 
     [worker.snapshots]
     destination = {{ $snap.destination | quote }}
-    aws-region = {{ required "specify restate.snapshots.region" $snap.region | quote }}
-    {{- with $snap.endpoint }}
-    aws-endpoint-url = {{ . | quote }}
-    {{- end }}

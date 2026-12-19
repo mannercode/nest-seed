@@ -1,3 +1,4 @@
+import { channel } from 'node:diagnostics_channel'
 import type winston from 'winston'
 import { AppLoggerService, createWinstonLogger } from '#common/logger'
 
@@ -87,9 +88,13 @@ describe('AppLoggerService', () => {
     })
 })
 
-it('로그의 중첩된 인증 정보와 서명 URL을 가리고 오류 코드는 남긴다', () => {
+it('인증 정보와 서명 URL을 가린 뒤 오류 코드를 포함한 로그를 콘솔과 수집기에 전달한다', () => {
     const logger = createTestLogger('info')
     const sink = spyConsoleTransport(logger)
+    const logs = channel('nest.ecs.log')
+    const published: unknown[] = []
+    const collect = (record: unknown) => published.push(structuredClone(record))
+    logs.subscribe(collect)
     try {
         logger.error('Bearer originalToken', {
             failure: {
@@ -101,7 +106,8 @@ it('로그의 중첩된 인증 정보와 서명 URL을 가리고 오류 코드�
                 remote: 'https://bucket.example/file?signature=private'
             }
         })
-        expect(JSON.parse(sink.getOutput())).toMatchObject({
+        const record = JSON.parse(sink.getOutput())
+        expect(record).toMatchObject({
             message: 'Bearer [REDACTED]',
             failure: {
                 password: '[REDACTED]',
@@ -112,7 +118,9 @@ it('로그의 중첩된 인증 정보와 서명 URL을 가리고 오류 코드�
                 remote: 'https://bucket.example/file?[REDACTED]'
             }
         })
+        expect(published).toEqual([record])
     } finally {
+        logs.unsubscribe(collect)
         logger.close()
     }
 })

@@ -2,7 +2,6 @@
 phase: platform
 host: ''
 nginxImage: nginxinc/nginx-unprivileged:1.29.5-alpine@sha256:42a7d7f2ee23e9f5a1dcdf3647ba5c585bbd18f79e79cd817e70e8cd61c55779
-apiServiceAccountAnnotations: {}
 loadBalancerAnnotations: {}
 privateCa: false
 restateNamespace: ''
@@ -38,7 +37,6 @@ api:
     NATS_STREAM_REPLICAS: '3'
     RESTATE_ADMIN_URL: ''
     RESTATE_INGRESS_URL: ''
-    S3_CREDENTIALS: ''
 limits:
     requestsPerSecond: 30
     writesPerMinute: 30

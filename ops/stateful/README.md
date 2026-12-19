@@ -10,8 +10,8 @@
 - `nats-server-tls`에는 API가 접속하는 `NATS_HOST`의 서버 인증서를 넣는다. 사설 CA를 쓴다면 앱의 `privateCa`를 켜고 `nest-ca` ConfigMap의 `ca.crt`에 해당 CA를 넣는다.
 - [NATS 노드 간 mTLS](https://docs.nats.io/learn/security/encryption)에 쓸 `nats-route-tls`에는 서버와 클라이언트 용도를 모두 허용한 인증서를 넣는다. DNS SAN은 예시 기준 `*.nats-headless.messaging.svc.cluster.local`이다. 두 TLS Secret은 `tls.crt`와 `tls.key`를 사용한다. 노드 간 전용 CA를 `nats-route-ca` ConfigMap의 `ca.crt`에 넣는다.
 - [Restate 스냅샷](https://docs.restate.dev/server/snapshots) 전용 S3 경로에 목록 조회와 객체 읽기·쓰기·삭제 권한을 부여한다. S3 호환 스토리지는 ETag 조건부 쓰기를 지원해야 한다.
-- Restate 네임스페이스의 `snapshot-credentials` Secret에 `AWS_ACCESS_KEY_ID`와 `AWS_SECRET_ACCESS_KEY`를 넣는다. EKS에서 IRSA를 쓰면 `credentialsSecret`을 비우고 `serviceAccountAnnotations`에 `eks.amazonaws.com/role-arn`을 지정한다. 신뢰 정책의 주체는 예시 기준 `system:serviceaccount:restate:restate`다.
-- 사설 S3 호환 스토리지는 `endpoint`에 HTTPS 주소를 넣는다. S3나 STS가 사설 IP로 연결되면 `restate.snapshots.networkEgressRules`에 해당 목적지와 포트를 허용한다.
+- Restate 네임스페이스에 `restate.snapshots.configSecret`으로 지정한 Secret을 만든다. `options` 키에는 Restate의 `RESTATE_WORKER__SNAPSHOTS` 환경 변수에 전달할 인라인 테이블을 넣는다. 저장소의 HTTPS 엔드포인트, 서명 리전과 전용 인증 정보를 [Restate 설정](https://docs.restate.dev/references/server-config)에 맞춰 지정한다. 스냅샷 경로는 차트의 `restate.snapshots.destination`에만 지정한다.
+- 스토리지가 사설 IP로 연결되면 `restate.snapshots.networkEgressRules`에 해당 목적지와 포트를 허용한다.
 - MongoDB는 장애 영역을 나눈 복제 세트와 시점 복구를 제공해야 한다. Redis는 모든 슬롯에 장애 전환할 복제본을 두고 클라이언트가 자동으로 발견하는 노드에도 TLS로 접속할 수 있어야 한다. 세션·락이 만료 전에 사라지지 않도록 메모리 사용량과 키 축출을 감시한다.
 
 ## 검증과 설치

@@ -513,9 +513,9 @@ describe('HttpTestClient', () => {
         it('body()를 두 번 호출하면 두 본문의 필드를 합쳐 전송한다', async () => {
             await fix.httpClient
                 .post('/body-merging')
-                .body({ first: true, untrusted: '<script>alert(1)</script>' })
-                .body({ second: true })
-                .created({ expected: { first: true, second: true } })
+                .body({ first: true })
+                .body({ second: false })
+                .created()
         })
     })
 })

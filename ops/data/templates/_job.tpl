@@ -1,7 +1,6 @@
 {{- define "nest-data.job" -}}
 {{- $backup := eq .Values.mode "backup" -}}
 {{- $storage := ne .Values.mode "verify" -}}
-{{- $provider := and $storage (eq .Values.s3Credentials "provider") -}}
 {{- $port := include "nest-data.port" . -}}
 {{- $mongoImage := required "specify mongoImage" .Values.mongoImage -}}
 {{- if .Values.deadlineSeconds }}
@@ -13,9 +12,6 @@ template:
   spec:
     restartPolicy: Never
     automountServiceAccountToken: false
-    {{- if $provider }}
-    serviceAccountName: {{ required "specify serviceAccount with S3 access" .Values.serviceAccount | quote }}
-    {{- end }}
     securityContext:
       runAsUser: 1000
       runAsGroup: 1000
@@ -77,8 +73,6 @@ template:
           {{- include "nest-data.snapshot-env" . | nindent 10 }}
           {{- if $storage }}
           {{- $prefix := ternary "S3_" "RECOVERY_S3_" $backup }}
-          - name: {{ $prefix }}CREDENTIALS
-            value: {{ .Values.s3Credentials | quote }}
           {{- range $setting := list "ENDPOINT" "REGION" "FORCE_PATH_STYLE" "BUCKET" }}
           - name: {{ $prefix }}{{ $setting }}
             {{- if $backup }}
@@ -87,11 +81,9 @@ template:
             valueFrom: { secretKeyRef: { name: nest-recovery, key: S3_{{ $setting }} } }
             {{- end }}
           {{- end }}
-          {{- if not $provider }}
           {{- range $key := list "ACCESS_KEY" "SECRET_KEY" }}
           - name: {{ $prefix }}{{ $key }}
             valueFrom: { secretKeyRef: { name: {{ ternary "nest-backup" "nest-recovery" $backup }}, key: S3_{{ $key }} } }
-          {{- end }}
           {{- end }}
           {{- end }}
         volumeMounts: [*archive]

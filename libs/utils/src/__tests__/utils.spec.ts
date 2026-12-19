@@ -61,9 +61,12 @@ describe('defaultTo', () => {
 describe('getByPath', () => {
     it.each([
         { path: 'a.b.c', expected: 3 },
-        { path: 'arr[0].id', expected: 1 }
+        { path: 'groups[1].items[0].id', expected: 2 }
     ])('$path 경로의 값을 반환한다', ({ path, expected }) => {
-        const input = { a: { b: { c: 3 } }, arr: [{ id: 1 }] }
+        const input = {
+            a: { b: { c: 3 } },
+            groups: [{ items: [{ id: 1 }] }, { items: [{ id: 2 }, { id: 4 }] }]
+        }
         expect(getByPath(input, path)).toBe(expected)
     })
 

@@ -7,33 +7,26 @@ import {
     createRedisModuleOptionsOnlyFixture,
     createRedisModuleAsyncFixture
 } from './redis.module.fixture.js'
-import { RedisConnectionRegistry } from '#common/redis'
+import { RedisConnectionRegistry, type RedisConnection } from '#common/redis'
 
 describe('RedisConnectionRegistry', () => {
-    describe('종료할 두 연결 중 하나가 첫 종료에 실패하면', () => {
-        let closeSuccessful: ReturnType<typeof vi.fn>
-        let registry: RedisConnectionRegistry
-        let connection: { quit: ReturnType<typeof vi.fn> }
-        beforeEach(() => {
-            registry = new RedisConnectionRegistry()
-            connection = {
-                quit: vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(undefined)
-            }
-            closeSuccessful = vi.fn().mockResolvedValue(undefined)
-            registry.add({ quit: closeSuccessful } as any)
-            registry.add(connection as any)
-        })
-        it('동시에 종료해도 오류를 공유하고 다시 종료하면 실패했던 연결만 닫는다', async () => {
-            const first = registry.onModuleDestroy()
-            expect(registry.onModuleDestroy()).toBe(first)
-            await expect(first).rejects.toBeInstanceOf(AggregateError)
-            await expect(first).rejects.toMatchObject({ errors: [new Error('boom')] })
-            expect(closeSuccessful).toHaveBeenCalledTimes(1)
-            await registry.onModuleDestroy()
-            await registry.onModuleDestroy()
-            expect(connection.quit).toHaveBeenCalledTimes(2)
-            expect(closeSuccessful).toHaveBeenCalledTimes(1)
-        })
+    it('동시에 종료하면 오류를 공유하고 재시도할 때는 quit에 실패한 연결만 닫는다', async () => {
+        const registry = new RedisConnectionRegistry()
+        const failure = new Error('quit failed')
+        const successful = vi.fn().mockResolvedValue('OK')
+        const retryable = vi.fn().mockRejectedValueOnce(failure).mockResolvedValue('OK')
+        registry.add({ quit: successful } as unknown as RedisConnection)
+        registry.add({ quit: retryable } as unknown as RedisConnection)
+
+        const first = registry.onModuleDestroy()
+        expect(registry.onModuleDestroy()).toBe(first)
+        await expect(first).rejects.toMatchObject({ name: 'AggregateError', errors: [failure] })
+        expect(successful).toHaveBeenCalledTimes(1)
+
+        await registry.onModuleDestroy()
+        await registry.onModuleDestroy()
+        expect(successful).toHaveBeenCalledTimes(1)
+        expect(retryable).toHaveBeenCalledTimes(2)
     })
 })
 

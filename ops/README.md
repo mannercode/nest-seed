@@ -1,6 +1,6 @@
 # 운영 배포
 
-기존 Kubernetes 클러스터에 HTTPS 진입점, 웹과 API를 배포한다. AWS에서는 EKS와 [선택 사항인 S3·IAM·백업·예산 Terraform](aws/README.md)을 조합할 수 있다. 클러스터, 레지스트리, DNS, DB와 관측 저장소는 운영 환경에서 준비한다. 개발용 Compose의 데이터와 키를 사용하지 않는다.
+기존 Kubernetes 클러스터에 HTTPS 진입점, 웹과 API를 배포한다. 클러스터, 레지스트리, DNS, DB, S3 호환 스토리지와 관측 저장소는 운영 환경에서 준비한다. 개발용 Compose의 데이터와 키를 사용하지 않는다.
 
 ## 배포 전 확인
 
@@ -10,7 +10,7 @@
 - [운영 값 예시](runtime/example.yaml)를 저장소 밖에 복사한다. [차트 설정](runtime/values.yaml)의 제한값을 부하에 맞춰 조정한다. `VALUES_PATH`에는 파일의 절대 경로를 지정한다. `host`는 포트 없는 소문자 DNS 이름이다.
 - 로드 밸런서는 클라이언트 IP를 보존하고 TCP 443을 그대로 전달해야 한다. 필요하면 `loadBalancerAnnotations`를 지정한다. Nginx가 TLS를 종료하고 전달 헤더를 덮어쓴다. 웹에 직접 접근할 수 있으면 IP 기반 로그인 제한을 신뢰할 수 없다.
 
-저장소 루트에서 Node.js 26, Helm 3, kubectl, kubeconform 0.7, yq 4(mikefarah), Terraform 1.14로 검증한다. `pnpm test:ops`는 차트와 스키마를 내려받고 배포 전환, 매니페스트, AWS 모의 테스트를 실행한다. 클러스터와 AWS 계정에 변경을 적용하지 않는다.
+저장소 루트에서 Node.js 26, Helm 3, kubectl, kubeconform 0.7과 yq 4(mikefarah)로 검증한다. `pnpm test:ops`는 차트와 스키마를 내려받아 배포 전환과 매니페스트를 검사한다. 클러스터에 변경을 적용하지 않는다.
 
 ```bash
 export WORKSPACE_ROOT="$PWD"
@@ -25,15 +25,13 @@ pnpm test:ops
 1. [Secret 저장 시 암호화와 접근 권한](https://kubernetes.io/docs/concepts/configuration/secret/)을 설정한다. 인증서 발급기가 `nest-tls` Secret에 도메인의 인증서 체인과 키를 공급하게 한다. 사설 CA를 쓰면 `privateCa: true`로 설정하고 `nest-ca` ConfigMap의 `ca.crt`에 CA 묶음을 넣는다.
 2. 비밀 관리 시스템에서 아래 키를 문자열로 담은 JSON 객체를 각각 전달한다. 명령행 인자와 Helm 값에는 비밀값을 넣지 않는다.
 
-| Secret         | 필수 키                                                                                                                                                                            |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nest-api`     | TLS를 사용하는 `MONGO_URI`, `REDIS_PASSWORD`, `NATS_TOKEN`, 서로 다른 20자 이상의 난수 `AUTH_ACCESS_SECRET`과 `AUTH_REFRESH_SECRET`. Redis ACL을 쓰면 `REDIS_USERNAME`도 전달한다. |
-| `nest-migrate` | 인덱스 변경과 이력 기록 권한이 있는 별도 `MONGO_URI`                                                                                                                               |
-
-`api.S3_CREDENTIALS`와 아래 명령의 모드를 일치시킨다. `provider`는 API 서비스 계정에 역할을 부여한다. AWS에서는 [임시 자격 증명이 만료되면 서명 URL도 만료된다](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html). `static`은 `nest-api`에 `S3_ACCESS_KEY`와 `S3_SECRET_KEY`를 추가한다.
+| Secret         | 필수 키                                                                                                                                                                                                              |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nest-api`     | TLS를 사용하는 `MONGO_URI`, `REDIS_PASSWORD`, `NATS_TOKEN`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, 서로 다른 20자 이상의 난수 `AUTH_ACCESS_SECRET`과 `AUTH_REFRESH_SECRET`. Redis ACL을 쓰면 `REDIS_USERNAME`도 전달한다. |
+| `nest-migrate` | 인덱스 변경과 이력 기록 권한이 있는 별도 `MONGO_URI`                                                                                                                                                                 |
 
 ```bash
-node ops/release/sync-secrets.mjs nest-api "${S3_CREDENTIALS:?}" < "${API_SECRET_PATH:?}"
+node ops/release/sync-secrets.mjs nest-api < "${API_SECRET_PATH:?}"
 node ops/release/sync-secrets.mjs nest-migrate < "${MIGRATE_SECRET_PATH:?}"
 bash ops/release/platform.sh
 kubectl --context "$KUBE_CONTEXT" -n "$NAMESPACE" get service nest-edge

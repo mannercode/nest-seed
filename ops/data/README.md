@@ -23,7 +23,7 @@ pnpm -C apps/api db:migrate verify
 1. Kubernetes 1.33 이상에 암호화된 외부 저장소의 PVC를 준비한다. UID와 GID 1000으로 쓰기가 가능해야 한다. 보관 기간과 별도 사본 정책은 저장소에 설정한다. 차트는 과거 백업과 실패한 디렉터리를 삭제하지 않는다.
 2. [values.yaml](values.yaml)을 저장소 밖에 복사한다. `apiImage`에는 배포한 API 이미지, `mongoImage`에는 운영 MongoDB와 호환되며 Database Tools가 있는 이미지, `backupPvc`에는 PVC 이름을 지정한다. 백업을 검증할 때마다 임시 MongoDB에 전체 데이터를 복원하므로 해당 크기만큼 노드 여유 공간이 필요하다. `deadlineSeconds`에 Job의 최대 실행 시간을 초 단위로 지정한다. 비워 두면 임시 DB가 시작하지 못할 때 Job이 다음 백업까지 막을 수 있다.
 3. `nest-api` ConfigMap에 `MONGO_DATABASE`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE`을 설정한다. `nest-backup` Secret의 `mongo.yaml`에는 `uri`에 백업 전용 접속 문자열을 넣은 MongoDB 도구 설정 파일을 저장한다. URI의 경로에 DB 이름을 넣지 않는다.
-4. `s3Credentials`가 `provider`면 `serviceAccount`에 원본 버킷 읽기 권한이 있는 서비스 계정을 지정한다. `static`이면 `nest-backup`에 읽기 전용 `S3_ACCESS_KEY`와 `S3_SECRET_KEY`도 넣는다.
+4. `nest-backup` Secret에 원본 버킷을 읽을 수 있는 `S3_ACCESS_KEY`와 `S3_SECRET_KEY`를 넣는다.
 
 저장소 루트에서 허용 가능한 데이터 손실 시간을 기준으로 UTC 일정을 지정한다. `DATA_VALUES_PATH`는 준비한 설정 파일 경로다.
 
@@ -45,6 +45,6 @@ helm install "${DRILL_NAME:?}" ops/data -n "${NAMESPACE:?}" -f "${DATA_VALUES_PA
 kubectl logs -n "$NAMESPACE" "job/$DRILL_NAME" -c photos
 ```
 
-사진까지 복원하려면 다른 릴리스 이름으로 `mode=restore-photos`를 실행한다. `nest-recovery` Secret에 대상 버킷의 `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE`을 설정한다. `static`은 같은 Secret에 대상 키도 넣는다. `provider`는 대상 전용 서비스 계정으로 변경한다. 대상에는 목록 조회와 객체 쓰기·읽기 권한이 필요하다. 원본과 이름이 다른 빈 버킷만 사용한다. 도중에 실패하면 일부 파일이 남을 수 있다. 새 버킷에 다시 복원한다.
+사진까지 복원하려면 다른 릴리스 이름으로 `mode=restore-photos`를 실행한다. `nest-recovery` Secret에 대상 버킷의 `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_FORCE_PATH_STYLE`과 대상 전용 `S3_ACCESS_KEY`, `S3_SECRET_KEY`를 넣는다. 대상에는 목록 조회와 객체 쓰기·읽기 권한이 필요하다. 원본과 이름이 다른 빈 버킷만 사용한다. 도중에 실패하면 일부 파일이 남을 수 있다. 새 버킷에 다시 복원한다.
 
 영구 복구에는 검증한 디렉터리에서 `mongorestore --config="$TARGET_CONFIG_PATH" --archive=mongo.archive.gz --gzip --oplogReplay --objcheck --stopOnError`를 실행한다. 대상은 별도로 준비한 빈 복제 세트여야 한다. 대상에서 마이그레이션을 검증하고 사진 조회와 세션 재인증을 확인한 뒤 트래픽을 전환한다. 복구에 걸린 시간과 마지막 복구 가능 시점이 목표를 만족하는지 기록한다.

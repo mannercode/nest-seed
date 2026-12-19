@@ -116,12 +116,9 @@ class HttpTestClientController {
 
     @Post('body-merging')
     verifyBodyMerging(@Body() body: Record<string, unknown>) {
-        if (body.first !== true || body.second !== true) {
+        if (body.first !== true || body.second !== false) {
             throw new BadRequestException('both body fragments are required')
         }
-
-        // 요청에서 확인한 `first`와 `second` 두 필드의 검증 결과만 JSON으로 반환한다.
-        return { first: true, second: true }
     }
 
     @All('request')

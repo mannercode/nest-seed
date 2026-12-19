@@ -45,12 +45,26 @@ describe('PathUtil', () => {
     describe('파일시스템 동작', () => {
         let tempDir: string
 
-        beforeEach(async () => {
-            tempDir = await PathUtil.createTempDirectory()
+        beforeEach(async ({ onTestFinished }) => {
+            const temporary = await fs.mkdtempDisposable(p.join(os.tmpdir(), 'path-test-'))
+            onTestFinished(() => temporary.remove())
+            tempDir = temporary.path
         })
 
-        afterEach(async () => {
-            await PathUtil.delete(tempDir)
+        describe('createTempDirectory', () => {
+            afterEach(() => vi.unstubAllEnvs())
+
+            it('호출할 때마다 OS 임시 디렉터리 바로 아래에 새 디렉터리를 만든다', async () => {
+                vi.stubEnv(process.platform === 'win32' ? 'TEMP' : 'TMPDIR', tempDir)
+                const firstDir = await PathUtil.createTempDirectory()
+                const secondDir = await PathUtil.createTempDirectory()
+
+                expect(firstDir).not.toBe(secondDir)
+                for (const dir of [firstDir, secondDir]) {
+                    expect(p.dirname(dir)).toBe(tempDir)
+                    expect((await fs.lstat(dir)).isDirectory()).toBe(true)
+                }
+            })
         })
 
         describe('exists', () => {
@@ -294,18 +308,6 @@ describe('PathUtil', () => {
                     expect(await PathUtil.areEqual(originalPath, differentPath)).toBe(false)
                 })
             })
-        })
-    })
-
-    describe('createTempDirectory', () => {
-        it('OS 임시 디렉터리 안에 새 디렉터리를 만든다', async () => {
-            const tempDir = await PathUtil.createTempDirectory()
-            try {
-                expect(await PathUtil.exists(tempDir)).toBe(true)
-                expect(tempDir.startsWith(os.tmpdir())).toBe(true)
-            } finally {
-                await PathUtil.delete(tempDir)
-            }
         })
     })
 })

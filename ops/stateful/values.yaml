@@ -9,10 +9,7 @@ restate:
         limits: { memory: 4Gi }
     snapshots:
         destination: ''
-        region: ''
-        endpoint: ''
-        credentialsSecret: ''
-        serviceAccountAnnotations: {}
+        configSecret: ''
         networkEgressRules: []
 nats:
     fullnameOverride: nats

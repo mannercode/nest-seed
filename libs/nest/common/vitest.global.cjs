@@ -13,7 +13,7 @@ module.exports = async function globalSetup() {
     const storage = {
         ROOT_ACCESS_KEY_ID: 'admin',
         ROOT_SECRET_ACCESS_KEY: 'password',
-        VGW_REGION: 'us-east-1',
+        VGW_REGION: 'local',
         VGW_PORT: `:${s3Port}`,
         VGW_HEALTH: '/_/health',
         VGW_BACKEND: 'posix',

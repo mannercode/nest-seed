@@ -1,5 +1,7 @@
 import fs from 'fs/promises'
-import { Checksum, ChecksumSchema, PathUtil } from '#common/utils'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { Checksum, ChecksumSchema } from '#common/utils'
 
 describe('Checksum', () => {
     describe('schema', () => {
@@ -41,18 +43,14 @@ describe('Checksum', () => {
     })
 
     describe('fromFile', () => {
-        let tempDir: string
         let filePath: string
 
-        beforeEach(async () => {
-            tempDir = await PathUtil.createTempDirectory()
-            filePath = PathUtil.join(tempDir, 'original.txt')
+        beforeEach(async ({ onTestFinished }) => {
+            const temporary = await fs.mkdtempDisposable(join(tmpdir(), 'checksum-test-'))
+            onTestFinished(() => temporary.remove())
+            filePath = join(temporary.path, 'original.txt')
 
             await fs.writeFile(filePath, 'Hello, World!')
-        })
-
-        afterEach(async () => {
-            await PathUtil.delete(tempDir)
         })
 
         describe('파일과 버퍼의 내용이 같으면', () => {

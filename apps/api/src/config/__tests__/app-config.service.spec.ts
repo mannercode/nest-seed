@@ -140,36 +140,29 @@ describe('AppConfigService.log', () => {
 })
 
 describe('운영 인프라 연결 설정', () => {
-    it('공급자 인증을 지정하면 S3 정적 키 없이 연결 설정을 만든다', () => {
-        const config = new AppConfigService(
-            new ConfigService({
-                S3_CREDENTIALS: 'provider',
-                S3_BUCKET: 'photo',
-                S3_ENDPOINT: 'https://storage.example.com',
-                S3_FORCE_PATH_STYLE: false,
-                S3_REGION: 'region'
-            }),
-            'test'
-        )
-        expect(config.s3.credentials).toBeUndefined()
-    })
-    it('보안 연결을 지정하면 Redis와 NATS에서 TLS와 서버별 인증을 사용한다', () => {
+    it.each([
+        { secured: 'Redis', redisTls: 'true', natsTls: 'false' },
+        { secured: 'NATS', redisTls: 'false', natsTls: 'true' }
+    ])('$secured에만 TLS를 적용하고 각 서버의 인증 정보를 유지한다', ({ redisTls, natsTls }) => {
         const values = AppConfigService.schema.parse({
             ...process.env,
-            REDIS_TLS: 'true',
+            REDIS_TLS: redisTls,
             REDIS_PASSWORD: 'redis-password',
             REDIS_USERNAME: 'seed',
-            NATS_TLS: 'true',
+            NATS_TLS: natsTls,
             NATS_TOKEN: 'nats-token',
             NATS_STREAM_REPLICAS: '3'
         })
         const config = new AppConfigService(new ConfigService(values), 'test')
-        expect(config.redis.security).toEqual({
-            tls: {},
+        expect(config.redis.security).toStrictEqual({
+            tls: redisTls === 'true' ? {} : undefined,
             username: 'seed',
             password: 'redis-password'
         })
-        expect(config.nats).toMatchObject({ tls: {}, token: 'nats-token' })
+        expect(config.nats).toMatchObject({
+            tls: natsTls === 'true' ? {} : undefined,
+            token: 'nats-token'
+        })
         expect(config.streamReplicas).toBe(3)
     })
 })

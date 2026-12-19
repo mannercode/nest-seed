@@ -40,7 +40,7 @@ jobs:
             - uses: actions/checkout@v7.0.1
               with:
                   persist-credentials: false
-            - name: Check manifests and Terraform plans with mock providers
+            - name: Verify deployment manifests and release checks
               if: inputs.action == 'deploy'
               shell: bash
               run: WORKSPACE_ROOT="$GITHUB_WORKSPACE" bash ops/verify.sh

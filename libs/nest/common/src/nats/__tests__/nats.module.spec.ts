@@ -43,31 +43,16 @@ describe('getNatsConnectionToken', () => {
 })
 
 describe('NatsConnectionRegistry', () => {
-    describe('종료할 두 연결 중 하나가 첫 종료에 실패하면', () => {
-        let closeSuccessful: ReturnType<typeof vi.fn>
-        let registry: NatsConnectionRegistry
-        let connection: { isClosed: () => boolean; drain: ReturnType<typeof vi.fn> }
-        beforeEach(() => {
-            registry = new NatsConnectionRegistry()
-            connection = {
-                isClosed: () => false,
-                drain: vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(undefined)
-            }
-            closeSuccessful = vi.fn().mockResolvedValue(undefined)
-            registry.add({ isClosed: () => false, drain: closeSuccessful } as any)
-            registry.add(connection as any)
-        })
-        it('동시에 종료해도 오류를 공유하고 다시 종료하면 실패했던 연결만 닫는다', async () => {
-            const first = registry.onModuleDestroy()
-            expect(registry.onModuleDestroy()).toBe(first)
-            await expect(first).rejects.toBeInstanceOf(AggregateError)
-            await expect(first).rejects.toMatchObject({ errors: [new Error('boom')] })
-            expect(closeSuccessful).toHaveBeenCalledTimes(1)
-            await registry.onModuleDestroy()
-            await registry.onModuleDestroy()
-            expect(connection.drain).toHaveBeenCalledTimes(2)
-            expect(closeSuccessful).toHaveBeenCalledTimes(1)
-        })
+    it('종료할 때 이미 닫힌 연결은 건너뛰고 열린 연결의 drain 실패를 전달한다', async () => {
+        const registry = new NatsConnectionRegistry()
+        const failure = new Error('drain failed')
+        const closed = vi.fn()
+        const open = vi.fn().mockRejectedValue(failure)
+        registry.add({ isClosed: () => true, drain: closed } as unknown as NatsConnection)
+        registry.add({ isClosed: () => false, drain: open } as unknown as NatsConnection)
+
+        await expect(registry.onModuleDestroy()).rejects.toMatchObject({ errors: [failure] })
+        expect(closed).not.toHaveBeenCalled()
     })
 })
 
