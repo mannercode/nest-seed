@@ -23,7 +23,10 @@ VS Code의 Remote SSH로 Linux 호스트에 접속한다. [루트리스 Docker](
 
 > Dev Container에서 시작한 개발 인프라와 앱 컨테이너는 다른 명령을 실행하면 언제든지 종료될 수 있다. 같은 인프라를 쓰는 검사는 한 번에 하나씩 실행한다.
 
-Dev Container를 닫아도 개발용 DB와 S3 등은 Docker 호스트에서 계속 실행될 수 있다. 인프라가 멈췄다면 `pnpm -C apps/api infra:up`으로 다시 시작한다.
+Dev Container를 닫아도 개발용 DB와 S3 등은 Docker 호스트에서 계속 실행될 수 있다.
+
+- `pnpm -C apps/api infra:up` — 기존 데이터를 유지하고 인프라를 시작한다.
+- `pnpm -C apps/api infra:reset` — 개발 데이터를 삭제하고 인프라를 다시 시작한다.
 
 ### 빌드한 앱 실행
 
@@ -59,7 +62,7 @@ API, 웹, `nest-common`, `utils`의 전체 테스트는 구문·분기·함수·
 
 Dev Container는 생성할 때 Testcontainers에 Docker 소켓 경로와 호스트 IPv4 주소를 전달한다. 호스트 IP가 바뀌면 컨테이너를 다시 빌드한다.
 
-다음 파일은 `--env-file`로 읽는다. 컨테이너 안의 모든 프로세스가 개발용 인증 키를 포함한 환경 변수를 읽을 수 있다.
+Dev Container를 생성할 때 다음 파일을 `--env-file`로 읽는다. Compose는 이 환경에서 각 서비스에 필요한 값만 전달한다. Dev Container 안의 모든 프로세스가 개발용 인증 키를 포함한 환경 변수를 읽을 수 있다.
 
 - [`.env.infra`](apps/api/infra/.env.infra) — 인프라 주소·포트와 이미지 버전, [사진 프록시의 S3 설정](apps/web/README.md#사진-프록시)
 - [`.env.api`](apps/api/.env.api) — [웹에서도 쓰는 `API_PORT`](apps/web/.env), 인증과 로그 설정
