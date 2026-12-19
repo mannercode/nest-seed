@@ -62,7 +62,6 @@ describe('LatLong', () => {
             it('거리는 유한하고 두 점의 순서를 바꿔도 같다', () => {
                 const distance = LatLong.distanceInMeters(from, to)
 
-                expect(Number.isFinite(distance)).toBe(true)
                 expect(distance).toBeCloseTo(Math.PI * 6_371_000, 5)
                 expect(LatLong.distanceInMeters(to, from)).toBe(distance)
                 expect(LatLong.distanceInMeters(from, from)).toBe(0)

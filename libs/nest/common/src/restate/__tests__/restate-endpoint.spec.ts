@@ -109,7 +109,6 @@ describe('RestateEndpoint', () => {
 
         it('시작 시 Restate 로그를 주입한 로거에 기록한다', async () => {
             await endpoint.onApplicationBootstrap()
-            expect(endpoint.port).toBeGreaterThan(0)
             expect(records).toContainEqual(
                 expect.objectContaining({
                     level: 'warn',

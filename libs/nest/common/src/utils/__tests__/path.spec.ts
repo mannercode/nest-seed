@@ -201,7 +201,6 @@ describe('PathUtil', () => {
                     const destFilePath = PathUtil.join(tempDir, 'move.txt')
                     await PathUtil.move(srcFilePath, destFilePath)
 
-                    expect(await PathUtil.exists(destFilePath)).toBe(true)
                     expect(await PathUtil.exists(srcFilePath)).toBe(false)
                     expect(await fs.readFile(destFilePath, 'utf-8')).toEqual('hello world')
                 })
