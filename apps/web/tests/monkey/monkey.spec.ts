@@ -1,11 +1,16 @@
-import { test, type Page } from '@playwright/test'
-import { createHash, randomInt } from 'node:crypto'
+import { expect, test, type Page, type Request } from '@playwright/test'
+import { createHash, randomInt, randomUUID } from 'node:crypto'
 
 type Action = [name: string, run: () => Promise<unknown>]
 
 const keys = ['Tab', 'Shift+Tab', 'Enter', 'Escape', 'Backspace', 'Space', 'ArrowDown', 'ArrowUp']
 
-async function chooseAction(page: Page, seed: string, step: number): Promise<Action> {
+async function chooseAction(
+    page: Page,
+    seed: string,
+    step: number,
+    account: ReadonlyMap<string, string>
+): Promise<Action> {
     const screen = await page.locator('body').evaluate((body) => {
         const selector =
             'a[href], button, input, textarea, select, [tabindex], [contenteditable], [role="button"]'
@@ -15,7 +20,13 @@ async function chooseAction(page: Page, seed: string, step: number): Promise<Act
             const rect = element.getBoundingClientRect()
             const x = Math.floor(rect.left + rect.width / 2)
             const y = Math.floor(rect.top + rect.height / 2)
-            if (x >= 0 && x < innerWidth && y >= 0 && y < innerHeight) points.push({ x, y })
+            if (x >= 0 && x < innerWidth && y >= 0 && y < innerHeight) {
+                points.push({
+                    x,
+                    y,
+                    input: element instanceof HTMLInputElement ? element.type : ''
+                })
+            }
         }
         return {
             points,
@@ -37,12 +48,28 @@ async function chooseAction(page: Page, seed: string, step: number): Promise<Act
         [`스크롤 ${dy}`, () => page.mouse.wheel(0, dy)],
         ['새로고침', () => page.reload()]
     ]
-    if (screen.back) actions.push(['뒤로 가기', () => page.evaluate(() => history.back())])
-    if (screen.forward) actions.push(['앞으로 가기', () => page.evaluate(() => history.forward())])
+    if (screen.back) actions.push(['뒤로 가기', () => page.goBack()])
+    if (screen.forward) actions.push(['앞으로 가기', () => page.goForward()])
+    if (screen.points.some(({ input }) => input === 'email')) {
+        actions.push([
+            '계정 정보 입력',
+            async () => {
+                // 화면 전환 중 사라진 입력란을 기다리지 않고 관찰한 좌표를 조작한다.
+                for (const { x, y, input } of screen.points) {
+                    const value = account.get(input)
+                    if (!value) continue
+                    await page.mouse.click(x, y)
+                    await page.keyboard.press('Control+a')
+                    await page.keyboard.insertText(value)
+                }
+            }
+        ])
+    }
 
     screen.points.push({
         x: bytes.readUInt16BE(4) % screen.width,
-        y: bytes.readUInt16BE(6) % screen.height
+        y: bytes.readUInt16BE(6) % screen.height,
+        input: ''
     })
     const clickCount = 1 + (bytes[8] % 3)
     for (const { x, y } of screen.points) {
@@ -65,6 +92,18 @@ test('무작위로 화면을 조작해도 처리되지 않은 예외와 서버 �
     page.setDefaultTimeout(testInfo.timeout)
     test.setTimeout(0)
 
+    const account = new Map([
+        ['text', 'Monkey User'],
+        ['email', `monkey-${randomUUID()}@example.com`],
+        ['password', 'Monkey password 123!']
+    ])
+    const pending = new Set<Request>()
+    if (steps !== undefined) {
+        page.on('request', (request) => pending.add(request))
+        page.on('requestfinished', (request) => pending.delete(request))
+        page.on('requestfailed', (request) => pending.delete(request))
+    }
+
     let failure: Error | undefined
     page.on('pageerror', (error) => {
         failure ??= error
@@ -80,12 +119,16 @@ test('무작위로 화면을 조작해도 처리되지 않은 예외와 서버 �
         await page.goto('/')
         if (failure) throw failure
         while (step < (steps ?? Infinity)) {
-            const [name, run] = await chooseAction(page, seed, ++step)
+            const [name, run] = await chooseAction(page, seed, ++step, account)
             recent.push(`${step}. ${new URL(page.url()).pathname} — ${name}`)
             if (recent.length > 20) recent.shift()
             await run()
             if (failure) throw failure
         }
+        // 마지막 조작으로 시작한 홈 조회와 HTTP 응답까지 확인한다.
+        await page.getByText('불러오는 중…', { exact: true }).waitFor({ state: 'hidden' })
+        await expect.poll(() => pending.size).toBe(0)
+        if (failure) throw failure
     } catch (error) {
         console.error(recent.join('\n'))
         console.error(`pnpm -C apps/web test:monkey ${seed} ${Math.max(1, step)}`)
