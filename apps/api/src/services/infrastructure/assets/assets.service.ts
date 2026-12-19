@@ -149,6 +149,10 @@ export class AssetsService {
         return this.toDtos(assets)
     }
 
+    /**
+     * 자산이 없으면 `undefined`, 자산은 있지만 소유자가 없으면 `null`을 반환한다.
+     * 소유자가 등록됐으면 `{ service, entityId }`를 반환한다.
+     */
     async findOwner(
         assetId: string
     ): Promise<{ entityId: string; service: string } | null | undefined> {
