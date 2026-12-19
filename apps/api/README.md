@@ -2,21 +2,12 @@
 
 ## SoLA의 모듈 의존 방향
 
-SoLA(Service-oriented Layered Architecture)에서는 도메인마다 Service, Repository, 모델, DTO를 한 모듈에 모은다.
+계층은 위에서부터 `Gateway → View → Application → Core → Infrastructure` 순이다. 상위 계층은 필요한 하위 계층을 직접 호출한다. 같은 계층의 두 도메인이 필요하면 상위 계층에서 두 서비스를 조합한다.
 
-계층은 위에서부터 `Gateway → View → Application → Core → Infrastructure` 순이다. 상위 계층은 `#core`, `#application` 같은 공개 별칭을 통해 어느 하위 계층이든 직접 호출할 수 있다. 같은 계층의 두 도메인이 필요하면 상위 계층에서 두 서비스를 호출한다.
+[SoLA 설계 가이드](SOLA.md)에서 본인 조회, 웹 홈 조회, 사진을 첨부한 회원가입을 예로 계층 선택과 모듈 연결 방법을 설명한다.
 
-### 어디에 책임을 둘까
+## HTTP 계약
 
-- 본인 정보 조회는 Gateway에서 Core를 직접 호출한다. 계정 정보와 사진 다운로드 URL을 조합하는 홈 화면 조회는 View에 둔다.
-- 사진을 첨부해 가입할 때 Application은 계정과 사진 소유자를 한 트랜잭션에 저장한다. 소유자 등록에 실패하면 계정도 생성되지 않는다.
-- Infrastructure는 업로드 완료를 확인하고 파일 소유자를 등록한다. S3 요청 서명은 [`@mannercode/nest-common`](../../libs/README.md)이 맡는다.
-
-Gateway 컨트롤러는 `AppModule`에 등록한다. 사용자 컨트롤러를 `UsersModule`에 등록하면 `Users → UserRegistration → Users` 순환 의존이 생긴다.
-
-### 데이터와 서비스 계약
-
-- **저장소** — 각 모듈은 자신의 컬렉션만 직접 읽고 쓴다. 다른 모듈의 데이터는 해당 서비스를 통해 조회한다. [Repository](../../libs/README.md#저장소와-트랜잭션)는 쿼리와 인덱스를 관리하고 고유 키 충돌을 처리한다.
 - **요청과 오류** — HTTP 요청을 검증하는 Zod 스키마에서 DTO 타입을 추론한다. 클라이언트가 구분해야 하는 4xx 응답에는 `code`를 넣고 5xx 원인은 서버 로그에 기록한다.
 - **인증** — 컨트롤러나 메서드에 [인증 정책](../../libs/README.md#http-인증)을 선언한다. 토큰 갱신과 로그아웃은 `@Public()`으로 액세스 토큰 검증을 생략하고 본문의 갱신 토큰을 검증한다. 로그아웃은 해당 세션의 갱신만 차단한다. 기존 액세스 토큰은 만료 전까지 유효하다.
 - **가입 사진** — 업로드 응답의 `expiresAt`은 S3 업로드 기한과 사진 소유자 등록 기한 중 이른 시각이다. 설정을 바꿔도 이미 발급한 두 기한은 유지된다.
