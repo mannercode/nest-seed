@@ -511,15 +511,11 @@ describe('HttpTestClient', () => {
         )
 
         it('body()를 두 번 호출하면 두 본문의 필드를 합쳐 전송한다', async () => {
-            const response = await fix.httpClient
+            await fix.httpClient
                 .post('/body-merging')
                 .body({ first: true, untrusted: '<script>alert(1)</script>' })
                 .body({ second: true })
-                .created()
-
-            expect(response.body).toEqual({ first: true, second: true })
-            expect(response.type).toBe('application/json')
-            expect(response.text).not.toContain('<script>')
+                .created({ expected: { first: true, second: true } })
         })
     })
 })

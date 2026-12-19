@@ -48,8 +48,11 @@ describe('RequestValidationPipe', () => {
         }
 
         describe('POST /', () => {
-            it('요청 본문이 스키마에 맞으면 201을 반환한다', async () => {
-                await fix.httpClient.post('/').body({ date: nullDate, sampleId: 'id' }).created()
+            it('요청 본문이 스키마에 맞으면 201과 밀리초 단위로 변환한 시각을 반환한다', async () => {
+                await fix.httpClient
+                    .post('/')
+                    .body({ date: '2026-01-01T00:00:00.123456Z', sampleId: 'id' })
+                    .created({ expected: { date: '2026-01-01T00:00:00.123Z', sampleId: 'id' } })
             })
 
             it('요청 본문에 정의하지 않은 필드가 있으면 400을 반환한다', async () => {
@@ -68,16 +71,24 @@ describe('RequestValidationPipe', () => {
         })
 
         describe.each(['/array', '/nested'])('POST %s', (path) => {
-            function requestBody(secondDate: Date | string) {
+            function requestBody(secondDate: string) {
                 const samples = [
-                    { date: nullDate, sampleId: 'first' },
+                    { date: '2026-01-01T00:00:00.987654Z', sampleId: 'first' },
                     { date: secondDate, sampleId: 'second' }
                 ]
                 return path === '/nested' ? { samples } : samples
             }
 
-            it('배열의 모든 항목이 스키마에 맞으면 201을 반환한다', async () => {
-                await fix.httpClient.post(path).body(requestBody(nullDate)).created()
+            it('201과 시각을 밀리초 단위로 변환한 항목을 요청 순서대로 반환한다', async () => {
+                await fix.httpClient
+                    .post(path)
+                    .body(requestBody('2026-01-01T00:00:00.123456Z'))
+                    .created({
+                        expected: [
+                            { date: '2026-01-01T00:00:00.987Z', sampleId: 'first' },
+                            { date: '2026-01-01T00:00:00.123Z', sampleId: 'second' }
+                        ]
+                    })
             })
 
             it('두 번째 항목의 날짜가 잘못되면 400과 오류 경로 1.date를 반환한다', async () => {

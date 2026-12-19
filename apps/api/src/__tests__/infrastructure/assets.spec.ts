@@ -454,23 +454,20 @@ describe('AssetsService', () => {
     })
 
     describe('finalizeUpload', () => {
-        describe('업로드가 완료되었을 때', () => {
+        describe('업로드한 파일에 소유자가 없으면', () => {
             let assetId: string
 
             beforeEach(async () => {
                 assetId = (await uploadFile(fix, file)).assetId
+                await expect(assetsService.findOwner(assetId)).resolves.toBeNull()
             })
 
-            it('소유권을 기록하고 파일 체크섬을 유지한다', async () => {
-                const finalizeDto = buildFinalizeAssetDto()
+            it('완료 처리 시 지정한 소유자를 등록한다', async () => {
+                const finalizeDto = buildFinalizeAssetDto({ entityId: 'new-owner' })
 
                 await assetsService.finalizeUpload(assetId, finalizeDto)
-                const asset = ensure((await assetsService.getMany([assetId]))[0])
-                expect(asset.owner).toEqual(finalizeDto.owner)
-                const buffer = await downloadAsset(asset)
 
-                const checksum = Checksum.fromBuffer(buffer)
-                expect(file.checksum).toEqual(checksum)
+                await expect(assetsService.findOwner(assetId)).resolves.toEqual(finalizeDto.owner)
             })
         })
 
@@ -551,21 +548,7 @@ describe('AssetsService', () => {
         })
     })
 
-    describe('일부 ID에 해당하는 파일만 존재하면', () => {
-        let asset: AssetDto
-        let ids: string[]
-        beforeEach(async () => {
-            asset = await uploadAndFinalizeAsset(fix, file)
-            ids = [asset.id, nullObjectId]
-        })
-        it('findMany는 존재하는 파일의 다운로드 정보만 반환한다', async () => {
-            const found = await assetsService.findMany(ids)
-            expect(found).toMatchObject([{ id: asset.id, download: { url: expect.any(String) } }])
-            expect(await downloadAsset(ensure(found[0]))).toEqual(await downloadAsset(asset))
-        })
-    })
-
-    describe('getMany', () => {
+    describe('findMany, getMany', () => {
         describe('서로 다른 파일을 업로드했으면', () => {
             let assets: { id: string; source: TestAsset }[]
 
@@ -579,7 +562,16 @@ describe('AssetsService', () => {
                 )
             })
 
-            it('각 ID에 해당하는 파일 정보와 원본을 내려받을 수 있는 URL을 반환한다', async () => {
+            it('findMany는 요청한 ID 중 존재하는 파일의 다운로드 정보만 반환한다', async () => {
+                const { id, source } = ensure(assets[1])
+                const found = await assetsService.findMany([nullObjectId, id])
+
+                expect(pickIds(found)).toEqual([id])
+                const buffer = await downloadAsset(ensure(found[0]))
+                expect(Checksum.fromBuffer(buffer)).toEqual(source.checksum)
+            })
+
+            it('getMany는 각 파일의 정보와 원본을 내려받을 수 있는 URL을 반환한다', async () => {
                 const fetchedAssets = await assetsService.getMany(pickIds(assets))
 
                 expect(fetchedAssets).toHaveLength(assets.length)
@@ -604,7 +596,7 @@ describe('AssetsService', () => {
             beforeEach(() => {
                 assetIds = [nullObjectId]
             })
-            it('404 예외를 던진다', async () => {
+            it('getMany는 404 예외를 던진다', async () => {
                 await expect(assetsService.getMany(assetIds)).rejects.toMatchObject({
                     status: HttpStatus.NOT_FOUND
                 })

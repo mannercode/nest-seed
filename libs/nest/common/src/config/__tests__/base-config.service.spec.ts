@@ -7,18 +7,44 @@ import {
 import { BaseConfigService } from '#common/config'
 
 describe('BaseConfigService', () => {
-    let fix: BaseConfigServiceFixture
+    describe('환경 변수로 설정하면', () => {
+        let fix: BaseConfigServiceFixture
 
-    beforeEach(async () => {
-        process.env['TEST_STRING_KEY'] = 'value'
-        process.env['TEST_NUMBER_KEY'] = '123'
-        process.env['TEST_NUMBER_ZERO_KEY'] = '0'
-        process.env['TEST_BOOLEAN_KEY'] = 'true'
-        process.env['TEST_BOOLEAN_FALSE_KEY'] = 'false'
+        beforeEach(async () => {
+            vi.stubEnv('TEST_STRING_KEY', 'value')
+            vi.stubEnv('TEST_NUMBER_KEY', '123')
+            vi.stubEnv('TEST_NUMBER_ZERO_KEY', '0')
+            vi.stubEnv('TEST_BOOLEAN_KEY', 'true')
+            vi.stubEnv('TEST_BOOLEAN_FALSE_KEY', 'false')
+            vi.stubEnv('not-exists-key', undefined)
 
-        fix = await createBaseConfigServiceFixture()
+            fix = await createBaseConfigServiceFixture()
+            return fix.teardown
+        })
+        afterEach(() => vi.unstubAllEnvs())
+
+        it.each([
+            ['getString', 'TEST_STRING_KEY', 'value'],
+            ['getNumber', 'TEST_NUMBER_KEY', 123],
+            ['getNumber', 'TEST_NUMBER_ZERO_KEY', 0],
+            ['getBoolean', 'TEST_BOOLEAN_KEY', true],
+            ['getBoolean', 'TEST_BOOLEAN_FALSE_KEY', false]
+        ] as const)('%s로 %s를 조회하면 %j를 반환한다', (method, key, expected) => {
+            expect(fix.appConfigService[method](key)).toBe(expected)
+        })
+
+        it.each(['getNumber', 'getBoolean'] as const)(
+            '%s로 없는 환경 변수를 조회하면 500 예외를 던진다',
+            (method) => {
+                expect(() => fix.appConfigService[method]('not-exists-key')).toThrow(
+                    expect.objectContaining({
+                        status: 500,
+                        cause: "Key 'not-exists-key' is not defined"
+                    })
+                )
+            }
+        )
     })
-    afterEach(() => fix.teardown())
 
     describe('getString', () => {
         describe.each([
@@ -36,17 +62,6 @@ describe('BaseConfigService', () => {
                 expect(() => service.getString('S')).toThrow(
                     expect.objectContaining({ status: 500, cause: "Key 'S' is not a string" })
                 )
-            })
-        })
-
-        describe('환경 변수 값이 비어 있지 않은 문자열이면', () => {
-            let key: string
-            beforeEach(() => {
-                key = 'TEST_STRING_KEY'
-            })
-            it('해당 값을 반환한다', () => {
-                const result = fix.appConfigService.getString(key)
-                expect(result).toBe('value')
             })
         })
 
@@ -118,43 +133,6 @@ describe('BaseConfigService', () => {
             })
         })
 
-        describe('환경 변수 값이 숫자 문자열이면', () => {
-            let key: string
-            beforeEach(() => {
-                key = 'TEST_NUMBER_KEY'
-            })
-            it('숫자로 변환해 반환한다', () => {
-                const result = fix.appConfigService.getNumber(key)
-                expect(result).toBe(123)
-            })
-        })
-
-        describe('환경 변수 값이 문자열 "0"이면', () => {
-            let key: string
-            beforeEach(() => {
-                key = 'TEST_NUMBER_ZERO_KEY'
-            })
-            it('0을 반환한다', () => {
-                const result = fix.appConfigService.getNumber(key)
-                expect(result).toBe(0)
-            })
-        })
-
-        describe('요청한 환경 변수가 없으면', () => {
-            let key: string
-            beforeEach(() => {
-                key = 'not-exists-key'
-            })
-            it('예외를 던진다', () => {
-                expect(() => fix.appConfigService.getNumber(key)).toThrow(
-                    expect.objectContaining({
-                        status: 500,
-                        cause: "Key 'not-exists-key' is not defined"
-                    })
-                )
-            })
-        })
-
         describe('설정 값이 숫자 문자열이면', () => {
             let service: BaseConfigService
             beforeEach(() => {
@@ -222,43 +200,6 @@ describe('BaseConfigService', () => {
             })
             it('원래 값을 반환한다', () => {
                 expect(service.getBoolean('B')).toBe(value)
-            })
-        })
-
-        describe('환경 변수 값이 문자열 "true"이면', () => {
-            let key: string
-            beforeEach(() => {
-                key = 'TEST_BOOLEAN_KEY'
-            })
-            it('true를 반환한다', () => {
-                const result = fix.appConfigService.getBoolean(key)
-                expect(result).toBe(true)
-            })
-        })
-
-        describe('환경 변수 값이 문자열 "false"이면', () => {
-            let key: string
-            beforeEach(() => {
-                key = 'TEST_BOOLEAN_FALSE_KEY'
-            })
-            it('false를 반환한다', () => {
-                const result = fix.appConfigService.getBoolean(key)
-                expect(result).toBe(false)
-            })
-        })
-
-        describe('요청한 환경 변수가 없으면', () => {
-            let key: string
-            beforeEach(() => {
-                key = 'not-exists-key'
-            })
-            it('예외를 던진다', () => {
-                expect(() => fix.appConfigService.getBoolean(key)).toThrow(
-                    expect.objectContaining({
-                        status: 500,
-                        cause: "Key 'not-exists-key' is not defined"
-                    })
-                )
             })
         })
 

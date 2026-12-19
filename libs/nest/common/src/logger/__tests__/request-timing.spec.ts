@@ -49,6 +49,7 @@ describe('request-timing', () => {
         let req: Request
         beforeEach(() => {
             req = {} as Request
+            now = 50
         })
         it('경과 시간을 조회하면 0을 반환한다', () => {
             expect(elapsedSinceRequestStart(req)).toBe(0)
