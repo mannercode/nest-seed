@@ -22,6 +22,7 @@ export type HomeView<BirthDate = string> = {
 
 export type PhotoUpload<ExpiresAt = string> = {
     assetId: string
+    /** S3 업로드 기한과 사진 소유자 등록 기한 중 이른 시각. 발급 후 설정을 바꿔도 두 기한은 유지된다. */
     expiresAt: ExpiresAt
     fields: Record<string, string>
     method: 'POST'
