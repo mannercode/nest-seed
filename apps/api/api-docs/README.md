@@ -4,18 +4,12 @@
 
 [회원가입 예제](specs/users.spec)를 실행하는 컴퓨터에서는 API가 발급한 S3 주소로도 접속할 수 있어야 한다.
 
-Linux에서 Bash, curl, jq가 필요하다. 이 폴더에서 [`bash run.sh 서버주소`](run.sh)를 실행한다.
+Linux에서 Bash, curl, jq가 필요하다. 이 폴더에서 대상 서버에 맞게 [스크립트](run.sh)를 실행한다.
 
-```bash
-bash run.sh localhost:3000
-bash run.sh https://api.example.com
-```
+- 로컬 서버 — `bash run.sh`는 환경 변수 `API_PORT`를 읽어 `http://localhost:${API_PORT}`로 요청한다.
+- 외부 서버 — `bash run.sh https://api.example.com`처럼 서버 주소를 지정한다.
 
-서버 주소를 생략하려면 환경 변수 `API_PORT`를 설정한다. 이때 요청 주소는 `http://localhost:${API_PORT}`다.
-
-[예제](specs/)는 직접 로그인해 인증 헤더를 설정한다.
-
-비밀번호가 맞는데도 429가 나오면 로그인 제한이 풀린 뒤 다시 실행한다. 예제는 401 응답을 확인하려고 일부러 틀린 비밀번호를 쓴다. 같은 IP에서 반복 실행하면 로그인 실패 한도에 걸릴 수 있다.
+[예제](specs/)는 자동으로 로그인하며 401 응답을 확인하려고 틀린 비밀번호도 쓴다. 같은 IP에서 반복 실행해 429가 나오면 로그인 제한이 풀린 뒤 다시 실행한다.
 
 ## 실패 처리와 종료 코드
 

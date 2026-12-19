@@ -39,7 +39,7 @@ Dev Container를 닫아도 개발용 DB와 S3 같은 서비스는 Docker 호스�
 
 - API 문서 예제, 웹 테스트, [경합 테스트와 벤치마크](apps/api/README.md#경합-테스트와-벤치마크)를 실행한 뒤에도 개발 DB에 계정이, S3 버킷에 파일이 남을 수 있다.
 - [Restate 복구 검사](apps/api/infra/tests/restate-journal-recovery.test.js) 중에는 작업 처리가 잠시 멈출 수 있다. 검사 과정에서 개발용 Restate를 강제로 종료했다가 다시 시작한다.
-- [웹 테스트](apps/web/tests/run.sh)가 성공하거나 몽키 테스트 또는 [Playwright UI](apps/web/README.md#playwright-ui)를 `Ctrl+C`로 중지하면 이 프로젝트의 API와 웹 컨테이너를 삭제한다. 이미 종료된 테스트 컨테이너도 삭제한다. 실패하면 로그를 확인할 수 있도록 컨테이너를 남겨 둔다.
+- [웹 테스트](apps/web/tests/run.sh)가 성공하면 이 프로젝트의 API와 웹 컨테이너를 삭제한다. 몽키 테스트나 [Playwright UI](apps/web/README.md#playwright-ui)를 `Ctrl+C`로 중지해도 삭제한다. 실패하면 로그 확인을 위해 컨테이너를 남겨 둔다.
 
 Dev Container의 저장소 루트에서 CI와 같은 검사를 실행한다.
 
@@ -50,8 +50,6 @@ pnpm lint && pnpm test
 [웹 몽키 테스트](apps/web/README.md#몽키-테스트)는 `pnpm test`와 별도로 실행한다.
 
 ## 환경 설정
-
-Docker 호스트가 마운트할 폴더를 찾으므로 호스트와 Dev Container에서 저장소의 절대 경로(`WORKSPACE_ROOT`)를 같게 둔다.
 
 Dev Container가 `COMPOSE_PROJ_NAME`을 `<호스트 계정>-<저장소 폴더>`로 설정한다. 아래 두 Compose 프로젝트는 이 이름의 네트워크를 함께 쓴다.
 

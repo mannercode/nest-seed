@@ -43,7 +43,6 @@ Nest 서비스 테스트에는 `createTestContext`를, HTTP 테스트에는 `cre
 
 `HttpTestClient`는 리디렉션을 따라가지 않고 첫 응답을 사용한다.
 
-- **상태 코드를 미리 알 때** — 200은 `ok()`, 429는 `tooManyRequests()`, 503은 `serviceUnavailable()`로 확인한다. `send(status)`로 예상 코드를 직접 지정할 수도 있다. 자동 검증을 쓰려면 [Vitest 설정](../tools/vitest-config.mjs)에서 `test.globals`를 `true`로 지정해 전역 `expect`를 켠다.
-- **상태 코드를 직접 확인할 때** — 인자 없이 `send()`를 호출하면 상태 코드를 검사하지 않고 오류 응답도 그대로 반환한다. 전역 `expect`는 필요 없다. 예를 들어 같은 이메일로 가입 요청을 동시에 두 번 보냈다면 두 응답을 모아 하나는 201, 다른 하나는 409인지 확인한다.
+- **상태 코드 검증** — `send(status)`는 전역 `expect`로 상태 코드를 검증하므로 [Vitest 설정](../tools/vitest-config.mjs)에서 `test.globals`를 `true`로 지정한다. `send()`는 상태 코드를 검사하지 않고 오류 응답도 그대로 반환한다.
 - **[응답 비교](testing/src/__tests__/http.test-client.spec.ts)** — `request.ok({ schema, expected })`는 응답을 DTO로 바꿔 `expected`와 비교한다. `request.ok({ expected })`는 응답 JSON을 그대로 `expected`와 비교한다.
 - **[SSE](testing/src/__tests__/http.test-client.spec.ts)** — `request.sse()`의 `readyHandler`가 호출된 뒤 별도 클라이언트로 메시지를 발행한다. `finally`에서 `request.abort()`로 구독을 닫는다.

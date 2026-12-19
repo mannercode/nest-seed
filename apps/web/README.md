@@ -20,7 +20,7 @@
 
 ## 사진 프록시
 
-웹 서버와 API에서 `S3_ENDPOINT`와 `S3_BUCKET`을 각각 같은 값으로 설정한다. [`/storage` 프록시](src/app/storage/route.ts)는 이 버킷의 사진만 주고받는다.
+웹 서버와 API에서 `S3_ENDPOINT`와 `S3_BUCKET`을 각각 같은 값으로 설정한다. [`/storage` 프록시](src/app/storage/route.ts)는 설정한 S3 엔드포인트와 버킷을 가리키는 URL로만 요청을 전달한다.
 
 웹 서버는 API가 발급한 URL을 그대로 사용한다. 호스트, 경로, 쿼리를 바꾸면 S3 서명이 맞지 않을 수 있다. URL의 호스트명에 버킷 이름이 들어 있다면 웹 서버에서 그 호스트명으로 접속할 수 있어야 한다.
 
@@ -28,27 +28,20 @@
 
 ## 몽키 테스트
 
-[웹 테스트 실행 시 주의사항](../../README.md#검사)을 확인하고 Dev Container의 저장소 루트에서 실행한다. 인자를 생략하면 매번 새 시드로 시작해 오류가 발생하거나 `Ctrl+C`를 누를 때까지 반복한다. 시드(0 이상의 정수)와 행동 횟수(양의 정수)를 함께 지정할 수도 있다.
+[몽키 테스트](tests/monkey/monkey.spec.ts)는 홈에서 시작해 화면을 무작위로 조작한다. 처리되지 않은 자바스크립트 예외나 HTTP 5xx 응답이 발생하면 실패한다.
 
-```bash
-pnpm -C apps/web test:monkey
-pnpm -C apps/web test:monkey 319 50
-```
+[웹 테스트 실행 시 주의사항](../../README.md#검사)을 확인하고 Dev Container의 저장소 루트에서 실행한다.
 
-[몽키 테스트](tests/monkey/monkey.spec.ts)는 홈 화면에서 시작한다. 화면의 임의 좌표나 조작할 수 있는 요소를 클릭하거나 연타하고 키 입력, 문자열 입력, 스크롤, 뒤로 가기, 앞으로 가기, 새로고침을 무작위로 섞는다. 처리되지 않은 자바스크립트 예외나 HTTP 5xx 응답이 발생하면 실패한다.
+- `pnpm -C apps/web test:monkey` — 새 시드로 시작해 실패하거나 `Ctrl+C`를 누를 때까지 반복한다. 오래 실행하면 메모리 사용량이 늘 수 있다.
+- `pnpm -C apps/web test:monkey 319 50` — 시드(0 이상의 정수)와 행동 횟수(양의 정수)를 순서대로 지정한다.
 
-실패하면 최근 행동 최대 20개와 재실행 명령을 출력한다. 시드와 화면 상태가 같으면 같은 행동을 고른다. 응답 시점에 따라 화면 상태는 달라질 수 있다. 횟수를 지정한 실행이 실패하면 `apps/web/tests/_output/test-results/` 아래에 `trace.zip`도 남긴다.
-
-터미널에서 횟수 없이 실행하면 트레이스 저장을 끈다. Playwright 러너는 실행 중에 각 조작을 기록하므로 오래 실행할수록 메모리 사용량이 늘 수 있다. UI에서는 타임라인도 계속 기록한다.
+실패하면 최근 행동과 재실행 명령을 출력한다. 터미널에서 실행할 때는 횟수를 지정한 경우에만 `apps/web/tests/_output/test-results/` 아래에 `trace.zip`도 남긴다. 같은 시드라도 응답 시점에 따라 화면 상태가 달라지면 다른 행동을 고를 수 있다.
 
 ## Playwright UI
 
-Dev Container의 저장소 루트에서 [몽키 테스트](#몽키-테스트) 명령 끝에 `--ui`를 붙인다. [일반 웹 E2E](tests/e2e)는 `pnpm -C apps/web test --ui`로 연다.
+Remote SSH에서는 VS Code의 `Remote: Auto Forward Ports` 설정을 켠다. VS Code 통합 터미널에서 Dev Container의 저장소 루트로 이동해 실행한다.
 
-```bash
-pnpm -C apps/web test:monkey --ui
-```
+- [일반 웹 E2E](tests/e2e) — `pnpm -C apps/web test --ui`
+- [몽키 테스트](#몽키-테스트) — `pnpm -C apps/web test:monkey --ui`
 
-Remote SSH에서는 VS Code의 `Remote: Auto Forward Ports` 설정을 켜고 통합 터미널에서 실행한다. [Dev Container](../../.devcontainer/devcontainer.json)는 UI 포트 `9323`을 전달하도록 설정한다. [실행 스크립트](tests/run.sh)는 VS Code가 화면 재생용 임시 포트도 감지하도록 터미널에 `Trace Viewer` 주소를 출력한다.
-
-로컬 브라우저에서 `Listening on`에 표시된 주소(`http://127.0.0.1:9323`)를 열고 `Run all`을 누른다. 타임라인이 보이지 않으면 VS Code의 포트 패널에서 `Trace Viewer` 포트를 같은 번호로 전달하고 새로고침한다. 실행만 중지하려면 `Stop`을 누르고, UI를 닫으려면 터미널에서 `Ctrl+C`를 누른다.
+로컬 브라우저에서 `Listening on`에 표시된 주소를 연다. 타임라인이 보이지 않으면 VS Code의 포트 패널에서 터미널에 표시된 `Trace Viewer` 포트를 같은 번호로 전달하고 새로고침한다.

@@ -4,24 +4,7 @@
 
 SoLA(Service-oriented Layered Architecture)에서는 도메인마다 Service, Repository, 모델, DTO를 한 모듈에 모은다.
 
-상위 계층은 필요한 하위 계층을 직접 호출할 수 있다. 같은 계층에 있는 두 도메인의 기능이 모두 필요하면 상위 계층에서 두 서비스를 호출한다.
-
-```mermaid
-flowchart TB
-    Gateway["Gateway<br/>HTTP 진입점·인증·입력 변환"]
-    View["View<br/>화면에 필요한 데이터를 모은다"]
-    Application["Application<br/>여러 서비스를 호출해 한 작업을 처리한다"]
-    Core["Core<br/>도메인별 데이터와 규칙, 저장소를 관리한다"]
-    Infrastructure["Infrastructure<br/>앱에서 파일 저장, 메시지 전송, 비동기 작업을<br/>어떻게 처리할지 정한다"]
-    Gateway -->|본인 정보 조회| Core
-    Gateway -->|사진 첨부 가입| Application
-    Gateway -->|홈 화면 조회| View
-    Gateway -->|이벤트 발행·작업 제출| Infrastructure
-    Application --> Core
-    Application --> Infrastructure
-    View --> Core
-    View --> Infrastructure
-```
+계층은 위에서부터 `Gateway → View → Application → Core → Infrastructure` 순이다. 상위 계층은 어느 하위 계층이든 직접 호출할 수 있다. 같은 계층의 두 도메인이 모두 필요하면 상위 계층에서 두 서비스를 호출한다.
 
 ### 어디에 책임을 둘까
 
@@ -40,13 +23,9 @@ Gateway 컨트롤러는 [`AppModule`](src/app.module.ts)에 등록한다. 사용
 
 Repository는 쿼리와 인덱스를 관리하고 [이메일 중복처럼 고유 키가 겹치는 경우](src/services/core/users/users.repository.ts)를 처리한다. [공유 저장소의 조회와 트랜잭션 계약](../../libs/README.md#저장소와-트랜잭션)
 
-[`AssetsService.findOwner()`](src/services/infrastructure/assets/assets.service.ts)의 반환값은 자산과 소유자 등록 여부에 따라 달라진다.
+[`AssetsService.findOwner()`](src/services/infrastructure/assets/assets.service.ts)는 자산이 없으면 `undefined`, 자산은 있지만 소유자가 없으면 `null`, 소유자가 등록됐으면 `{ service, entityId }`를 반환한다.
 
-- 자산이 없으면 `undefined`를 반환한다.
-- 자산은 있지만 아직 소유자가 없으면 `null`을 반환한다.
-- 소유자가 있으면 소유 서비스와 엔티티 ID를 `{ service, entityId }`로 반환한다.
-
-HTTP 요청은 Zod 스키마로 검증한다. DTO 타입도 이 스키마에서 추론한다. [수정 요청](src/services/core/users/dtos/update-user.dto.ts)에서 필드를 생략하면 기존 값이 유지된다. `null`은 해당 필드의 스키마가 허용할 때만 보낼 수 있다.
+HTTP 요청은 [Zod 스키마](src/services/core/users/dtos/update-user.dto.ts)로 검증하고 DTO 타입도 같은 스키마에서 추론한다. [`PATCH /users/me`](src/__tests__/core/users.spec.ts)에서 `name`을 생략하면 기존 이름을 유지하고 `null`을 보내면 400을 반환한다.
 
 사진을 S3에 올리는 기한과 가입할 때 사진 소유자를 등록하는 기한은 따로 있다. [사진 업로드 응답](src/services/infrastructure/assets/assets.service.ts)의 `expiresAt`은 둘 중 먼저 끝나는 시각이다. 유효기간 설정을 바꿔도 발급 당시 정한 두 기한은 그대로다.
 
@@ -65,9 +44,7 @@ HTTP 요청은 Zod 스키마로 검증한다. DTO 타입도 이 스키마에서 
 
 개발 서버나 Vitest에서 [Restate 등록](src/bootstrap.ts) 중 `unknown host name` 오류가 나면 Dev Container의 호스트명이 숫자로만 되어 있는지 확인한다.
 
-개발 서버, [API 컨테이너](compose.yml), [여러 API 복제본을 실행하는 테스트 환경](tests/compose.yml)은 같은 개발 DB와 S3 버킷을 쓴다. [작업 결과](src/services/infrastructure/job-demo/job-demo.repository.ts)는 DB에, 사진은 S3에 저장한다.
-
-세 환경은 서로 다른 `PROJECT_ID`를 쓴다. 이 값으로 Redis 세션, NATS 이벤트, [Restate 워크플로 이름](src/services/infrastructure/job-demo/worker.ts)을 구분한다.
+개발 서버, [API 컨테이너](compose.yml), [여러 API 복제본을 실행하는 테스트 환경](tests/compose.yml)은 개발 DB와 S3 버킷을 공유한다. Redis 세션, NATS 이벤트, [Restate 워크플로 이름](src/services/infrastructure/job-demo/worker.ts)은 환경별 `PROJECT_ID`로 구분한다.
 
 ## 테스트
 
