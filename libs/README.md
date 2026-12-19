@@ -1,7 +1,7 @@
 # 공유 라이브러리
 
 - `@mannercode/utils`는 브라우저와 서버에서 함께 쓴다. Node.js나 NestJS에 의존하는 코드는 여기에 두지 않는다.
-- `@mannercode/nest-common`은 MongoDB, Redis, NATS, S3, Restate 연결과 SDK 호출을 맡는다. 앱은 접속 설정, 쿼리와 인덱스, 이벤트 내용, 워크플로 단계를 정한다.
+- `@mannercode/nest-common`은 외부 서비스 연결과 SDK 호출을 맡는다. 접속 설정과 쿼리, 이벤트 내용, 워크플로 단계는 앱에서 정한다.
 - `@mannercode/nest-testing`은 Nest 테스트 앱과 HTTP 클라이언트를 제공한다. 앱의 개발 의존성에 둔다.
 
 다른 프로젝트에서 [nest-common](nest/common/package.json)이나 [nest-testing](nest/testing/package.json)을 쓰면 해당 패키지의 `peerDependencies`를 설치한다. 앱과 테스트는 같은 버전의 Nest를 쓴다. Nest core가 두 번 로드되면 같은 클래스도 다르게 인식해 의존성 주입에 실패할 수 있다.

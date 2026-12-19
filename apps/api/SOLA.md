@@ -40,14 +40,13 @@ flowchart LR
 
 예를 들어 [`UserRegistrationService`](src/services/application/user-registration/user-registration.service.ts)는 계정 생성과 사진 소유자 등록을 묶는다. 소유자 등록에 실패하면 계정 생성도 롤백된다.
 
-S3 쓰기와 메시지 발행은 [트랜잭션 콜백](../../libs/README.md#저장소와-트랜잭션) 밖에서 처리한다. 콜백은 여러 번 실행될 수 있다. MongoDB 트랜잭션을 롤백해도 파일과 메시지는 남으므로 복구 방법을 따로 정한다.
+S3 쓰기와 메시지 발행은 [트랜잭션 콜백](../../libs/README.md#저장소와-트랜잭션) 밖에서 처리한다. MongoDB 트랜잭션을 롤백해도 파일과 메시지는 남으므로 복구 방법을 따로 정한다.
 
 ## 도메인 모듈을 연결하는 방법
 
 한 도메인의 서비스, Repository, 모델, DTO를 한 모듈에 둔다. 각 모듈은 자신의 컬렉션만 직접 읽고 쓴다. 다른 모듈의 데이터가 필요하면 그 모듈의 공개 서비스를 호출한다.
 
-- **데이터 소유권** — 저장소는 데이터를 소유한 도메인에 둔다. 예를 들어 이메일 중복 오류는 Core의 `UsersRepository`가 처리한다.
-- **외부 연동** — Infrastructure가 파일의 소유권과 업로드 상태를 관리하고, [`@mannercode/nest-common`](../../libs/README.md)이 S3 요청 서명과 SDK 호출을 맡는다.
+파일 소유권과 업로드 상태는 Infrastructure가 관리한다. S3 요청 서명과 SDK 호출은 [`@mannercode/nest-common`](../../libs/README.md)이 맡는다.
 
 ### 공개 진입점과 의존성 주입
 

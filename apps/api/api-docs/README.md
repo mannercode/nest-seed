@@ -10,7 +10,7 @@ Linux에서 Bash, curl, jq를 준비한다. [회원가입 예제](specs/users.sp
 - API 컨테이너 — Dev Container에서 `bash run.sh "http://api:${API_PORT:?}"`를 실행한다.
 - 외부 서버 — `bash run.sh https://api.example.com`처럼 서버 주소를 지정한다.
 
-[예제](specs/)는 자동으로 로그인한다. 401 응답을 확인할 때는 일부러 틀린 비밀번호를 쓴다. 같은 IP에서 반복 실행해 429가 나오면 로그인 제한이 풀린 뒤 다시 실행한다.
+[예제](specs/)에는 로그인 실패(401) 테스트가 포함된다. 같은 IP에서 반복 실행하다 429 응답을 받으면 로그인 제한이 풀린 뒤 다시 시도한다.
 
 ## 실패 처리와 종료 코드
 
