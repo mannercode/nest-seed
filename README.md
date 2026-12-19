@@ -19,7 +19,7 @@ VS Code의 Remote SSH로 Docker 호스트에 접속해 저장소를 열고 `Reop
 
 ## 실행과 검증
 
-개발 서버, 앱 컨테이너, 테스트가 함께 쓰는 DB와 S3는 Dev Container를 닫아도 Docker 호스트에서 계속 실행될 수 있다. 중지했다면 `pnpm -C apps/api infra:up`으로 다시 시작한다.
+Dev Container를 닫아도 개발용 DB와 S3 등은 Docker 호스트에서 계속 실행될 수 있다. 중지했다면 `pnpm -C apps/api infra:up`으로 다시 시작한다.
 
 ### 빌드한 앱 실행
 

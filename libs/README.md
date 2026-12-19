@@ -12,7 +12,7 @@
 
 - **조회** — `find`는 대상이 없으면 `null`을 반환하고 `findMany`는 찾은 문서만 반환한다. `get`과 `getMany`는 요청한 문서가 하나라도 없으면 `NotFoundException`을 던진다.
 - **문서 ID** — CRUD에는 문자열 ID를 넘긴다. 문서 ID 필터는 `this.idFilter(id)`나 `this.idsFilter(ids)`로 만든다. 집계의 `_id`는 일반 문자열일 수도 있다.
-- **CRUD 결과** — `_id`는 `id`로 바뀐다. `projection`에서 `_id`를 제외하면 `id`도 없다. 기본 `projection`을 쓰면 `MongoDocumentRepository<User, typeof userProjection>`처럼 두 번째 타입 인자를 지정한다.
+- **CRUD 결과** — `_id`는 `id`로 바뀐다. `projection`에서 `_id`를 제외하면 `id`도 없다.
 - **집계 결과** — `_id`를 포함한 필드 이름을 유지한다. 중첩된 값까지 `ObjectId`는 문자열로, BSON 날짜는 `Temporal.Instant`로 바꾼다.
 
 트랜잭션 콜백 안에서만 `TransactionContext`를 사용한다. 각 저장소에 같은 값을 전달하고 작업을 하나씩 실행한다. 드라이버가 콜백을 다시 실행할 수 있으므로 S3 쓰기와 메시지 발행은 콜백 밖에서 한다. `wtimeout` 오류가 나도 데이터가 이미 저장됐을 수 있다.

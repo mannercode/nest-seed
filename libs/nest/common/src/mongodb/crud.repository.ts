@@ -37,6 +37,10 @@ const initializationByClient = new WeakMap<MongoClient, Map<string, Promise<void
 export type CrudRepositoryOptions<Projection extends Document | undefined = Document | undefined> =
     { hardDelete?: boolean; indexes?: IndexDescription[]; projection?: Projection }
 
+/**
+ * 기본 `projection`을 조회 결과 타입에 반영하려면
+ * `MongoDocumentRepository<User, typeof userProjection>`처럼 두 번째 타입 인자를 지정한다.
+ */
 export abstract class MongoDocumentRepository<
     Doc extends CrudDocument,
     Projection extends Document | undefined = undefined

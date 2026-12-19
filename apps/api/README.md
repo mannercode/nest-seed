@@ -47,4 +47,4 @@ Vitest 통합 테스트는 워커마다 별도의 DB와 S3 버킷을 쓰고 테�
 - 경합 테스트 — `pnpm -C apps/api race user-signup-race`로 같은 이메일의 동시 가입 요청 중 한 건만 성공하는지 확인한다. 시나리오 이름을 생략하면 목록이 표시된다.
 - 벤치마크 — `pnpm -C apps/api benchmark`로 사용자 API의 처리량과 지연 시간을 측정한다.
 
-두 검사 모두 [Compose 네트워크](tests/compose.yml) 안에서 실행하므로 호스트에 포트를 열 필요가 없다. API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [Nginx](tests/nginx.conf)는 본문이 1 MiB를 넘는 요청을 거절한다.
+API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 [Nginx](tests/nginx.conf)는 본문이 1 MiB를 넘는 요청을 거절한다.
