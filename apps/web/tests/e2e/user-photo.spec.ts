@@ -47,7 +47,7 @@ for (const [condition, target] of [
 
 test.describe('가입 양식에 사진을 첨부한 뒤', () => {
     const imagePath = join(import.meta.dirname, 'fixtures/image.png')
-    const password = 'Photo password 1234!'
+    const password = '🌱'.repeat(15)
     let email: string
     test.beforeEach(async ({ page }) => {
         email = `photo-${randomUUID()}@example.com`
@@ -57,7 +57,9 @@ test.describe('가입 양식에 사진을 첨부한 뒤', () => {
         await page.getByLabel('비밀번호').fill(password)
         await page.getByLabel('사진 (선택)').setInputFiles(imagePath)
     })
-    test('가입하고 로그인하면 본인 정보와 업로드한 사진을 표시한다', async ({ page }) => {
+    test('이모지 15자로 가입하고 로그인하면 본인 정보와 업로드한 사진을 표시한다', async ({
+        page
+    }) => {
         await page.getByRole('button', { name: '회원가입' }).click()
         await expect(page).toHaveURL(`${WEB_BASE_URL}/login`)
         await page.getByRole('textbox', { name: '이메일' }).fill(email)
