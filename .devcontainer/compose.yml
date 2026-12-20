@@ -21,7 +21,6 @@ services:
             - ../apps/api/.env.api
             - ../apps/web/.env.web
         environment:
-            # 컨테이너 안에서는 Compose가 정규화한 프로젝트 이름을 쓴다.
             WORKSPACE_NAME: ${COMPOSE_PROJECT_NAME:?}
         depends_on:
             mongo-setup: { condition: service_completed_successfully }
