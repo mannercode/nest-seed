@@ -1,0 +1,33 @@
+name: Test API Mutation
+on:
+    workflow_dispatch:
+    schedule:
+        - cron: '17 */6 * * *'
+permissions:
+    contents: read
+jobs:
+    api-mutation:
+        runs-on: ubuntu-26.04-arm
+        steps:
+            - uses: actions/checkout@v7.0.1
+            - name: Run API tests and Stryker in devcontainer
+              timeout-minutes: 240
+              uses: ./.github/actions/devcontainer
+              with:
+                  runCmd: |
+                      set -eo pipefail
+                      reportDir=apps/api/_output/mutation
+                      mkdir -p "$reportDir"
+                      {
+                          vmstat -w -t 30 &
+                          monitorPid=$!
+                          trap 'kill "$monitorPid"' EXIT
+                          pnpm -C apps/api test:vitest &&
+                              pnpm -C apps/api test:mutation --concurrency 4
+                      } 2>&1 | tee "$reportDir/run.log"
+            - name: Upload mutation logs and reports
+              if: always()
+              uses: actions/upload-artifact@v7.0.2
+              with:
+                  name: api-mutation
+                  path: apps/api/_output/mutation/

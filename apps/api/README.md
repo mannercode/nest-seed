@@ -36,7 +36,9 @@ Vitest 통합 테스트는 워커마다 별도의 DB와 S3 버킷을 쓰고 테�
 
 ### 변이 테스트
 
-[별도 실행 요청이 있을 때만](../../AGENTS.md#검증과-커밋) Vitest 통과 후 `pnpm -C apps/api test:mutation`을 실행한다. StrykerJS가 매번 API 전체의 변이를 새로 검사한다. 테스트를 삭제할 때는 삭제 전후의 결과를 비교해 이전에 잡던 변이를 놓치는지 확인한다.
+[Test API Mutation](../../.github/workflows/test-api-mutation.yaml)은 GitHub Actions에서 6시간마다 Vitest 통과 후 워커 4개로 API 전체의 변이를 검사한다. 실행 로그에서 진행 상황과 CPU·메모리 사용량을 확인할 수 있다. 검사가 실패해도 `api-mutation` 아티팩트에 그때까지 생성된 로그와 보고서를 업로드한다. 러너가 종료되면 업로드되지 않을 수 있다.
+
+로컬에서는 [별도 실행 요청이 있을 때만](../../AGENTS.md#검증과-커밋) Vitest 통과 후 `pnpm -C apps/api test:mutation`을 실행한다. StrykerJS가 매번 API 전체의 변이를 새로 검사한다. 테스트를 삭제할 때는 삭제 전후의 결과를 비교해 이전에 잡던 변이를 놓치는지 확인한다.
 
 특정 소스 파일만 검사하려면 `--mutate`로 `apps/api` 기준 경로를 지정한다. `--testFiles`로 테스트를 제한하면 모듈을 불러올 때 적용해야 할 변이가 잘못 살아남을 수 있다.
 
