@@ -146,7 +146,7 @@ describe('운영 지표', () => {
         const success = exported['nest.cron.last_success']
         expect(success).toMatchObject({
             scope: 'nest.assets',
-            attributes: { 'job.name': 'cleanup-expired-uploads' }
+            attributes: { 'job.name': 'process-asset-deletions' }
         })
         expect(success?.value).toBeGreaterThanOrEqual(started)
         expect(success?.value).toBeLessThanOrEqual(Date.now() / 1000)
@@ -171,7 +171,7 @@ describe('운영 지표', () => {
 
         await expect(storage.isUploadComplete({ key: removed.key })).resolves.toBe(false)
         const exported = await collect()
-        const attributes = { 'job.name': 'cleanup-expired-uploads' }
+        const attributes = { 'job.name': 'process-asset-deletions' }
         expect(exported).toMatchObject({
             'nest.cron.failures': { attributes, value: 1 },
             'nest.assets.delete.failures': { value: 2 },

@@ -67,9 +67,9 @@ updates:
     # Dependabot은 .env.infra의 *_IMAGE 변수를 해석하지 못하므로 이미지 digest는 직접 확인한다.
     - package-ecosystem: docker-compose
       directories:
+          - '/.devcontainer/infra'
           - '/apps/web/tests'
           - '/apps/api'
-          - '/apps/api/infra'
           - '/apps/api/tests'
           - '/apps/web'
       schedule:

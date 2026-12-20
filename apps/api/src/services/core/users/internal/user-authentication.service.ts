@@ -17,9 +17,7 @@ export class UserAuthenticationService {
 
     async authenticate({ email, password }: UserCredentialsDto) {
         const user = await this.repository.findForAuthentication({ email })
-        const passwordHash = user?.password
-
-        const isValid = await this.verifyPassword(password, passwordHash)
+        const isValid = await this.verifyPassword(password, user?.passwordHash)
 
         return user && isValid ? user : null
     }

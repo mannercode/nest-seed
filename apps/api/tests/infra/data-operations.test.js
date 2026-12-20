@@ -42,7 +42,7 @@ async function startMongo(cleanup, replica = false) {
     const { stdout } = await docker(
         'run',
         '--network',
-        process.env.COMPOSE_PROJ_NAME,
+        process.env.WORKSPACE_NAME,
         '--detach',
         '--name',
         name,

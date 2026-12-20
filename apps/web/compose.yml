@@ -1,4 +1,4 @@
-name: ${COMPOSE_PROJ_NAME:?}-web
+name: ${WORKSPACE_NAME:?}-web
 
 services:
     web:
@@ -20,5 +20,5 @@ services:
 
 networks:
     default:
-        name: ${COMPOSE_PROJ_NAME:?}
+        name: ${WORKSPACE_NAME:?}
         external: true

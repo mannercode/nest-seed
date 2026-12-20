@@ -9,7 +9,6 @@ import {
 } from '@mannercode/nest-common'
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
 import { z } from 'zod'
-import { CreateUserDto, UpdateUserDto } from './dtos/index.js'
 import { UserErrors } from './errors.js'
 import { User } from './models/index.js'
 
@@ -17,10 +16,13 @@ const UserWriteSchema = z.strictObject({
     birthDate: z.instanceof(Temporal.PlainDate),
     email: z.string().min(1),
     name: z.string().min(1),
-    password: z.string().min(1)
+    passwordHash: z.string().min(1)
 })
 const UserPatchSchema = UserWriteSchema.partial()
-const userProjection = { password: 0 } as const
+type UserWriteDto = z.infer<typeof UserWriteSchema>
+export type UserPatchDto = z.infer<typeof UserPatchSchema>
+
+const userProjection = { passwordHash: 0 } as const
 
 @Injectable()
 export class UsersRepository extends MongoDocumentRepository<User, typeof userProjection> {
@@ -32,23 +34,17 @@ export class UsersRepository extends MongoDocumentRepository<User, typeof userPr
     }
 
     async create(
-        createDto: CreateUserDto,
+        input: UserWriteDto,
         photoAssetId: string | null,
         transaction?: TransactionContext
     ): Promise<User> {
-        UserWriteSchema.parse(createDto)
-        const user = this.newDocument()
-        user.authVersion = 0
-        user.name = createDto.name
-        user.email = createDto.email
-        user.birthDate = createDto.birthDate
-        user.password = createDto.password
-        user.photoAssetId = photoAssetId
+        const fields = UserWriteSchema.parse(input)
+        const user = { ...this.newDocument(), ...fields, authVersion: 0, photoAssetId }
         try {
             await this.insertOne(user, transaction)
         } catch (error) {
             if (isDuplicateKeyError(error)) {
-                throw new ConflictException(UserErrors.EmailAlreadyExists(createDto.email))
+                throw new ConflictException(UserErrors.EmailAlreadyExists(user.email))
             }
             throw error
         }
@@ -62,15 +58,15 @@ export class UsersRepository extends MongoDocumentRepository<User, typeof userPr
         return user ? this.toDomainDocument(user) : null
     }
 
-    async update(userId: string, updateDto: UpdateUserDto) {
-        UserPatchSchema.parse(updateDto)
-        const patch: Partial<Pick<User, 'birthDate' | 'email' | 'name' | 'password'>> = {}
-        assignIfDefined(patch, updateDto, 'name')
-        assignIfDefined(patch, updateDto, 'email')
-        assignIfDefined(patch, updateDto, 'birthDate')
-        assignIfDefined(patch, updateDto, 'password')
+    async update(userId: string, input: UserPatchDto) {
+        const fields = UserPatchSchema.parse(input)
+        const patch: UserPatchDto = {}
+        assignIfDefined(patch, fields, 'name')
+        assignIfDefined(patch, fields, 'email')
+        assignIfDefined(patch, fields, 'birthDate')
+        assignIfDefined(patch, fields, 'passwordHash')
         const update = this.timestamped({ $set: patch })
-        if (patch.password !== undefined) update.$inc.authVersion = 1
+        if (patch.passwordHash !== undefined) update.$inc.authVersion = 1
 
         try {
             const user = await this.findAndUpdateDocument(
@@ -83,14 +79,14 @@ export class UsersRepository extends MongoDocumentRepository<User, typeof userPr
 
             return this.toDomainDocument(user)
         } catch (error) {
-            if (isDuplicateKeyError(error) && updateDto.email) {
-                throw new ConflictException(UserErrors.EmailAlreadyExists(updateDto.email))
+            if (isDuplicateKeyError(error) && patch.email) {
+                throw new ConflictException(UserErrors.EmailAlreadyExists(patch.email))
             }
             throw error
         }
     }
 
-    protected override toDomainDocument<T extends Omit<User, 'password'>>(doc: T): T {
+    protected override toDomainDocument<T extends Omit<User, 'passwordHash'>>(doc: T): T {
         doc.birthDate = plainDateFromMongo(doc.birthDate)
         return doc
     }

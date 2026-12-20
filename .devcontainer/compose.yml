@@ -1,0 +1,35 @@
+name: ${WORKSPACE_NAME:?}
+
+include:
+    - path:
+          - ./infra/compose.mongo.yml
+          - ./infra/compose.redis.yml
+          - ./infra/compose.s3.yml
+          - ./infra/compose.nats.yml
+          - ./infra/compose.restate.yml
+      env_file: ./infra/.env.infra
+
+services:
+    devcontainer:
+        build:
+            context: ..
+            dockerfile: .devcontainer/Dockerfile
+        container_name: ${COMPOSE_PROJECT_NAME:?}
+        env_file:
+            - .env
+            - ./infra/.env.infra
+            - ../apps/api/.env.api
+            - ../apps/web/.env.web
+        environment:
+            # 컨테이너 안에서는 Compose가 정규화한 프로젝트 이름을 쓴다.
+            WORKSPACE_NAME: ${COMPOSE_PROJECT_NAME:?}
+        depends_on:
+            mongo-setup: { condition: service_completed_successfully }
+            redis-setup: { condition: service_completed_successfully }
+            s3-setup: { condition: service_completed_successfully }
+            nats: { condition: service_healthy }
+            restate: { condition: service_healthy }
+
+networks:
+    default:
+        name: ${COMPOSE_PROJECT_NAME:?}

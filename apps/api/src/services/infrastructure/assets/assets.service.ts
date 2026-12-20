@@ -25,10 +25,10 @@ import {
 import { AssetErrors } from './errors.js'
 import { Asset } from './models/index.js'
 
-const CLEANUP_LOCK_KEY = 'cleanup-expired-uploads'
+const DELETION_LOCK_KEY = 'process-asset-deletions'
 // 락이 만료되면 두 정리 작업이 겹칠 수 있다.
 // 삭제 상태를 기록하고 같은 파일을 여러 번 삭제해도 결과가 같도록 한다.
-const CLEANUP_LOCK_TTL_MS = 5 * 60 * 1000
+const DELETION_LOCK_TTL_MS = 5 * 60 * 1000
 
 @Injectable()
 export class AssetsService {
@@ -48,8 +48,8 @@ export class AssetsService {
 
     async processDeletions() {
         // 모든 복제본이 실행하므로 한 복제본만 작업하도록 분산 락을 쓴다.
-        await this.cache.withLock(CLEANUP_LOCK_KEY, CLEANUP_LOCK_TTL_MS, async () => {
-            const attributes = { 'job.name': CLEANUP_LOCK_KEY }
+        await this.cache.withLock(DELETION_LOCK_KEY, DELETION_LOCK_TTL_MS, async () => {
+            const attributes = { 'job.name': DELETION_LOCK_KEY }
             const start = performance.now()
             try {
                 const now = DateUtil.now()

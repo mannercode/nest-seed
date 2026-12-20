@@ -167,6 +167,11 @@ class HttpTestClientController {
         res.status(404).json({ error: 'Not Found', message: 'Cannot GET' })
     }
 
+    @Get('disconnect-before-headers')
+    disconnectBeforeHeaders(@Res() res: Response) {
+        res.destroy()
+    }
+
     @Get('unavailable-event-stream')
     unavailableEventStream(@Res() res: Response) {
         res.status(503).type('text/event-stream').end()

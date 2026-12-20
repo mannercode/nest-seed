@@ -9,5 +9,6 @@ next-env.d.ts
 .DS_Store
 desktop.ini
 scheduled_tasks.lock
+/.devcontainer/.env
 
 /ops/stateful/charts/

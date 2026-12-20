@@ -1,6 +1,8 @@
 x-mongo-base: &mongo-base
     extends: { file: ./compose.common.yml, service: common-options }
     image: ${MONGO_IMAGE}
+    # MongoDB가 종료 신호를 받으면 최대 15초 동안 진행 중인 요청을 마친 뒤 데이터를 기록한다.
+    stop_grace_period: 30s
     deploy: { resources: { limits: { memory: 2g } } }
     ulimits: { nofile: { soft: 65536, hard: 65536 } }
     # 개발 및 테스트용 MongoDB 복제 묶음(Replica Set)이다.

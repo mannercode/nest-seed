@@ -1,4 +1,4 @@
-name: ${COMPOSE_PROJ_NAME:?}-observability
+name: ${WORKSPACE_NAME:?}-observability
 
 services:
     ops-collector:
@@ -70,7 +70,7 @@ configs:
 networks:
     default: { internal: true }
     apps:
-        name: ${COMPOSE_PROJ_NAME:?}
+        name: ${WORKSPACE_NAME:?}
         external: true
 
 volumes:
