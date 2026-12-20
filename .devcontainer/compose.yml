@@ -2,12 +2,12 @@ name: ${WORKSPACE_NAME:?}
 
 include:
     - path:
-          - ../apps/api/infra/compose.mongo.yml
-          - ../apps/api/infra/compose.redis.yml
-          - ../apps/api/infra/compose.s3.yml
-          - ../apps/api/infra/compose.nats.yml
-          - ../apps/api/infra/compose.restate.yml
-      env_file: ../apps/api/infra/.env.infra
+          - ./infra/compose.mongo.yml
+          - ./infra/compose.redis.yml
+          - ./infra/compose.s3.yml
+          - ./infra/compose.nats.yml
+          - ./infra/compose.restate.yml
+      env_file: ./infra/.env.infra
 
 services:
     devcontainer:
@@ -17,7 +17,7 @@ services:
         container_name: ${COMPOSE_PROJECT_NAME:?}
         env_file:
             - .env
-            - ../apps/api/infra/.env.infra
+            - ./infra/.env.infra
             - ../apps/api/.env.api
             - ../apps/web/.env.web
         environment:

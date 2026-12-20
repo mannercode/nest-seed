@@ -15,7 +15,7 @@
         "test:vitest": "vitest run --coverage",
         "pretest:mutation": "pnpm build:deps",
         "test:mutation": "env -u STRYKER_MUTATOR_WORKER stryker run",
-        "test:restate": "node --test --test-concurrency=1 --test-reporter=spec infra/tests/restate-journal-recovery.test.js",
+        "test:restate": "node --test --test-concurrency=1 --test-reporter=spec tests/infra/restate-journal-recovery.test.js",
         "pretest:api-docs": "pnpm app:up",
         "test:api-docs": "bash api-docs/run.sh \"http://api:${API_PORT:?}\"",
         "posttest:api-docs": "pnpm app:down",
@@ -29,7 +29,7 @@
         "benchmark": "bash tests/benchmark/run.sh",
         "db:migrate": "node scripts/data/migrate.js",
         "db:recovery": "node scripts/data/recovery.js",
-        "test:data": "node --test infra/tests/data-operations.test.js"
+        "test:data": "node --test tests/infra/data-operations.test.js"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "3.1194.0",
