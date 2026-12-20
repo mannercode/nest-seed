@@ -8,7 +8,7 @@ import {
     pickIds,
     S3ObjectService
 } from '@mannercode/nest-common'
-import { zeroObjectId } from '@mannercode/nest-testing'
+import { nullObjectId } from '@mannercode/nest-testing'
 import { getVitestPoolId } from '@mannercode/tools/vitest-helpers'
 import { sleep } from '@mannercode/utils'
 import { HttpStatus, Logger } from '@nestjs/common'
@@ -543,7 +543,7 @@ describe('AssetsService', () => {
                 await expect(assetsService.isUploadComplete(assetId)).resolves.toBe(true)
             }
             it('엔티티 ID만 다르면 409 예외를 던지고 기존 소유권과 파일을 유지한다', async () => {
-                await expectClaimConflict(buildClaimAssetDto({ entityId: zeroObjectId }))
+                await expectClaimConflict(buildClaimAssetDto({ entityId: nullObjectId }))
             })
             it('서비스만 다르면 409 예외를 던지고 기존 소유권과 파일을 유지한다', async () => {
                 await expectClaimConflict(buildClaimAssetDto({ service: 'other-service' }))
@@ -553,7 +553,7 @@ describe('AssetsService', () => {
         describe('ID에 해당하는 에셋이 없으면', () => {
             let assetId: Parameters<typeof assetsService.claim>[0]
             beforeEach(() => {
-                assetId = zeroObjectId
+                assetId = nullObjectId
             })
             it('404 예외를 던진다', async () => {
                 await expect(
@@ -579,7 +579,7 @@ describe('AssetsService', () => {
 
             it('findMany는 요청한 ID 중 존재하는 파일의 다운로드 정보만 반환한다', async () => {
                 const { id, source } = ensure(assets[1])
-                const found = await assetsService.findMany([zeroObjectId, id])
+                const found = await assetsService.findMany([nullObjectId, id])
 
                 expect(pickIds(found)).toEqual([id])
                 const buffer = await downloadAsset(ensure(found[0]))
@@ -609,7 +609,7 @@ describe('AssetsService', () => {
         describe('ID에 해당하는 에셋이 없으면', () => {
             let assetIds: Parameters<typeof assetsService.getMany>[0]
             beforeEach(() => {
-                assetIds = [zeroObjectId]
+                assetIds = [nullObjectId]
             })
             it('getMany는 404 예외를 던진다', async () => {
                 await expect(assetsService.getMany(assetIds)).rejects.toMatchObject({
@@ -647,7 +647,7 @@ describe('AssetsService', () => {
                 it('목록에 있는 두 에셋의 기록과 파일만 삭제한다', async () => {
                     const [first, second, remaining] = assets
 
-                    await assetsService.deleteMany([first.id, zeroObjectId, second.id])
+                    await assetsService.deleteMany([first.id, nullObjectId, second.id])
 
                     for (const asset of [first, second]) {
                         await expect(assetsService.findOwner(asset.id)).resolves.toBeUndefined()

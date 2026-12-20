@@ -1,5 +1,5 @@
 import { RestateWorkflowClient, TemporalJsonSerde } from '@mannercode/nest-common'
-import { zeroObjectId } from '@mannercode/nest-testing'
+import { nullObjectId } from '@mannercode/nest-testing'
 import type { INestApplication } from '@nestjs/common'
 import {
     context,
@@ -191,7 +191,7 @@ describe('JobDemoService', () => {
         it('존재하지 않는 작업 ID로 조회하면 404를 반환한다', async () => {
             await submitTextJob('existing')
             await fix.httpClient
-                .get('/job-demo/jobs/' + zeroObjectId)
+                .get('/job-demo/jobs/' + nullObjectId)
                 .headers({ Authorization: 'Bearer ' + token })
                 .notFound()
         })

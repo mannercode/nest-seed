@@ -1,5 +1,5 @@
 import { MongoConnection } from '@mannercode/nest-common'
-import { HttpTestClient, zeroObjectId, plainDate } from '@mannercode/nest-testing'
+import { HttpTestClient, nullObjectId, plainDate } from '@mannercode/nest-testing'
 import { omit } from '@mannercode/utils'
 import { Collection, MongoClient } from 'mongodb'
 import { randomUUID } from 'node:crypto'
@@ -486,9 +486,9 @@ describe('UsersService', () => {
         describe('요청한 ID 중 일부가 존재하지 않으면', () => {
             it('누락된 ID를 담은 예외를 던진다', async () => {
                 await expect(
-                    fix.module.get(UsersService).getMany([user.id, zeroObjectId])
+                    fix.module.get(UsersService).getMany([user.id, nullObjectId])
                 ).rejects.toMatchObject({
-                    response: expectedErrors.multipleDocumentsNotFound([zeroObjectId])
+                    response: expectedErrors.multipleDocumentsNotFound([nullObjectId])
                 })
             })
         })
@@ -498,8 +498,8 @@ describe('UsersService', () => {
         describe('ID에 해당하는 사용자가 없으면', () => {
             it('사용자 없음 예외를 던진다', async () => {
                 await expect(
-                    fix.module.get(UsersService).update(zeroObjectId, {})
-                ).rejects.toMatchObject({ response: expectedErrors.documentNotFound(zeroObjectId) })
+                    fix.module.get(UsersService).update(nullObjectId, {})
+                ).rejects.toMatchObject({ response: expectedErrors.documentNotFound(nullObjectId) })
             })
         })
     })
@@ -519,7 +519,7 @@ describe('UsersService', () => {
         describe('ID에 해당하는 사용자가 없으면', () => {
             it('오류 없이 끝난다', async () => {
                 await expect(
-                    fix.module.get(UsersService).deleteMany([zeroObjectId])
+                    fix.module.get(UsersService).deleteMany([nullObjectId])
                 ).resolves.toBeUndefined()
             })
         })

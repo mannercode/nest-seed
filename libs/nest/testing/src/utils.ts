@@ -3,16 +3,15 @@ import inspector from 'node:inspector'
 export type InstantInput = Temporal.Instant | number | string
 export type PlainDateInput = Temporal.PlainDate | string
 
-/** Date 객체를 받는 스키마·어댑터의 테스트에 사용할 기준 시각이다. */
+// `null`로 시작하는 상수는 값 자체가 중요하지 않은 테스트에서 필수 입력을 채울 때 쓴다.
+// 모두 타입에 맞는 고정값이다. 실제 `null`을 검사할 때는 `null`을 직접 전달한다.
 export const nullDate = new Date(0)
-export const epochInstant = Temporal.Instant.fromEpochMilliseconds(0)
-export const epochPlainDate = Temporal.PlainDate.from('1970-01-01')
-export const zeroObjectId = '000000000000000000000000'
-export {
-    epochInstant as nullInstant,
-    epochPlainDate as nullPlainDate,
-    zeroObjectId as nullObjectId
-}
+export const nullInstant = Temporal.Instant.fromEpochMilliseconds(0)
+export const nullPlainDate = Temporal.PlainDate.from('1970-01-01')
+
+/** 존재하지 않는 대상을 가리킬 때는 이 ID로 테스트 데이터를 만들지 않는다. */
+export const nullObjectId = '000000000000000000000000'
+
 export const oid = (value: number) => value.toString(16).padStart(24, '0')
 
 /** 오프셋이 포함된 ISO 시각 문자열이나 epoch 밀리초로 Instant를 만든다. */
