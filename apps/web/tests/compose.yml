@@ -1,4 +1,4 @@
-name: ${COMPOSE_PROJ_NAME:?}
+name: ${WORKSPACE_NAME:?}-app
 
 include:
     - ${WORKSPACE_ROOT:?}/apps/api/compose.yml
@@ -49,4 +49,4 @@ services:
     e2e-ui:
         extends: { service: e2e }
         # VS Code가 Dev Container의 루프백에서 Playwright UI를 전달한다.
-        network_mode: container:${DEVCONTAINER_PROJECT_NAME:?}
+        network_mode: container:${WORKSPACE_NAME:?}

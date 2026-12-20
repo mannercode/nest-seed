@@ -55,7 +55,7 @@ API, 웹, `nest-common`, `nest-testing`, `utils`의 전체 테스트는 구문·
 
 ## 환경 설정
 
-Dev Container와 개발 인프라는 저장소 폴더명을 Compose 프로젝트 이름으로 쓴다. API와 테스트는 폴더명에 `-app`, 웹은 `-web`, 관측 환경은 `-observability`를 붙인다. `COMPOSE_PROJECT_NAME`은 이 이름들을 덮어쓰므로 설정하지 않는다.
+Dev Container의 `WORKSPACE_NAME`은 Compose가 저장소 폴더명으로 정한 개발 인프라의 프로젝트 이름이다. API와 테스트는 이 이름에 `-app`, 웹은 `-web`, 관측 환경은 `-observability`를 붙인다. `COMPOSE_PROJECT_NAME`은 이 이름들을 덮어쓰므로 설정하지 않는다.
 
 Dev Container를 열 때 폴더명과 Testcontainers 설정을 `.devcontainer/.env`에 다시 쓴다. 호스트 IP가 바뀌면 컨테이너를 다시 빌드한다.
 

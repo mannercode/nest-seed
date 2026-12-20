@@ -20,10 +20,10 @@ jobs:
                       repeat: 30
                       setup: |
                           cd apps/api
-                          test "${DEVCONTAINER_PROJECT_NAME:?}" = "${WORKSPACE_ROOT##*/}"
-                          test "$(docker compose config --format json | jq -r .name)" = "${DEVCONTAINER_PROJECT_NAME}-app"
+                          test "${WORKSPACE_NAME:?}" = "${WORKSPACE_ROOT##*/}"
+                          test "$(docker compose config --format json | jq -r .name)" = "${WORKSPACE_NAME}-app"
                           infra_state() {
-                              docker ps -q -f "label=com.docker.compose.project=$DEVCONTAINER_PROJECT_NAME" -f health=healthy |
+                              docker ps -q -f "label=com.docker.compose.project=$WORKSPACE_NAME" -f health=healthy |
                                   xargs docker inspect |
                                   jq -e '
                                       map({service: .Config.Labels["com.docker.compose.service"], id: .Id, startedAt: .State.StartedAt}) |

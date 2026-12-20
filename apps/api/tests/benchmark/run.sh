@@ -18,7 +18,7 @@ if [[ -n $changes ]]; then dirty=true; fi
 engine=$(docker info -f '{{.OSType}}/{{.Architecture}} {{.NCPU}} CPUs {{.MemTotal}} bytes, Docker {{.ServerVersion}}')
 images=$({
     docker compose ps -q
-    docker compose -p "${DEVCONTAINER_PROJECT_NAME:?}" -f "${WORKSPACE_ROOT:?}/.devcontainer/compose.yml" ps --format json |
+    docker compose -p "${WORKSPACE_NAME:?}" -f "${WORKSPACE_ROOT:?}/.devcontainer/compose.yml" ps --format json |
         jq -r 'select(.Service != "devcontainer") | .ID'
 } |
     xargs docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.Image}}' | sort)

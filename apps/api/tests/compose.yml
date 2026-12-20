@@ -1,4 +1,4 @@
-name: ${COMPOSE_PROJ_NAME:?}
+name: ${WORKSPACE_NAME:?}-app
 
 include:
     - ../compose.yml

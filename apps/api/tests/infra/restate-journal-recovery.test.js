@@ -12,7 +12,7 @@ import { connect } from '@restatedev/restate-sdk-clients'
 
 const execFileAsync = promisify(execFile)
 const devcontainerDir = join(requiredEnvironment('WORKSPACE_ROOT'), '.devcontainer')
-const compose = ['compose', '-p', requiredEnvironment('DEVCONTAINER_PROJECT_NAME')]
+const compose = ['compose', '-p', requiredEnvironment('WORKSPACE_NAME')]
 const ADMIN_URL = requiredEnvironment('RESTATE_ADMIN_URL').replace(/\/+$/, '')
 const INGRESS_URL = requiredEnvironment('RESTATE_INGRESS_URL')
 
