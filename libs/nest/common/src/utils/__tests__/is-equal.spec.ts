@@ -110,12 +110,15 @@ describe('isEqual', () => {
         expect(isEqual(first, second)).toBe(false)
     })
 
-    it.each([
-        { difference: '키로 쓴', key: 1, at: 0 },
-        { difference: '값에 중첩된', key: 0, at: 1 }
-    ])('두 Map에서 $difference Instant만 다르면 false를 반환한다', ({ key, at }) => {
+    it('두 Map의 키로 쓴 Instant만 다르면 false를 반환한다', () => {
         const first = new Map([[instant(0), { at: instant(0) }]])
-        const second = new Map([[instant(key), { at: instant(at) }]])
+        const second = new Map([[instant(1), { at: instant(0) }]])
+        expect(isEqual(first, second)).toBe(false)
+    })
+
+    it('두 Map의 값에 중첩된 Instant만 다르면 false를 반환한다', () => {
+        const first = new Map([[instant(0), { at: instant(0) }]])
+        const second = new Map([[instant(0), { at: instant(1) }]])
         expect(isEqual(first, second)).toBe(false)
     })
 

@@ -68,41 +68,25 @@ describe('이벤트 서비스 수명 주기', () => {
 describe('ownsEventStream', () => {
     const event = eventDemoResources(projectId('worker-1'))
     const appEvent = eventDemoResources('app')
-    describe.each([
-        {
-            condition: '테스트 스트림과 단일 subject가 일치하면',
-            name: event.streamName,
-            subjects: [event.subjects.queued],
-            owned: true
-        },
-        {
-            condition: '다른 스트림이 테스트 subject를 사용하면',
-            name: 'other',
-            subjects: [event.subjects.queued],
-            owned: false
-        },
-        {
-            condition: '스트림 이름이 같아도 수신 전용 subject를 사용하면',
-            name: event.streamName,
-            subjects: [event.subjects.received],
-            owned: false
-        },
-        {
-            condition: '다른 subject도 함께 사용하면',
-            name: event.streamName,
-            subjects: [event.subjects.queued, 'other'],
-            owned: false
-        },
-        {
-            condition: '앱이 생성한 스트림이면',
-            name: appEvent.streamName,
-            subjects: [appEvent.subjects.queued],
-            owned: false
-        }
-    ])('$condition', ({ name, subjects, owned }) => {
-        it(`${owned}를 반환한다`, () => {
-            expect(ownsEventStream({ name, subjects })).toBe(owned)
-        })
+
+    function expectStreamOwnership(name: string, subjects: string[], owned: boolean) {
+        expect(ownsEventStream({ name, subjects })).toBe(owned)
+    }
+
+    it('테스트 스트림이 발행용 subject만 사용하면 true를 반환한다', () => {
+        expectStreamOwnership(event.streamName, [event.subjects.queued], true)
+    })
+    it('다른 스트림이 테스트 subject를 사용하면 false를 반환한다', () => {
+        expectStreamOwnership('other', [event.subjects.queued], false)
+    })
+    it('테스트 스트림이 수신 전용 subject를 사용하면 false를 반환한다', () => {
+        expectStreamOwnership(event.streamName, [event.subjects.received], false)
+    })
+    it('테스트 스트림이 다른 subject도 함께 사용하면 false를 반환한다', () => {
+        expectStreamOwnership(event.streamName, [event.subjects.queued, 'other'], false)
+    })
+    it('앱이 생성한 스트림이면 false를 반환한다', () => {
+        expectStreamOwnership(appEvent.streamName, [appEvent.subjects.queued], false)
     })
 })
 
@@ -176,10 +160,7 @@ describe('POST /event-demo/messages', () => {
                 .internalServerError()
         })
     })
-    describe.each([
-        { condition: '전달이 가능하면', failFirst: false },
-        { condition: '첫 전달이 실패하면', failFirst: true }
-    ])('$condition', ({ failFirst }) => {
+    describe('두 사용자가 SSE를 구독한 상태에서', () => {
         let mine: ReturnType<typeof openEventStream>
         beforeEach(async () => {
             const applicant = buildCreateUserDto({ email: 'other@mail.com' })
@@ -198,22 +179,27 @@ describe('POST /event-demo/messages', () => {
                 .body({ message: 'other event' })
                 .accepted()
             expectEvent(await other.firstMessage(), { id: body.id, message: 'other event' })
-            if (failFirst)
-                vi.spyOn(fix.module.get(EventDemoService), 'broadcast').mockRejectedValueOnce(
-                    new Error('NATS temporarily unavailable')
-                )
         })
-        it('202와 이벤트 ID를 반환하고 SSE 구독자는 자기 메시지만 같은 ID로 받는다', async () => {
+        async function expectOwnEvent(message: string) {
             const { body } = await fix.httpClient
                 .post('/event-demo/messages')
                 .headers({ Authorization: 'Bearer ' + session.accessToken })
-                .body({ message: 'hello event' })
+                .body({ message })
                 .accepted()
             await mine.firstMessage()
             expect(body).toEqual({ id: expect.stringMatching(/\S/) })
             for (const event of mine.messages) {
-                expectEvent(event, { id: body.id, message: 'hello event' })
+                expectEvent(event, { id: body.id, message })
             }
+        }
+        it('발행하면 202와 이벤트 ID를 반환하고 구독자는 자기 메시지만 같은 ID로 받는다', async () => {
+            await expectOwnEvent('hello event')
+        })
+        it('첫 전달이 실패해도 202와 이벤트 ID를 반환하고 재시도 후 자기 메시지만 같은 ID로 받는다', async () => {
+            vi.spyOn(fix.module.get(EventDemoService), 'broadcast').mockRejectedValueOnce(
+                new Error('NATS temporarily unavailable')
+            )
+            await expectOwnEvent('hello event')
         })
     })
 })
@@ -258,23 +244,25 @@ describe('메시지 소비자의 입력과 종료', () => {
             expect(consumer.isRunning).toBe(false)
         })
     })
-    describe.each([
-        { condition: '구독 종료로 읽기가 끝나면', failed: false },
-        { condition: '구독 종료로 읽기에 실패하면', failed: true }
-    ])('다음 메시지를 기다리다가 $condition', ({ failed }) => {
+    describe('다음 메시지를 기다리는 동안 구독을 종료하면', () => {
+        let pending: PromiseWithResolvers<IteratorResult<DurableMessage>>
         beforeEach(() => {
-            const pending = Promise.withResolvers<IteratorResult<DurableMessage>>()
+            pending = Promise.withResolvers()
             next.mockReturnValue(pending.promise)
-            messages.close = async () => {
-                if (failed) pending.reject(new Error('closed'))
-                else pending.resolve({ done: true, value: undefined })
-            }
         })
-        it('소비 작업을 끝내고 종료 오류로 기록하지 않는다', async () => {
+        async function expectCleanShutdown() {
             await consumer.onModuleInit()
             await consumer.onModuleDestroy()
             expect(consumer.isRunning).toBe(false)
             expect(errors).not.toHaveBeenCalled()
+        }
+        it('구독 종료로 읽기가 끝나면 오류를 기록하지 않고 소비를 멈춘다', async () => {
+            messages.close = async () => pending.resolve({ done: true, value: undefined })
+            await expectCleanShutdown()
+        })
+        it('구독 종료로 읽기에 실패해도 오류를 기록하지 않고 소비를 멈춘다', async () => {
+            messages.close = async () => pending.reject(new Error('closed'))
+            await expectCleanShutdown()
         })
     })
     describe('소비 작업이 끝나기 전에 구독 종료가 실패하면', () => {

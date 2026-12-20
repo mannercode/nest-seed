@@ -10,18 +10,20 @@ describe('DateUtil', () => {
             expect(date.toString()).toBe('1999-01-02')
         })
 
-        describe.each([
-            { condition: 'YYYYMMDD 입력이 빈 문자열이면', input: '' },
-            { condition: '입력 날짜의 월이 13이면', input: '20201301' },
-            { condition: '입력 날짜가 2월 30일이면', input: '20230230' }
-        ])('$condition', ({ input }) => {
-            let value: string
-            beforeEach(() => {
-                value = input
-            })
-            it('예외를 던진다', () => {
-                expect(() => DateUtil.fromYMD(value)).toThrow()
-            })
+        function expectInvalidYmd(input: string) {
+            expect(() => DateUtil.fromYMD(input)).toThrow()
+        }
+
+        it('YYYYMMDD 입력이 빈 문자열이면 예외를 던진다', () => {
+            expectInvalidYmd('')
+        })
+
+        it('입력 날짜의 월이 13이면 예외를 던진다', () => {
+            expectInvalidYmd('20201301')
+        })
+
+        it('입력 날짜가 2월 30일이면 예외를 던진다', () => {
+            expectInvalidYmd('20230230')
         })
     })
 
@@ -58,26 +60,31 @@ describe('DateUtil', () => {
         )
     })
 
-    describe.each([
-        { method: 'earliest', result: '가장 이른', expected: '2022-01-01T12:00:00Z' },
-        { method: 'latest', result: '가장 늦은', expected: '2022-01-03T15:30:00Z' }
-    ] as const)('$method', ({ method, result, expected }) => {
-        describe('시각 목록이 정렬되지 않았으면', () => {
-            const instants = [
-                Temporal.Instant.from('2022-01-02T09:20:00Z'),
-                Temporal.Instant.from('2022-01-01T12:00:00Z'),
-                Temporal.Instant.from('2022-01-03T15:30:00Z'),
-                Temporal.Instant.from('2022-01-02T11:30:00Z')
-            ]
-            it(result + ' 시각을 반환한다', () => {
-                expect(DateUtil[method](instants).equals(expected)).toBe(true)
-            })
-        })
-        describe('시각 목록이 비어 있으면', () => {
-            it('예외를 던진다', () => {
-                expect(() => DateUtil[method]([])).toThrow(InternalServerErrorException)
-            })
-        })
+    function unsortedInstants() {
+        return [
+            Temporal.Instant.from('2022-01-02T09:20:00Z'),
+            Temporal.Instant.from('2022-01-01T12:00:00Z'),
+            Temporal.Instant.from('2022-01-03T15:30:00Z'),
+            Temporal.Instant.from('2022-01-02T11:30:00Z')
+        ]
+    }
+
+    it('earliest는 정렬되지 않은 목록에서 가장 이른 시각을 반환한다', () => {
+        const earliest = DateUtil.earliest(unsortedInstants())
+        expect(earliest.equals('2022-01-01T12:00:00Z')).toBe(true)
+    })
+
+    it('earliest는 시각 목록이 비어 있으면 InternalServerErrorException을 던진다', () => {
+        expect(() => DateUtil.earliest([])).toThrow(InternalServerErrorException)
+    })
+
+    it('latest는 정렬되지 않은 목록에서 가장 늦은 시각을 반환한다', () => {
+        const latest = DateUtil.latest(unsortedInstants())
+        expect(latest.equals('2022-01-03T15:30:00Z')).toBe(true)
+    })
+
+    it('latest는 시각 목록이 비어 있으면 InternalServerErrorException을 던진다', () => {
+        expect(() => DateUtil.latest([])).toThrow(InternalServerErrorException)
     })
 
     it('epoch 기준 Instant를 반환한다', () => {
@@ -188,42 +195,27 @@ describe('DateUtil', () => {
 
     describe('입력 정규화', () => {
         describe('instantFromInput', () => {
-            describe.each([
-                {
-                    condition: '입력이 나노초 정밀도의 Instant이면',
-                    input: Temporal.Instant.from('2023-06-18T12:12:34.123456789Z'),
-                    expected: '2023-06-18T12:12:34.123Z'
-                },
-                {
-                    condition: '입력이 Date 객체이면',
-                    input: new Date(1),
-                    expected: '1970-01-01T00:00:00.001Z'
-                },
-                {
-                    condition: '입력이 UTC 시각 문자열이면',
-                    input: '1970-01-01T00:00:00.002Z',
-                    expected: '1970-01-01T00:00:00.002Z'
-                }
-            ])('$condition', ({ input, expected }) => {
-                let value: typeof input
-                beforeEach(() => {
-                    value = input
-                })
-                it('밀리초 정밀도로 반환한다', () => {
-                    expect(DateUtil.instantFromInput(value).toString()).toBe(expected)
-                })
+            it.each([
+                [
+                    Temporal.Instant.from('2023-06-18T12:12:34.123456789Z'),
+                    '2023-06-18T12:12:34.123Z'
+                ],
+                [new Date(1), '1970-01-01T00:00:00.001Z'],
+                ['1970-01-01T00:00:00.002Z', '1970-01-01T00:00:00.002Z']
+            ] as const)('입력이 %j이면 밀리초 정밀도의 시각 %s를 반환한다', (input, expected) => {
+                expect(DateUtil.instantFromInput(input).toString()).toBe(expected)
             })
-            describe.each([
-                { label: 'UTC가 아닌', input: '1970-01-01T00:00:00+09:00' },
-                { label: '초가 없는', input: '1970-01-01T00:00Z' }
-            ])('$label 시각 문자열이면', ({ input }) => {
-                let value: string
-                beforeEach(() => {
-                    value = input
-                })
-                it('예외를 던진다', () => {
-                    expect(() => DateUtil.instantFromInput(value)).toThrow()
-                })
+
+            function expectInvalidInstant(input: string) {
+                expect(() => DateUtil.instantFromInput(input)).toThrow()
+            }
+
+            it('UTC가 아닌 시각 문자열을 입력하면 예외를 던진다', () => {
+                expectInvalidInstant('1970-01-01T00:00:00+09:00')
+            })
+
+            it('초가 없는 시각 문자열을 입력하면 예외를 던진다', () => {
+                expectInvalidInstant('1970-01-01T00:00Z')
             })
         })
         describe('plainDateFromInput', () => {
@@ -236,30 +228,12 @@ describe('DateUtil', () => {
                     expect(DateUtil.plainDateFromInput(date)).toBe(date)
                 })
             })
-            describe.each([
-                {
-                    condition: '입력이 Date 객체이면',
-                    input: new Date('2023-06-18T23:00:00Z'),
-                    expected: '2023-06-18'
-                },
-                {
-                    condition: '입력이 날짜 문자열이면',
-                    input: '2023-06-18',
-                    expected: '2023-06-18'
-                },
-                {
-                    condition: '입력이 확장 연도 문자열이면',
-                    input: '+010000-01-02',
-                    expected: '+010000-01-02'
-                }
-            ])('$condition', ({ input, expected }) => {
-                let value: typeof input
-                beforeEach(() => {
-                    value = input
-                })
-                it('해당 날짜를 반환한다', () => {
-                    expect(DateUtil.plainDateFromInput(value).toString()).toBe(expected)
-                })
+            it.each([
+                [new Date('2023-06-18T23:00:00Z'), '2023-06-18'],
+                ['2023-06-18', '2023-06-18'],
+                ['+010000-01-02', '+010000-01-02']
+            ] as const)('입력이 %j이면 날짜 %s를 반환한다', (input, expected) => {
+                expect(DateUtil.plainDateFromInput(input).toString()).toBe(expected)
             })
             describe.each(['2023-06-18T23:00:00Z', '2023-06-18T23:00:00'])(
                 '입력이 시각을 포함한 %s 문자열이면',

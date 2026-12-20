@@ -291,21 +291,21 @@ describe('PathUtil', () => {
                 })
             })
 
-            describe.each([
-                { condition: '크기가 같고 내용이 다른 파일이면', contents: 'Hello, world!' },
-                { condition: '크기가 다른 파일이면', contents: 'This is different' }
-            ])('$condition', ({ contents }) => {
-                let originalPath: string
-                let differentPath: string
-                beforeEach(async () => {
-                    originalPath = PathUtil.join(tempDir, 'original.txt')
-                    differentPath = PathUtil.join(tempDir, 'different.txt')
-                    await fs.writeFile(originalPath, 'Hello, World!')
-                    await fs.writeFile(differentPath, contents)
-                })
-                it('false를 반환한다', async () => {
-                    expect(await PathUtil.sameContents(originalPath, differentPath)).toBe(false)
-                })
+            async function expectDifferentContents(original: string, different: string) {
+                const originalPath = PathUtil.join(tempDir, 'original.txt')
+                const differentPath = PathUtil.join(tempDir, 'different.txt')
+                await fs.writeFile(originalPath, original)
+                await fs.writeFile(differentPath, different)
+
+                expect(await PathUtil.sameContents(originalPath, differentPath)).toBe(false)
+            }
+
+            it('두 파일의 크기가 같아도 내용이 다르면 false를 반환한다', async () => {
+                await expectDifferentContents('Hello, World!', 'Hello, world!')
+            })
+
+            it('두 파일의 크기가 다르면 false를 반환한다', async () => {
+                await expectDifferentContents('Hello, World!', 'This is different')
             })
         })
     })

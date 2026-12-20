@@ -62,52 +62,57 @@ describe('UsersService', () => {
     })
 
     describe('POST /users', () => {
-        describe.each([
-            { condition: 'ASCII 14자', password: 'a'.repeat(14) },
-            { condition: '이모지 14자', password: '🌱'.repeat(14) },
-            { condition: 'ASCII 129자', password: 'a'.repeat(129) },
-            { condition: '한글 129자', password: '가'.repeat(129) }
-        ])('$condition 비밀번호를 입력하면', ({ password }) => {
-            const invalidSignupBody = buildCreateUserDto({ password })
+        async function expectRejectedPassword(password: string) {
+            const applicant = buildCreateUserDto()
+            await fix.httpClient
+                .post('/users')
+                .body({ ...applicant, password })
+                .badRequest({
+                    expected: expectedErrors.validationFailed([
+                        {
+                            field: 'password',
+                            constraints: { validation: expect.stringMatching(/\b15\b.*\b128\b/) }
+                        }
+                    ])
+                })
+            await fix.httpClient.post('/users').body(applicant).created({ schema: UserSchema })
+        }
 
-            it('400과 비밀번호 길이 제한을 반환하고 비밀번호를 고치면 같은 이메일로 가입할 수 있다', async () => {
-                await fix.httpClient
-                    .post('/users')
-                    .body(invalidSignupBody)
-                    .badRequest({
-                        expected: expectedErrors.validationFailed([
-                            {
-                                field: 'password',
-                                constraints: {
-                                    validation: expect.stringMatching(/\b15\b.*\b128\b/)
-                                }
-                            }
-                        ])
-                    })
-                await fix.httpClient
-                    .post('/users')
-                    .body(buildCreateUserDto())
-                    .created({ schema: UserSchema })
-            })
-        })
+        it('비밀번호가 ASCII 14자이면 400과 길이 제한을 반환하고 수정 후 같은 이메일로 가입할 수 있다', () =>
+            expectRejectedPassword('a'.repeat(14)))
 
-        describe.each([
-            { condition: 'ASCII 15자', password: 'a'.repeat(15) },
-            { condition: '이모지 15자', password: '🌱'.repeat(15) },
-            { condition: '한글 128자', password: '가'.repeat(128) },
-            { condition: '이모지 128자', password: '🌱'.repeat(128) },
-            { condition: '공백 15자', password: ' '.repeat(15) }
-        ])('$condition 비밀번호를 입력하면', ({ password }) => {
-            const createDto = buildCreateUserDto({ password })
+        it('비밀번호가 이모지 14자이면 400과 길이 제한을 반환하고 수정 후 같은 이메일로 가입할 수 있다', () =>
+            expectRejectedPassword('🌱'.repeat(14)))
 
-            it('입력한 비밀번호로 로그인할 수 있다', async () => {
-                await fix.httpClient.post('/users').body(createDto).created({ schema: UserSchema })
-                await fix.httpClient
-                    .post('/users/login')
-                    .body({ email: createDto.email, password })
-                    .ok()
-            })
-        })
+        it('비밀번호가 ASCII 129자이면 400과 길이 제한을 반환하고 수정 후 같은 이메일로 가입할 수 있다', () =>
+            expectRejectedPassword('a'.repeat(129)))
+
+        it('비밀번호가 한글 129자이면 400과 길이 제한을 반환하고 수정 후 같은 이메일로 가입할 수 있다', () =>
+            expectRejectedPassword('가'.repeat(129)))
+
+        async function expectSignupAndLogin(password: string) {
+            const applicant = buildCreateUserDto({ password })
+            await fix.httpClient.post('/users').body(applicant).created({ schema: UserSchema })
+            await fix.httpClient
+                .post('/users/login')
+                .body({ email: applicant.email, password })
+                .ok()
+        }
+
+        it('ASCII 15자 비밀번호로 가입하고 로그인할 수 있다', () =>
+            expectSignupAndLogin('a'.repeat(15)))
+
+        it('이모지 15자 비밀번호로 가입하고 로그인할 수 있다', () =>
+            expectSignupAndLogin('🌱'.repeat(15)))
+
+        it('한글 128자 비밀번호로 가입하고 로그인할 수 있다', () =>
+            expectSignupAndLogin('가'.repeat(128)))
+
+        it('이모지 128자 비밀번호로 가입하고 로그인할 수 있다', () =>
+            expectSignupAndLogin('🌱'.repeat(128)))
+
+        it('공백 15자 비밀번호로 가입하고 로그인할 수 있다', () =>
+            expectSignupAndLogin(' '.repeat(15)))
 
         describe('이메일에 대문자와 앞뒤 공백이 있고 이름이 날짜 형식이면', () => {
             const createDto = buildCreateUserDto({
@@ -137,40 +142,44 @@ describe('UsersService', () => {
             })
         })
 
-        describe.each([
-            { difference: '점만 다른', email: 'firstlast@example.com' },
-            { difference: '+태그만 다른', email: 'first.last+tag@example.com' }
-        ])('기존 이메일과 $difference 주소로 가입하면', ({ email }) => {
-            let existing: UserDto
-            beforeEach(async () => {
-                existing = await createUser(fix, { email: 'first.last@example.com' })
-            })
-            it('별도 계정을 생성한다', async () => {
-                const { body } = await fix.httpClient
-                    .post('/users')
-                    .body(buildCreateUserDto({ email }))
-                    .created({ schema: UserSchema })
-                expect(body.email).toBe(email)
-                expect(body.id).not.toBe(existing.id)
-            })
-        })
+        async function expectSeparateAccounts(originalEmail: string, email: string) {
+            const existing = await createUser(fix, { email: originalEmail })
+            const created = await createUser(fix, { email })
+            expect(created.email).toBe(email)
+            expect(created.id).not.toBe(existing.id)
+        }
 
-        describe.each([
-            { condition: 'name이 문자열이 아니면', body: { ...buildCreateUserDto(), name: false } },
-            {
-                condition: 'password가 15자리 정수이면',
-                body: { ...buildCreateUserDto(), password: 123_456_789_012_345 }
-            },
-            {
-                condition: '이메일 형식이 잘못되면',
-                body: buildCreateUserDto({ email: 'not-an-email' })
-            },
-            { condition: '비밀번호가 없으면', body: omit(buildCreateUserDto(), ['password']) }
-        ])('$condition', ({ body }) => {
-            it('400을 반환한다', async () => {
-                await fix.httpClient.post('/users').body(body).badRequest()
-            })
-        })
+        it('기존 이메일에서 점만 빼고 가입하면 별도 계정을 생성한다', () =>
+            expectSeparateAccounts('first.last@example.com', 'firstlast@example.com'))
+
+        it('기존 이메일에 +태그만 추가해 가입하면 별도 계정을 생성한다', () =>
+            expectSeparateAccounts('first.last@example.com', 'first.last+tag@example.com'))
+
+        async function expectInvalidField(field: string, body: Record<string, unknown>) {
+            await fix.httpClient
+                .post('/users')
+                .body(body)
+                .badRequest({
+                    expected: expectedErrors.validationFailed([
+                        { field, constraints: { validation: expect.stringMatching(/\S/) } }
+                    ])
+                })
+        }
+
+        it('이름이 불리언이면 400과 이름 필드 오류를 반환한다', () =>
+            expectInvalidField('name', { ...buildCreateUserDto(), name: false }))
+
+        it('비밀번호가 15자리 정수이면 400과 비밀번호 필드 오류를 반환한다', () =>
+            expectInvalidField('password', {
+                ...buildCreateUserDto(),
+                password: 123_456_789_012_345
+            }))
+
+        it('이메일 형식이 잘못되면 400과 이메일 필드 오류를 반환한다', () =>
+            expectInvalidField('email', buildCreateUserDto({ email: 'not-an-email' })))
+
+        it('비밀번호가 없으면 400과 비밀번호 필드 오류를 반환한다', () =>
+            expectInvalidField('password', omit(buildCreateUserDto(), ['password'])))
 
         describe('탈퇴한 사용자가 있으면', () => {
             const email = 'rejoin@mail.com'
@@ -248,24 +257,30 @@ describe('UsersService', () => {
             userAuth = { Authorization: `Bearer ${session.accessToken}` }
         })
 
-        describe.each([
-            { condition: '이모지 14자', password: '🌱'.repeat(14) },
-            { condition: '한글 129자', password: '가'.repeat(129) }
-        ])('$condition 비밀번호로 바꾸면', ({ password }) => {
-            const invalidPasswordUpdate = { password }
+        async function expectRejectedPasswordChange(password: string) {
+            await fix.httpClient
+                .patch('/users/me')
+                .headers(userAuth)
+                .body({ password })
+                .badRequest({
+                    expected: expectedErrors.validationFailed([
+                        {
+                            field: 'password',
+                            constraints: { validation: expect.stringMatching(/\S/) }
+                        }
+                    ])
+                })
+            await fix.httpClient
+                .post('/users/login')
+                .body({ email: user.email, password: 'Example password 1!' })
+                .ok()
+        }
 
-            it('400을 반환하고 이전 비밀번호를 유지한다', async () => {
-                await fix.httpClient
-                    .patch('/users/me')
-                    .headers(userAuth)
-                    .body(invalidPasswordUpdate)
-                    .badRequest()
-                await fix.httpClient
-                    .post('/users/login')
-                    .body({ email: user.email, password: 'Example password 1!' })
-                    .ok()
-            })
-        })
+        it('비밀번호를 이모지 14자로 바꾸면 400을 반환하고 이전 비밀번호를 유지한다', () =>
+            expectRejectedPasswordChange('🌱'.repeat(14)))
+
+        it('비밀번호를 한글 129자로 바꾸면 400을 반환하고 이전 비밀번호를 유지한다', () =>
+            expectRejectedPasswordChange('가'.repeat(129)))
 
         describe('새 비밀번호에 앞뒤 공백이 있으면', () => {
             const password = '  updated password  '

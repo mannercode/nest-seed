@@ -38,29 +38,24 @@ describe('UserRegistrationService', () => {
         await expect(fix.teardown()).resolves.toBeUndefined()
     })
 
-    describe.each([
-        {
-            earlier: 'S3 정책',
-            signedAt: '2026-01-01T12:00:00.900Z',
-            expiresAt: '2026-01-01T12:01:00Z'
-        },
-        {
-            earlier: '사진 소유권 확정',
-            signedAt: '2026-01-01T12:00:01.100Z',
-            expiresAt: '2026-01-01T12:01:00.750Z'
-        }
-    ])('$earlier 기한이 먼저 끝나면', ({ signedAt, expiresAt }) => {
+    describe('사진 업로드 기한', () => {
         beforeEach(async () => {
             vi.spyOn(DateUtil, 'now').mockReturnValue(
                 Temporal.Instant.from('2026-01-01T12:00:00.750Z')
             )
             await overrideConfigGetter(fix.module, 'asset', { uploadExpiresInSec: 60 })
         })
-        it('사진 업로드 요청에 그 기한을 반환한다', async () => {
+        async function expectUploadExpiry(signedAt: string, expiresAt: string) {
             using signingClock = vi.spyOn(Date, 'now')
             signingClock.mockReturnValue(Date.parse(signedAt))
             const upload = await requestRegistrationPhotoUpload(fix)
             expect(upload.expiresAt.epochMilliseconds).toBe(Date.parse(expiresAt))
+        }
+        it('S3 정책이 먼저 만료되면 정책 만료 시각을 반환한다', async () => {
+            await expectUploadExpiry('2026-01-01T12:00:00.900Z', '2026-01-01T12:01:00Z')
+        })
+        it('사진 소유권 확정 기한이 먼저 끝나면 소유권 확정 기한을 반환한다', async () => {
+            await expectUploadExpiry('2026-01-01T12:00:01.100Z', '2026-01-01T12:01:00.750Z')
         })
     })
     describe('파일 삭제에 실패한 사진으로 가입하면', () => {

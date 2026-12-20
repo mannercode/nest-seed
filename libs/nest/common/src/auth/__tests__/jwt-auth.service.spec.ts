@@ -145,21 +145,23 @@ describe('JwtAuthService', () => {
             })
         })
 
-        describe.each([
-            { label: 'sub가 없는', payload: {} },
-            { label: 'sub가 숫자인', payload: { sub: 12345 } },
-            { label: 'sub가 빈 문자열인', payload: { sub: '' } }
-        ])('$label 인증 정보가 있으면', ({ payload }) => {
-            let claims: typeof payload
-            beforeEach(() => {
-                claims = payload
+        async function expectNoSession(payload: object) {
+            await expect(fix.jwtService.generateAuthTokens(payload)).rejects.toMatchObject({
+                status: 401
             })
-            it('401 예외를 던지고 세션을 만들지 않는다', async () => {
-                await expect(fix.jwtService.generateAuthTokens(claims)).rejects.toMatchObject({
-                    status: 401
-                })
-                expect(await fix.redis.keys(`${fix.configuredPrefix}:*`)).toEqual([])
-            })
+            expect(await fix.redis.keys(`${fix.configuredPrefix}:*`)).toEqual([])
+        }
+
+        it('sub가 없으면 401 예외를 던지고 세션을 만들지 않는다', async () => {
+            await expectNoSession({})
+        })
+
+        it('sub가 숫자이면 401 예외를 던지고 세션을 만들지 않는다', async () => {
+            await expectNoSession({ sub: 12345 })
+        })
+
+        it('sub가 빈 문자열이면 401 예외를 던지고 세션을 만들지 않는다', async () => {
+            await expectNoSession({ sub: '' })
         })
     })
 
@@ -483,21 +485,30 @@ describe('JwtAuthService', () => {
     })
 
     describe('서명과 클레임 검증', () => {
-        describe.each([
-            { condition: 'sessionId가 없으면', payload: { sub: 'u1' } },
-            { condition: 'sessionId가 빈 문자열이면', payload: { sub: 'u1', sessionId: '' } },
-            { condition: 'sessionId가 숫자이면', payload: { sub: 'u1', sessionId: 1 } },
-            { condition: '사용자 식별자가 없으면', payload: { sessionId: 's1' } }
-        ])('서명된 리프레시 토큰에 $condition', ({ payload }) => {
-            it('추가 세션 검증 전에 401 예외를 던진다', async () => {
-                const token = await signedRefresh(payload)
-                const validateSession = async () => {
-                    throw new Error('Invalid claims reached session validation')
-                }
-                await expect(
-                    fix.jwtService.refreshAuthTokens(token, validateSession)
-                ).rejects.toMatchObject(invalidTokenError)
-            })
+        async function expectInvalidClaims(payload: object) {
+            const token = await signedRefresh(payload)
+            const validateSession = async () => {
+                throw new Error('Invalid claims reached session validation')
+            }
+            await expect(
+                fix.jwtService.refreshAuthTokens(token, validateSession)
+            ).rejects.toMatchObject(invalidTokenError)
+        }
+
+        it('서명된 리프레시 토큰에 sessionId가 없으면 세션 검증 전에 401 예외를 던진다', async () => {
+            await expectInvalidClaims({ sub: 'u1' })
+        })
+
+        it('서명된 리프레시 토큰의 sessionId가 빈 문자열이면 세션 검증 전에 401 예외를 던진다', async () => {
+            await expectInvalidClaims({ sub: 'u1', sessionId: '' })
+        })
+
+        it('서명된 리프레시 토큰의 sessionId가 숫자이면 세션 검증 전에 401 예외를 던진다', async () => {
+            await expectInvalidClaims({ sub: 'u1', sessionId: 1 })
+        })
+
+        it('서명된 리프레시 토큰에 sub가 없으면 세션 검증 전에 401 예외를 던진다', async () => {
+            await expectInvalidClaims({ sessionId: 's1' })
         })
 
         describe('토큰 문자열이 깨져 있으면', () => {
@@ -530,34 +541,48 @@ describe('JwtAuthService', () => {
             })
         })
 
-        describe.each([
-            { condition: '리프레시 토큰이 만료되었으면', options: { expiresIn: '-1s' } },
-            { condition: '서명 알고리즘이 none이면', options: { algorithm: 'none' } },
-            { condition: '서명 알고리즘이 HS384이면', options: { algorithm: 'HS384' } },
-            { condition: '서명 알고리즘이 HS512이면', options: { algorithm: 'HS512' } },
-            { condition: 'issuer가 다르면', options: { issuer: 'other' } },
-            { condition: 'audience가 다르면', options: { audience: 'other' } },
-            { condition: '서명 키가 다르면', options: { secret: 'wrong' } }
-        ])('활성 세션 ID가 있지만 $condition', ({ options }) => {
-            let invalidToken: string
-            let original: JwtAuthTokens
-            beforeEach(async () => {
-                original = await fix.jwtService.generateAuthTokens({ sub: 'u1' })
-                const { sub, sessionId } = decode(original.refreshToken)
-                invalidToken = await signedRefresh({ sub, sessionId }, options)
-            })
-            it('갱신하면 추가 검증 전에 401 예외를 던지고 원래 토큰은 계속 갱신할 수 있다', async () => {
-                const validateSession = vi.fn<SessionValidator>()
-                await expect(
-                    fix.jwtService.refreshAuthTokens(invalidToken, validateSession)
-                ).rejects.toMatchObject(invalidTokenError)
-                expect(validateSession).not.toHaveBeenCalled()
+        async function expectRefreshRejectedWithSessionPreserved(options: object) {
+            const original = await fix.jwtService.generateAuthTokens({ sub: 'u1' })
+            const { sub, sessionId } = decode(original.refreshToken)
+            const invalidToken = await signedRefresh({ sub, sessionId }, options)
+            const validateSession = vi.fn<SessionValidator>()
+            await expect(
+                fix.jwtService.refreshAuthTokens(invalidToken, validateSession)
+            ).rejects.toMatchObject(invalidTokenError)
+            expect(validateSession).not.toHaveBeenCalled()
 
-                await expect(
-                    fix.jwtService.refreshAuthTokens(original.refreshToken, validateSession)
-                ).resolves.toMatchObject({ refreshToken: expect.any(String) })
-                expect(validateSession).toHaveBeenCalledTimes(1)
-            })
+            await expect(
+                fix.jwtService.refreshAuthTokens(original.refreshToken, validateSession)
+            ).resolves.toMatchObject({ refreshToken: expect.any(String) })
+            expect(validateSession).toHaveBeenCalledTimes(1)
+        }
+
+        it('만료된 토큰으로 갱신하면 세션 검증 전에 401 예외를 던지고 활성 세션을 유지한다', async () => {
+            await expectRefreshRejectedWithSessionPreserved({ expiresIn: '-1s' })
+        })
+
+        it('서명 알고리즘이 none인 토큰으로 갱신하면 세션 검증 전에 401 예외를 던지고 활성 세션을 유지한다', async () => {
+            await expectRefreshRejectedWithSessionPreserved({ algorithm: 'none' })
+        })
+
+        it('HS384로 서명한 토큰으로 갱신하면 세션 검증 전에 401 예외를 던지고 활성 세션을 유지한다', async () => {
+            await expectRefreshRejectedWithSessionPreserved({ algorithm: 'HS384' })
+        })
+
+        it('HS512로 서명한 토큰으로 갱신하면 세션 검증 전에 401 예외를 던지고 활성 세션을 유지한다', async () => {
+            await expectRefreshRejectedWithSessionPreserved({ algorithm: 'HS512' })
+        })
+
+        it('issuer가 다른 토큰으로 갱신하면 세션 검증 전에 401 예외를 던지고 활성 세션을 유지한다', async () => {
+            await expectRefreshRejectedWithSessionPreserved({ issuer: 'other' })
+        })
+
+        it('audience가 다른 토큰으로 갱신하면 세션 검증 전에 401 예외를 던지고 활성 세션을 유지한다', async () => {
+            await expectRefreshRejectedWithSessionPreserved({ audience: 'other' })
+        })
+
+        it('서명 키가 다른 토큰으로 갱신하면 세션 검증 전에 401 예외를 던지고 활성 세션을 유지한다', async () => {
+            await expectRefreshRejectedWithSessionPreserved({ secret: 'wrong' })
         })
     })
 })

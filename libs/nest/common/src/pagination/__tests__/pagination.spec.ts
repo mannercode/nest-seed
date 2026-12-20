@@ -124,31 +124,43 @@ describe('PaginationDto', () => {
         })
     })
 
-    describe.each([
-        {
-            condition: 'orderby 객체의 필드 이름이 비어 있으면',
-            orderby: { direction: 'asc', name: '' }
-        },
-        { condition: 'orderby 객체에 필드 이름이 없으면', orderby: { direction: 'asc' } },
-        {
-            condition: 'orderby 객체의 정렬 방향이 잘못되었으면',
-            orderby: { direction: 'wrong', name: 'name' }
-        },
-        { condition: 'orderby가 배열이면', orderby: ['name:asc', 'name:desc'] },
-        { condition: 'orderby가 숫자이면', orderby: 123 },
-        { condition: 'orderby 문자열의 정렬 방향이 비어 있으면', orderby: 'name:' },
-        { condition: 'orderby 문자열의 필드 이름이 비어 있으면', orderby: ':asc' }
-    ])('$condition', ({ orderby }) => {
-        it('형식 오류를 담은 BadRequestException을 던진다', () => {
-            try {
-                PaginationSchema.parse({ orderby })
-            } catch (error) {
-                if (!(error instanceof BadRequestException)) throw error
-                expect(error.getStatus()).toBe(400)
-                expect(error.getResponse()).toEqual(invalidFormat)
-                return
-            }
-            expect.fail('잘못된 정렬 조건을 허용했습니다.')
-        })
+    function expectInvalidOrderBy(orderby: unknown) {
+        try {
+            PaginationSchema.parse({ orderby })
+        } catch (error) {
+            if (!(error instanceof BadRequestException)) throw error
+            expect(error.getStatus()).toBe(400)
+            expect(error.getResponse()).toEqual(invalidFormat)
+            return
+        }
+        expect.fail('잘못된 정렬 조건을 허용했습니다.')
+    }
+
+    it('orderby 객체의 필드 이름이 빈 문자열이면 형식 오류로 BadRequestException을 던진다', () => {
+        expectInvalidOrderBy({ direction: 'asc', name: '' })
+    })
+
+    it('orderby 객체에 필드 이름이 없으면 형식 오류로 BadRequestException을 던진다', () => {
+        expectInvalidOrderBy({ direction: 'asc' })
+    })
+
+    it('orderby 객체의 정렬 방향이 잘못되면 형식 오류로 BadRequestException을 던진다', () => {
+        expectInvalidOrderBy({ direction: 'wrong', name: 'name' })
+    })
+
+    it('orderby가 배열이면 형식 오류로 BadRequestException을 던진다', () => {
+        expectInvalidOrderBy(['name:asc', 'name:desc'])
+    })
+
+    it('orderby가 숫자이면 형식 오류로 BadRequestException을 던진다', () => {
+        expectInvalidOrderBy(123)
+    })
+
+    it('orderby 문자열의 정렬 방향이 비어 있으면 형식 오류로 BadRequestException을 던진다', () => {
+        expectInvalidOrderBy('name:')
+    })
+
+    it('orderby 문자열의 필드 이름이 비어 있으면 형식 오류로 BadRequestException을 던진다', () => {
+        expectInvalidOrderBy(':asc')
     })
 })

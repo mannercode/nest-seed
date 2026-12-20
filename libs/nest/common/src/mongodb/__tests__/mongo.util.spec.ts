@@ -335,29 +335,15 @@ describe('assignIfDefined, mapDocToDto', () => {
         optional: z.boolean().optional()
     })
 
-    it.each([
-        {
-            condition: '복사할 값이 문자열이면',
-            value: 'new',
-            initial: 'old',
-            expected: 'new',
-            result: '새 문자열로 바꾼다'
-        },
-        {
-            condition: '복사할 값이 null이면',
-            value: null,
-            initial: 'old',
-            expected: null,
-            result: 'null로 바꾼다'
-        },
-        {
-            condition: '복사할 값이 undefined이면',
-            value: undefined,
-            initial: 'new',
-            expected: 'new',
-            result: '기존 값을 유지한다'
-        }
-    ])('$condition $result', ({ value, initial, expected }) => {
+    function expectAssignedName({
+        initial,
+        value,
+        expected
+    }: {
+        initial: string
+        value: string | null | undefined
+        expected: string | null
+    }) {
         const target: { email: string; id: string; name: string | null } = {
             email: 'old',
             id: 'old',
@@ -365,6 +351,18 @@ describe('assignIfDefined, mapDocToDto', () => {
         }
         assignIfDefined(target, { name: value }, 'name')
         expect(target).toEqual({ email: 'old', id: 'old', name: expected })
+    }
+
+    it('복사할 이름이 문자열이면 새 문자열로 바꾼다', () => {
+        expectAssignedName({ initial: 'old', value: 'new', expected: 'new' })
+    })
+
+    it('복사할 이름이 null이면 null로 바꾼다', () => {
+        expectAssignedName({ initial: 'old', value: null, expected: null })
+    })
+
+    it('복사할 이름이 undefined이면 기존 이름을 유지한다', () => {
+        expectAssignedName({ initial: 'new', value: undefined, expected: 'new' })
     })
 
     it('변환 함수를 지정하면 변환한 문자열을 저장한다', () => {

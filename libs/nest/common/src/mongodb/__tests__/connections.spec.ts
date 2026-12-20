@@ -28,47 +28,50 @@ describe('MongoConnection', () => {
 })
 
 describe('MongoModule', () => {
-    describe.each([
-        { condition: '최소 연결 풀 크기를 지정하지 않았으면', minPoolSize: undefined },
-        { condition: '최소 연결 풀 크기가 50이면', minPoolSize: 50 }
-    ])('$condition', ({ minPoolSize }) => {
-        let options: { uri: string; dbName: string; minPoolSize: number | undefined }
-        beforeEach(() => {
-            options = {
-                uri: process.env.TESTLIB_MONGO_URI!,
-                dbName: process.env.TESTLIB_MONGO_DATABASE!,
-                minPoolSize
-            }
-        })
-        it('모듈을 초기화하면 설정대로 연결하고 종료하면 client를 닫는다', async () => {
-            const config = Symbol('config')
-            @Module({ providers: [{ provide: config, useValue: options }], exports: [config] })
-            class Configuration {}
-            const module = await Test.createTestingModule({
-                imports: [
-                    MongoModule.forRootAsync({
-                        imports: [Configuration],
-                        inject: [config],
-                        useFactory: async (value) => value
-                    })
-                ]
-            }).compile()
-            const connection = module.get(MongoConnection)
-            try {
-                await expect(connection.ping()).resolves.toBeUndefined()
-                expect(connection.db.databaseName).toBe(options.dbName)
-                expect(connection.client.options.minPoolSize).toBe(minPoolSize ?? 0)
-                expect(connection.client.options.waitQueueTimeoutMS).toBe(5000)
-                expect(connection.client.options.writeConcern).toMatchObject({
-                    j: true,
-                    w: 'majority',
-                    wtimeoutMS: 60000
+    async function expectModuleConnection(
+        minPoolSize: number | undefined,
+        expectedMinPoolSize: number
+    ) {
+        const options = {
+            uri: process.env.TESTLIB_MONGO_URI!,
+            dbName: process.env.TESTLIB_MONGO_DATABASE!,
+            minPoolSize
+        }
+        const config = Symbol('config')
+        @Module({ providers: [{ provide: config, useValue: options }], exports: [config] })
+        class Configuration {}
+        const module = await Test.createTestingModule({
+            imports: [
+                MongoModule.forRootAsync({
+                    imports: [Configuration],
+                    inject: [config],
+                    useFactory: async (value) => value
                 })
-            } finally {
-                await module.close()
-            }
-            await expect(connection.ping()).rejects.toThrow(MongoNotConnectedError)
-        })
+            ]
+        }).compile()
+        const connection = module.get(MongoConnection)
+        try {
+            await expect(connection.ping()).resolves.toBeUndefined()
+            expect(connection.db.databaseName).toBe(options.dbName)
+            expect(connection.client.options.minPoolSize).toBe(expectedMinPoolSize)
+            expect(connection.client.options.waitQueueTimeoutMS).toBe(5000)
+            expect(connection.client.options.writeConcern).toMatchObject({
+                j: true,
+                w: 'majority',
+                wtimeoutMS: 60000
+            })
+        } finally {
+            await module.close()
+        }
+        await expect(connection.ping()).rejects.toThrow(MongoNotConnectedError)
+    }
+
+    it('최소 연결 풀 크기를 생략하면 0으로 연결하고 모듈 종료 시 클라이언트를 닫는다', async () => {
+        await expectModuleConnection(undefined, 0)
+    })
+
+    it('최소 연결 풀 크기를 50으로 지정하면 그대로 연결하고 모듈 종료 시 클라이언트를 닫는다', async () => {
+        await expectModuleConnection(50, 50)
     })
 })
 

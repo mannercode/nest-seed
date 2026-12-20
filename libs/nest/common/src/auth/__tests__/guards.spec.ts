@@ -298,20 +298,20 @@ describe('PasswordHasher', () => {
         expect(await PasswordHasher.verify('password', first)).toBe(true)
         expect(await PasswordHasher.verify('password', second)).toBe(true)
     })
-    describe.each([
-        { label: 'ASCII', prefix: 'a'.repeat(72) },
-        { label: '한글', prefix: '가'.repeat(24) },
-        { label: '이모지', prefix: '🌱'.repeat(18) }
-    ])('$label 비밀번호의 처음 72바이트가 같고 그 뒤가 다르면', ({ prefix }) => {
-        let digest: string
-        beforeEach(async () => {
-            digest = await PasswordHasher.hash(`${prefix}original`)
-        })
-        it('원래 비밀번호만 검증을 통과한다', async () => {
-            expect(await PasswordHasher.verify(`${prefix}original`, digest)).toBe(true)
-            expect(await PasswordHasher.verify(`${prefix}different`, digest)).toBe(false)
-        })
-    })
+    it.each([
+        ['a', 72],
+        ['가', 24],
+        ['🌱', 18]
+    ] as const)(
+        '"%s"를 %i번 반복한 72바이트 뒤의 문자열이 다르면 원래 비밀번호만 검증을 통과한다',
+        async (character, count) => {
+            const prefix = character.repeat(count)
+            const passwordHash = await PasswordHasher.hash(`${prefix}original`)
+            expect(await PasswordHasher.verify(`${prefix}original`, passwordHash)).toBe(true)
+            expect(await PasswordHasher.verify(`${prefix}different`, passwordHash)).toBe(false)
+        }
+    )
+
     it('입력한 비밀번호가 저장된 해시와 일치하지 않으면 false를 반환한다', async () => {
         const hash = await PasswordHasher.hash('password')
         expect(await PasswordHasher.verify('wrong', hash)).toBe(false)

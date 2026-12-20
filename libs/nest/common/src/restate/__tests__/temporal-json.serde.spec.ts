@@ -113,20 +113,10 @@ describe('defineWorkflow', () => {
 })
 
 describe('isWorkflowCancellation', () => {
-    describe.each([
-        {
-            condition: '워크플로 취소 오류가 발생했으면',
-            error: new restate.CancelledError(),
-            expected: true
-        },
-        { condition: '일반 오류가 발생했으면', error: new Error('temporary'), expected: false }
-    ])('$condition', ({ error, expected }) => {
-        let failure: typeof error
-        beforeEach(() => {
-            failure = error
-        })
-        it(`${expected}를 반환한다`, () => {
-            expect(isWorkflowCancellation(failure)).toBe(expected)
-        })
+    it.each([
+        { error: new restate.CancelledError(), expected: true },
+        { error: new Error('temporary'), expected: false }
+    ])('$error.name 발생 시 워크플로 취소 여부로 `$expected`를 반환한다', ({ error, expected }) => {
+        expect(isWorkflowCancellation(error)).toBe(expected)
     })
 })

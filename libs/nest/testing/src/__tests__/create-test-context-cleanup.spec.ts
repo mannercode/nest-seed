@@ -18,40 +18,32 @@ describe('createTestContext, createHttpTestContext', () => {
         })
     })
 
-    describe.each([
-        { condition: '제공자의 초기화가 실패하면', destroy: () => {} },
-        {
-            condition: '초기화 실패 후 Nest가 제공자 종료 오류를 처리하면',
-            destroy: () => {
-                throw new Error('provider cleanup failed')
+    async function expectInitErrorAfterCleanup(destroy: () => void) {
+        const setupError = new Error('app init failed')
+        const onModuleDestroy = vi.fn(destroy)
+
+        class InitFailureProvider {
+            onModuleInit() {
+                throw setupError
+            }
+
+            onModuleDestroy() {
+                onModuleDestroy()
             }
         }
-    ])('$condition', ({ destroy }) => {
-        let setupError: Error
-        let onModuleDestroy: ReturnType<typeof vi.fn<() => void>>
-        let provider: new () => object
-        beforeEach(() => {
-            setupError = new Error('app init failed')
-            onModuleDestroy = vi.fn(destroy)
 
-            class InitFailureProvider {
-                onModuleInit() {
-                    throw setupError
-                }
+        const result = createTestContext({ providers: [InitFailureProvider] })
+        await expect(result).rejects.toBe(setupError)
+        expect(onModuleDestroy).toHaveBeenCalledTimes(1)
+    }
 
-                onModuleDestroy() {
-                    onModuleDestroy()
-                }
-            }
-            provider = InitFailureProvider
-        })
-        it('모듈을 정리하고 최초 오류를 던진다', async () => {
-            const result = createTestContext({ providers: [provider] })
+    it('제공자 초기화에 실패하면 모듈을 정리하고 초기화 오류를 던진다', () =>
+        expectInitErrorAfterCleanup(() => {}))
 
-            await expect(result).rejects.toBe(setupError)
-            expect(onModuleDestroy).toHaveBeenCalledTimes(1)
-        })
-    })
+    it('초기화 실패 후 Nest가 제공자 종료 오류를 처리해도 최초 초기화 오류를 던진다', () =>
+        expectInitErrorAfterCleanup(() => {
+            throw new Error('provider cleanup failed')
+        }))
 
     describe('HTTP 앱의 URL을 얻지 못하면', () => {
         let setupError: Error

@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test'
+import { expect, type APIRequestContext } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -50,28 +50,39 @@ test.describe('버킷 이름이 호스트명에 있는 사진 주소로 다운�
     })
 })
 
-const otherStorage = new URL(storedPhoto)
-otherStorage.hostname = 'other-storage.example'
-const otherBucket = S3_BUCKET + '-other'
-const unsupportedProtocol = new URL(storedPhoto)
-unsupportedProtocol.protocol = 'ftp:'
-const withCredentials = new URL(storedPhoto)
-withCredentials.username = 'user'
-for (const [condition, target] of [
-    ['다른 저장소', otherStorage.href],
-    ['경로에 있는 다른 버킷', storagePhotoUrl(otherBucket)],
-    ['호스트명에 있는 다른 버킷', bucketHostPhotoUrl(otherBucket)],
-    ['지원하지 않는 FTP 주소', unsupportedProtocol.href],
-    ['사용자 이름이 포함된 주소', withCredentials.href]
-] as const) {
-    test.describe(`사진 주소의 대상이 ${condition}이면`, () => {
-        test('사진 프록시가 400을 반환한다', async ({ request }) => {
-            const url = new URL(storageProxyPath(target), WEB_HTTP_BASE_URL)
-            const response = await request.get(url.href, { maxRedirects: 0 })
-            expect(response.status()).toBe(400)
-        })
-    })
+async function expectRejectedPhoto(request: APIRequestContext, target: string) {
+    const url = new URL(storageProxyPath(target), WEB_HTTP_BASE_URL)
+    const response = await request.get(url.href, { maxRedirects: 0 })
+    expect(response.status()).toBe(400)
 }
+
+test('사진 주소가 다른 저장소를 가리키면 프록시가 400을 반환한다', async ({ request }) => {
+    const target = new URL(storedPhoto)
+    target.hostname = 'other-storage.example'
+    await expectRejectedPhoto(request, target.href)
+})
+
+const otherBucket = S3_BUCKET + '-other'
+
+test('사진 주소의 경로에 다른 버킷이 있으면 프록시가 400을 반환한다', async ({ request }) => {
+    await expectRejectedPhoto(request, storagePhotoUrl(otherBucket))
+})
+
+test('사진 주소의 호스트명에 다른 버킷이 있으면 프록시가 400을 반환한다', async ({ request }) => {
+    await expectRejectedPhoto(request, bucketHostPhotoUrl(otherBucket))
+})
+
+test('사진 주소가 FTP를 사용하면 프록시가 400을 반환한다', async ({ request }) => {
+    const target = new URL(storedPhoto)
+    target.protocol = 'ftp:'
+    await expectRejectedPhoto(request, target.href)
+})
+
+test('사진 주소에 사용자 이름이 있으면 프록시가 400을 반환한다', async ({ request }) => {
+    const target = new URL(storedPhoto)
+    target.username = 'user'
+    await expectRejectedPhoto(request, target.href)
+})
 
 test.describe('가입 양식에 사진을 첨부한 뒤', () => {
     const imagePath = join(import.meta.dirname, 'fixtures/image.png')

@@ -18,27 +18,20 @@ describe('Checksum', () => {
             })
         })
 
-        describe.each([
-            {
-                condition: '지원하지 않는 알고리즘을 지정했으면',
-                input: { algorithm: 'md5', base64: 'value' }
-            },
-            {
-                condition: '체크섬 문자열이 비어 있으면',
-                input: { algorithm: 'sha256', base64: '' }
-            },
-            {
-                condition: '입력에 정의하지 않은 필드가 있으면',
-                input: { algorithm: 'sha256', base64: 'value', unknown: true }
-            }
-        ])('$condition', ({ input }) => {
-            let value: typeof input
-            beforeEach(() => {
-                value = input
-            })
-            it('예외를 던진다', () => {
-                expect(() => ChecksumSchema.parse(value)).toThrow()
-            })
+        function expectInvalidChecksum(input: unknown) {
+            expect(() => ChecksumSchema.parse(input)).toThrow()
+        }
+
+        it('지원하지 않는 md5 알고리즘을 지정하면 예외를 던진다', () => {
+            expectInvalidChecksum({ algorithm: 'md5', base64: 'value' })
+        })
+
+        it('체크섬 문자열이 비어 있으면 예외를 던진다', () => {
+            expectInvalidChecksum({ algorithm: 'sha256', base64: '' })
+        })
+
+        it('체크섬에 정의하지 않은 필드가 있으면 예외를 던진다', () => {
+            expectInvalidChecksum({ algorithm: 'sha256', base64: 'value', unknown: true })
         })
     })
 

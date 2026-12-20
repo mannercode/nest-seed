@@ -379,18 +379,19 @@ describe('AssetsService', () => {
                 client.destroy()
             }
         })
-        describe.each([
-            { condition: '이미지가 아니면', metadata: { mimeType: 'text/plain' } },
-            { condition: '5 MiB보다 크면', metadata: { size: 5 * 1024 * 1024 + 1 } }
-        ])('$condition', ({ metadata }) => {
-            it('400을 반환하고 자산을 저장하지 않는다', async () => {
-                const before = await assets().countDocuments()
-                await fix.httpClient
-                    .post('/users/photo-upload')
-                    .body({ ...buildCreateAssetDto(), ...metadata })
-                    .badRequest()
-                expect(await assets().countDocuments()).toBe(before)
-            })
+        async function expectRejectedPhoto(metadata: { mimeType: string } | { size: number }) {
+            const before = await assets().countDocuments()
+            await fix.httpClient
+                .post('/users/photo-upload')
+                .body({ ...buildCreateAssetDto(), ...metadata })
+                .badRequest()
+            expect(await assets().countDocuments()).toBe(before)
+        }
+        it('이미지가 아니면 400을 반환하고 자산을 저장하지 않는다', async () => {
+            await expectRejectedPhoto({ mimeType: 'text/plain' })
+        })
+        it('사진이 5 MiB보다 크면 400을 반환하고 자산을 저장하지 않는다', async () => {
+            await expectRejectedPhoto({ size: 5 * 1024 * 1024 + 1 })
         })
     })
 
@@ -526,10 +527,7 @@ describe('AssetsService', () => {
             })
         })
 
-        describe.each([
-            { difference: '엔티티 ID만', change: { entityId: zeroObjectId } },
-            { difference: '서비스만', change: { service: 'other-service' } }
-        ])('기존 소유자와 $difference 다르면', ({ change }) => {
+        describe('소유권이 확정된 자산', () => {
             let assetId: string
             let original: ReturnType<typeof buildClaimAssetDto>
             beforeEach(async () => {
@@ -537,13 +535,18 @@ describe('AssetsService', () => {
                 original = buildClaimAssetDto()
                 await assetsService.claim(assetId, original)
             })
-            it('409 예외를 던지고 기존 소유권과 파일을 유지한다', async () => {
-                const other = buildClaimAssetDto(change)
+            async function expectClaimConflict(other: typeof original) {
                 await expect(assetsService.claim(assetId, other)).rejects.toMatchObject({
                     status: HttpStatus.CONFLICT
                 })
                 await expect(assetsService.findOwner(assetId)).resolves.toEqual(original.owner)
                 await expect(assetsService.isUploadComplete(assetId)).resolves.toBe(true)
+            }
+            it('엔티티 ID만 다르면 409 예외를 던지고 기존 소유권과 파일을 유지한다', async () => {
+                await expectClaimConflict(buildClaimAssetDto({ entityId: zeroObjectId }))
+            })
+            it('서비스만 다르면 409 예외를 던지고 기존 소유권과 파일을 유지한다', async () => {
+                await expectClaimConflict(buildClaimAssetDto({ service: 'other-service' }))
             })
         })
 

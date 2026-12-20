@@ -35,24 +35,38 @@ describe('Env', () => {
             })
         })
 
-        describe.each([
-            { label: '일반 문자열', value: 'abc' },
-            { label: '공백', value: ' ' },
-            { label: '탭', value: '\t' },
-            { label: 'NaN 문자열', value: 'NaN' },
-            { label: 'Infinity 문자열', value: 'Infinity' },
-            { label: '숫자로 시작하는 혼합 문자열', value: '123abc' }
-        ])('환경 변수에 $label 값이 설정되어 있으면', ({ value }) => {
-            beforeEach(() => vi.stubEnv('TEST_NUMBER', value))
+        function expectInvalidNumber(value: string) {
+            vi.stubEnv('TEST_NUMBER', value)
+            expect(() => Env.getNumber('TEST_NUMBER')).toThrow(
+                expect.objectContaining({
+                    status: 500,
+                    cause: 'Environment variable TEST_NUMBER must be a valid number'
+                })
+            )
+        }
 
-            it('유효한 숫자가 아니라는 예외를 던진다', () => {
-                expect(() => Env.getNumber('TEST_NUMBER')).toThrow(
-                    expect.objectContaining({
-                        status: 500,
-                        cause: 'Environment variable TEST_NUMBER must be a valid number'
-                    })
-                )
-            })
+        it('환경 변수 값이 영문자뿐이면 유효한 숫자가 아니라는 예외를 던진다', () => {
+            expectInvalidNumber('abc')
+        })
+
+        it('환경 변수 값이 공백뿐이면 유효한 숫자가 아니라는 예외를 던진다', () => {
+            expectInvalidNumber(' ')
+        })
+
+        it('환경 변수 값이 탭뿐이면 유효한 숫자가 아니라는 예외를 던진다', () => {
+            expectInvalidNumber('\t')
+        })
+
+        it('환경 변수 값이 "NaN"이면 유효한 숫자가 아니라는 예외를 던진다', () => {
+            expectInvalidNumber('NaN')
+        })
+
+        it('환경 변수 값이 "Infinity"이면 유효한 숫자가 아니라는 예외를 던진다', () => {
+            expectInvalidNumber('Infinity')
+        })
+
+        it('환경 변수 값에 숫자 뒤로 문자가 이어지면 유효한 숫자가 아니라는 예외를 던진다', () => {
+            expectInvalidNumber('123abc')
         })
 
         describe('환경 변수가 없으면', () => {
@@ -84,23 +98,34 @@ describe('Env', () => {
             })
         })
 
-        describe.each([
-            { label: '숫자 문자열', value: '1' },
-            { label: 'yes', value: 'yes' },
-            { label: 'tru', value: 'tru' },
-            { label: 'truthy', value: 'truthy' },
-            { label: '공백', value: ' ' }
-        ])('환경 변수에 $label 값이 설정되어 있으면', ({ value }) => {
-            beforeEach(() => vi.stubEnv('TEST_BOOLEAN', value))
+        function expectInvalidBoolean(value: string) {
+            vi.stubEnv('TEST_BOOLEAN', value)
+            expect(() => Env.getBoolean('TEST_BOOLEAN')).toThrow(
+                expect.objectContaining({
+                    status: 500,
+                    cause: 'Environment variable TEST_BOOLEAN must be true or false'
+                })
+            )
+        }
 
-            it('true나 false가 아니라는 예외를 던진다', () => {
-                expect(() => Env.getBoolean('TEST_BOOLEAN')).toThrow(
-                    expect.objectContaining({
-                        status: 500,
-                        cause: 'Environment variable TEST_BOOLEAN must be true or false'
-                    })
-                )
-            })
+        it('환경 변수 값이 "1"이면 true나 false가 아니라는 예외를 던진다', () => {
+            expectInvalidBoolean('1')
+        })
+
+        it('환경 변수 값이 "yes"이면 true나 false가 아니라는 예외를 던진다', () => {
+            expectInvalidBoolean('yes')
+        })
+
+        it('환경 변수 값이 "tru"이면 true나 false가 아니라는 예외를 던진다', () => {
+            expectInvalidBoolean('tru')
+        })
+
+        it('환경 변수 값이 "truthy"이면 true나 false가 아니라는 예외를 던진다', () => {
+            expectInvalidBoolean('truthy')
+        })
+
+        it('환경 변수 값이 공백뿐이면 true나 false가 아니라는 예외를 던진다', () => {
+            expectInvalidBoolean(' ')
         })
 
         describe('환경 변수 값이 빈 문자열이면', () => {

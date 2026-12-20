@@ -47,22 +47,31 @@ describe('BaseConfigService', () => {
     })
 
     describe('getString', () => {
-        describe.each([
-            { condition: '설정 값이 null이면', value: null },
-            { condition: '설정 값이 숫자이면', value: 123 },
-            { condition: '설정 값이 불리언이면', value: true },
-            { condition: '설정 값이 배열이면', value: [] },
-            { condition: '설정 값이 객체이면', value: {} }
-        ])('$condition', ({ value }) => {
-            let service: BaseConfigService
-            beforeEach(() => {
-                service = createServiceWithConfig({ S: value })
-            })
-            it('500 예외를 던진다', () => {
-                expect(() => service.getString('S')).toThrow(
-                    expect.objectContaining({ status: 500, cause: "Key 'S' is not a string" })
-                )
-            })
+        function expectInvalidString(value: unknown) {
+            const service = createServiceWithConfig({ S: value })
+            expect(() => service.getString('S')).toThrow(
+                expect.objectContaining({ status: 500, cause: "Key 'S' is not a string" })
+            )
+        }
+
+        it('설정 값이 null이면 문자열이 아니라는 500 예외를 던진다', () => {
+            expectInvalidString(null)
+        })
+
+        it('설정 값이 숫자이면 문자열이 아니라는 500 예외를 던진다', () => {
+            expectInvalidString(123)
+        })
+
+        it('설정 값이 불리언이면 문자열이 아니라는 500 예외를 던진다', () => {
+            expectInvalidString(true)
+        })
+
+        it('설정 값이 빈 배열이면 문자열이 아니라는 500 예외를 던진다', () => {
+            expectInvalidString([])
+        })
+
+        it('설정 값이 빈 객체이면 문자열이 아니라는 500 예외를 던진다', () => {
+            expectInvalidString({})
         })
 
         describe('설정에 요청한 키가 없으면', () => {
@@ -91,26 +100,38 @@ describe('BaseConfigService', () => {
     })
 
     describe('getNumber', () => {
-        describe.each([
-            { condition: '설정 값이 null이면', value: null },
-            { condition: '설정 값이 true이면', value: true },
-            { condition: '설정 값이 false이면', value: false },
-            { condition: '설정 값이 빈 배열이면', value: [] },
-            { condition: '설정 값이 숫자가 든 배열이면', value: [123] },
-            { condition: '설정 값이 객체이면', value: {} }
-        ])('$condition', ({ value }) => {
-            let service: BaseConfigService
-            beforeEach(() => {
-                service = createServiceWithConfig({ N: value })
-            })
-            it('500 예외를 던진다', () => {
-                expect(() => service.getNumber('N')).toThrow(
-                    expect.objectContaining({
-                        status: 500,
-                        cause: expect.stringContaining('not a finite number')
-                    })
-                )
-            })
+        function expectInvalidNumber(value: unknown) {
+            const service = createServiceWithConfig({ N: value })
+            expect(() => service.getNumber('N')).toThrow(
+                expect.objectContaining({
+                    status: 500,
+                    cause: expect.stringContaining('not a finite number')
+                })
+            )
+        }
+
+        it('설정 값이 null이면 유한한 수가 아니라는 500 예외를 던진다', () => {
+            expectInvalidNumber(null)
+        })
+
+        it('설정 값이 true이면 유한한 수가 아니라는 500 예외를 던진다', () => {
+            expectInvalidNumber(true)
+        })
+
+        it('설정 값이 false이면 유한한 수가 아니라는 500 예외를 던진다', () => {
+            expectInvalidNumber(false)
+        })
+
+        it('설정 값이 빈 배열이면 유한한 수가 아니라는 500 예외를 던진다', () => {
+            expectInvalidNumber([])
+        })
+
+        it('설정 값이 숫자가 든 배열이면 유한한 수가 아니라는 500 예외를 던진다', () => {
+            expectInvalidNumber([123])
+        })
+
+        it('설정 값이 빈 객체이면 유한한 수가 아니라는 500 예외를 던진다', () => {
+            expectInvalidNumber({})
         })
 
         describe('설정 값이 유한한 수이면', () => {
@@ -175,22 +196,25 @@ describe('BaseConfigService', () => {
     })
 
     describe('getBoolean', () => {
-        describe.each([
-            { condition: '설정 값이 null이면', value: null },
-            { condition: '설정 값이 숫자이면', value: 1 },
-            { condition: '설정 값이 배열이면', value: ['true'] },
-            {
-                condition: '설정 값이 문자열로 변환할 수 있는 객체이면',
-                value: { toString: () => 'true' }
-            }
-        ])('$condition', ({ value }) => {
-            let service: BaseConfigService
-            beforeEach(() => {
-                service = createServiceWithConfig({ B: value })
-            })
-            it('예외를 던진다', () => {
-                expect(() => service.getBoolean('B')).toThrow(InternalServerErrorException)
-            })
+        function expectInvalidBoolean(value: unknown) {
+            const service = createServiceWithConfig({ B: value })
+            expect(() => service.getBoolean('B')).toThrow(InternalServerErrorException)
+        }
+
+        it('설정 값이 null이면 불리언 조회 시 500 예외를 던진다', () => {
+            expectInvalidBoolean(null)
+        })
+
+        it('설정 값이 숫자 1이면 불리언 조회 시 500 예외를 던진다', () => {
+            expectInvalidBoolean(1)
+        })
+
+        it('설정 값이 문자열 "true"를 담은 배열이면 불리언 조회 시 500 예외를 던진다', () => {
+            expectInvalidBoolean(['true'])
+        })
+
+        it('설정 값이 문자열 "true"로 변환되는 객체이면 불리언 조회 시 500 예외를 던진다', () => {
+            expectInvalidBoolean({ toString: () => 'true' })
         })
 
         describe.each([true, false])('설정 값이 불리언 %s이면', (value) => {
@@ -216,18 +240,16 @@ describe('BaseConfigService', () => {
             })
         })
 
-        describe.each([
-            { label: '대문자와 앞뒤 공백이 있으면', value: '  TRUE  ', expected: true },
-            { label: '대소문자가 섞여 있으면', value: 'False', expected: false }
-        ])('설정 값에 $label', ({ value, expected }) => {
-            let service: BaseConfigService
-            beforeEach(() => {
-                service = createServiceWithConfig({ B: value })
-            })
-            it('대소문자와 앞뒤 공백을 무시하고 불리언으로 변환한다', () => {
+        it.each([
+            ['  TRUE  ', true],
+            ['False', false]
+        ] as const)(
+            '설정 값이 "%s"이면 대소문자와 앞뒤 공백을 무시하고 %s를 반환한다',
+            (value, expected) => {
+                const service = createServiceWithConfig({ B: value })
                 expect(service.getBoolean('B')).toBe(expected)
-            })
-        })
+            }
+        )
 
         describe('설정 값이 "true"나 "false"가 아닌 문자열이면', () => {
             let service: BaseConfigService

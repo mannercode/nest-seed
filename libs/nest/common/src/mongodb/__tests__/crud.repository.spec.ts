@@ -688,40 +688,58 @@ describe('CrudRepository', () => {
                     name: 'sample'
                 })
             })
-            const nameOnly = { _id: 0, name: 1 } as const
-            const withoutId = { _id: false } as const
-            describe.each([
-                { condition: '이름만 조회하면', projection: nameOnly },
-                { condition: 'ID만 제외하면', projection: withoutId }
-            ])('$condition', ({ projection }) => {
-                const missingId = '000000000000000000000000'
-                let repository: SamplesRepository<typeof projection>
-                beforeEach(() => {
-                    repository = new SamplesRepository(
-                        fix.client,
-                        fix.soft.collection.collectionName,
-                        { projection }
-                    )
+
+            function projectedRepository<const Projection extends { _id: 0 | false; name?: 1 }>(
+                projection: Projection
+            ) {
+                return new SamplesRepository(fix.client, fix.soft.collection.collectionName, {
+                    projection
                 })
-                const expected = () =>
-                    'name' in projection ? { name: created.name } : omit(created, ['id'])
-                it('get은 요청한 문서를 ID 없이 반환한다', async () => {
-                    const item = await repository.get({ id: created.id })
-                    expectTypeOf(item).toEqualTypeOf<{ name: string } | Omit<Sample, 'id'>>()
-                    expect(item).toStrictEqual(expected())
-                })
-                it('getMany는 요청한 문서를 ID 없이 반환한다', async () => {
-                    const items = await repository.getMany({ ids: [created.id] })
-                    expectTypeOf(items).items.toEqualTypeOf<{ name: string } | Omit<Sample, 'id'>>()
-                    expect(items).toStrictEqual([expected()])
-                })
-                it('getMany는 누락된 ID만 담은 NotFoundException을 던진다', async () => {
-                    await expectMissingDocuments(
-                        repository.getMany({ ids: [created.id, missingId] }),
-                        [missingId]
-                    )
-                })
+            }
+
+            it('get으로 이름만 조회하면 이름만 담은 문서를 반환한다', async () => {
+                const repository = projectedRepository({ _id: 0, name: 1 })
+                const item = await repository.get({ id: created.id })
+                expectTypeOf(item).toEqualTypeOf<{ name: string }>()
+                expect(item).toStrictEqual({ name: created.name })
             })
+
+            it('get으로 ID만 제외하면 나머지 필드를 모두 반환한다', async () => {
+                const repository = projectedRepository({ _id: false })
+                const item = await repository.get({ id: created.id })
+                expectTypeOf(item).toEqualTypeOf<Omit<Sample, 'id'>>()
+                expect(item).toStrictEqual(omit(created, ['id']))
+            })
+
+            it('getMany로 이름만 조회하면 이름만 담은 문서 목록을 반환한다', async () => {
+                const repository = projectedRepository({ _id: 0, name: 1 })
+                const items = await repository.getMany({ ids: [created.id] })
+                expectTypeOf(items).items.toEqualTypeOf<{ name: string }>()
+                expect(items).toStrictEqual([{ name: created.name }])
+            })
+
+            it('getMany로 ID만 제외하면 나머지 필드를 모두 담은 문서 목록을 반환한다', async () => {
+                const repository = projectedRepository({ _id: false })
+                const items = await repository.getMany({ ids: [created.id] })
+                expectTypeOf(items).items.toEqualTypeOf<Omit<Sample, 'id'>>()
+                expect(items).toStrictEqual([omit(created, ['id'])])
+            })
+
+            const missingId = '000000000000000000000000'
+            it('getMany로 이름만 조회할 때 문서가 없으면 누락된 ID만 담은 NotFoundException을 던진다', async () => {
+                const repository = projectedRepository({ _id: 0, name: 1 })
+                await expectMissingDocuments(repository.getMany({ ids: [created.id, missingId] }), [
+                    missingId
+                ])
+            })
+
+            it('getMany로 ID만 제외할 때 문서가 없으면 누락된 ID만 담은 NotFoundException을 던진다', async () => {
+                const repository = projectedRepository({ _id: false })
+                await expectMissingDocuments(repository.getMany({ ids: [created.id, missingId] }), [
+                    missingId
+                ])
+            })
+
             describe('조회할 ID에 해당하는 문서가 없으면', () => {
                 let missingId: string
                 beforeEach(() => {

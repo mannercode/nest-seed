@@ -92,31 +92,40 @@ describe('UserAuthentication', () => {
     })
     afterEach(() => teardown?.())
 
-    describe.each([
-        { condition: '인증 정보가 없으면', credential: 'guest' },
-        { condition: '토큰이 잘못되었으면', credential: 'invalid' }
-    ] as const)('$condition', ({ credential }) => {
-        let headers: Record<string, string>
+    describe('로그인한 사용자의 계정에 인증되지 않은 요청을 보내면', () => {
         let session: Awaited<ReturnType<typeof loginUser>>
         beforeEach(async () => {
             session = await loginUser(fix, credentials)
-            headers = { guest: {}, invalid: { Authorization: 'Bearer invalid-token' } }[credential]
         })
-        it('본인 정보 조회에 401을 반환한다', async () => {
+
+        async function expectReadDenied(headers: Record<string, string>) {
             await fix.httpClient
                 .get('/users/me')
                 .headers(headers)
                 .unauthorized({ expected: expectedErrors.unauthorized })
-        })
-        it('본인 정보 수정에 401을 반환하고 사용자 정보를 유지한다', async () => {
+        }
+
+        it('인증 정보 없이 본인 정보를 조회하면 401을 반환한다', () => expectReadDenied({}))
+
+        it('잘못된 토큰으로 본인 정보를 조회하면 401을 반환한다', () =>
+            expectReadDenied({ Authorization: 'Bearer invalid-token' }))
+
+        async function expectUpdateDenied(headers: Record<string, string>) {
             await fix.httpClient
                 .patch('/users/me')
                 .headers(headers)
                 .body({ name: 'denied' })
                 .unauthorized({ expected: expectedErrors.unauthorized })
             await expectCurrentUser(fix, session)
-        })
-        it('탈퇴 요청에 401을 반환하고 사용자와 로그인 세션을 유지한다', async () => {
+        }
+
+        it('인증 정보 없이 본인 정보를 수정하면 401을 반환하고 사용자 정보를 유지한다', () =>
+            expectUpdateDenied({}))
+
+        it('잘못된 토큰으로 본인 정보를 수정하면 401을 반환하고 사용자 정보를 유지한다', () =>
+            expectUpdateDenied({ Authorization: 'Bearer invalid-token' }))
+
+        async function expectDeletionDenied(headers: Record<string, string>) {
             await fix.httpClient
                 .delete('/users/me')
                 .headers(headers)
@@ -126,7 +135,13 @@ describe('UserAuthentication', () => {
                 .post('/users/refresh')
                 .body({ refreshToken: session.refreshToken })
                 .ok()
-        })
+        }
+
+        it('인증 정보 없이 탈퇴를 요청하면 401을 반환하고 사용자와 로그인 세션을 유지한다', () =>
+            expectDeletionDenied({}))
+
+        it('잘못된 토큰으로 탈퇴를 요청하면 401을 반환하고 사용자와 로그인 세션을 유지한다', () =>
+            expectDeletionDenied({ Authorization: 'Bearer invalid-token' }))
     })
 
     describe('두 사용자가 각각 로그인한 상태에서', () => {
@@ -181,19 +196,25 @@ describe('UserAuthentication', () => {
     })
 
     describe('POST /users/login', () => {
-        describe.each([
-            { condition: '15자 미만', password: '🌱'.repeat(14) },
-            { condition: '128자 초과', password: 'a'.repeat(129) }
-        ])('$condition 비밀번호를 입력하면', ({ password }) => {
-            const invalidCredentials = { ...credentials, password }
+        async function expectInvalidPassword(password: string) {
+            await fix.httpClient
+                .post('/users/login')
+                .body({ ...credentials, password })
+                .badRequest({
+                    expected: expectedErrors.validationFailed([
+                        {
+                            field: 'password',
+                            constraints: { validation: expect.stringMatching(/\S/) }
+                        }
+                    ])
+                })
+        }
 
-            it('400을 반환한다', async () => {
-                await fix.httpClient
-                    .post('/users/login')
-                    .body(invalidCredentials)
-                    .badRequest({ expected: expectedErrors.validationFailed(expect.any(Array)) })
-            })
-        })
+        it('이모지 14자 비밀번호로 로그인하면 400을 반환한다', () =>
+            expectInvalidPassword('🌱'.repeat(14)))
+
+        it('ASCII 129자 비밀번호로 로그인하면 400을 반환한다', () =>
+            expectInvalidPassword('a'.repeat(129)))
 
         describe('등록된 이메일과 대소문자·앞뒤 공백만 다르면', () => {
             const credentialsWithPaddedEmail = { ...credentials, email: '  USER@MAIL.COM  ' }
@@ -213,29 +234,26 @@ describe('UserAuthentication', () => {
             })
         })
 
-        describe.each([
-            { label: 'ASCII', prefix: 'a'.repeat(72) },
-            { label: '한글', prefix: '가'.repeat(24) },
-            { label: '이모지', prefix: '🌱'.repeat(18) }
-        ])('72바이트를 넘는 $label 비밀번호로 가입했으면', ({ prefix }) => {
-            const email = 'long-password@mail.com'
-            beforeEach(async () => {
+        it.each([
+            ['ASCII', 'a'.repeat(72)],
+            ['한글', '가'.repeat(24)],
+            ['이모지', '🌱'.repeat(18)]
+        ])(
+            '처음 72바이트가 같은 %s 비밀번호는 뒷부분까지 일치하면 200, 다르면 401을 반환한다',
+            async (_, prefix) => {
+                const email = 'long-password@mail.com'
+                const password = `${prefix}original`
                 await fix.httpClient
                     .post('/users')
-                    .body(buildCreateUserDto({ email, password: `${prefix}original` }))
+                    .body(buildCreateUserDto({ email, password }))
                     .created()
-            })
-            it('전체 비밀번호가 일치해야 로그인할 수 있다', async () => {
-                await fix.httpClient
-                    .post('/users/login')
-                    .body({ email, password: `${prefix}original` })
-                    .ok()
+                await fix.httpClient.post('/users/login').body({ email, password }).ok()
                 await fix.httpClient
                     .post('/users/login')
                     .body({ email, password: `${prefix}different` })
                     .unauthorized({ expected: expectedErrors.unauthorized })
-            })
-        })
+            }
+        )
 
         describe('이메일과 비밀번호가 등록 정보와 일치하면', () => {
             it('Authorization 헤더에 잘못된 토큰이 있어도 200을 반환한다', async () => {
@@ -431,32 +449,25 @@ describe('UserAuthentication', () => {
             })
         })
 
-        describe.each([
-            { condition: '사용자 ID가 빠진 토큰이 있으면', payload: { email: 'user@mail.com' } },
-            {
-                condition: '이메일 형식이 잘못된 토큰이 있으면',
-                payload: { email: 'invalid', sub: 'user-id' }
-            }
-        ])('올바르게 서명했지만 $condition', ({ payload }) => {
-            let token: string
-
-            beforeEach(async () => {
-                const { auth } = fix.module.get(AppConfigService)
-                token = await new JwtService().signAsync(payload, {
-                    audience: auth.audience,
-                    issuer: auth.issuer,
-                    secret: auth.accessSecret,
-                    expiresIn: '5m'
-                })
+        async function expectInvalidClaims(payload: { email: string; sub?: string }) {
+            const { auth } = fix.module.get(AppConfigService)
+            const token = await new JwtService().signAsync(payload, {
+                audience: auth.audience,
+                issuer: auth.issuer,
+                secret: auth.accessSecret,
+                expiresIn: '5m'
             })
+            await fix.httpClient
+                .get('/users/me')
+                .headers({ Authorization: `Bearer ${token}` })
+                .unauthorized({ expected: expectedErrors.unauthorized })
+        }
 
-            it('401을 반환한다', async () => {
-                await fix.httpClient
-                    .get('/users/me')
-                    .headers({ Authorization: `Bearer ${token}` })
-                    .unauthorized({ expected: expectedErrors.unauthorized })
-            })
-        })
+        it('올바르게 서명한 토큰에 사용자 ID가 없으면 401을 반환한다', () =>
+            expectInvalidClaims({ email: credentials.email }))
+
+        it('올바르게 서명한 토큰에 잘못된 형식의 이메일이 있으면 401을 반환한다', () =>
+            expectInvalidClaims({ email: 'invalid', sub: registeredUser.id }))
     })
 
     describe('PATCH /users/me', () => {

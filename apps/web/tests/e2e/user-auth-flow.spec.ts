@@ -183,37 +183,55 @@ for (const { path, action, endpoint, status, nextPath } of [
     })
 }
 
-for (const cancelled of [false, true]) {
-    const failure = cancelled ? '취소되면' : '실패하면'
-    const message = '잠시 후 다시 시도하세요.'
-    async function failRequest(page: Page, path: string) {
-        if (cancelled) return cancelNextRequest(page, path)
-        await page.route(path, (route) =>
-            route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', message } })
-        )
-    }
-
-    test(`홈 조회가 ${failure} 오류와 로그인 링크를 표시한다`, async ({ page }) => {
-        await failRequest(page, '/api/views/web/home')
-        await page.goto('/')
-        await expect(page.getByRole('main').getByRole('alert')).toHaveText(
-            cancelled ? '내 정보를 불러올 수 없습니다.' : message
-        )
-        await expect(page.getByRole('link', { name: '로그인' })).toBeVisible()
-    })
-
-    test(`로그아웃이 ${failure} 개인정보를 숨기고 오류를 표시한다`, async ({ page, request }) => {
-        const email = await createAndLoginUser(page, request, '/api/users/login')
-        await failRequest(page, '/api/users/logout')
-        await page.goto('/')
-        await expect(page.getByText(email)).toBeVisible()
-        await page.getByRole('button', { name: '로그아웃' }).click()
-        await expect(page.getByRole('main').getByRole('alert')).toHaveText(
-            cancelled ? '로그아웃에 실패했습니다.' : message
-        )
-        await expect(page.getByText(email)).toHaveCount(0)
-    })
+async function respondUnavailable(page: Page, path: string, message: string) {
+    await page.route(path, (route) =>
+        route.fulfill({ status: 503, json: { code: 'UNAVAILABLE', message } })
+    )
 }
+
+async function expectHomeError(page: Page, message: string) {
+    await page.goto('/')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(message)
+    await expect(page.getByRole('link', { name: '로그인' })).toBeVisible()
+}
+
+test('홈 조회가 503을 반환하면 서버 오류 메시지와 로그인 링크를 표시한다', async ({ page }) => {
+    const message = '잠시 후 다시 시도하세요.'
+    await respondUnavailable(page, '/api/views/web/home', message)
+    await expectHomeError(page, message)
+})
+
+test('홈 조회가 취소되면 조회 실패 안내와 로그인 링크를 표시한다', async ({ page }) => {
+    await cancelNextRequest(page, '/api/views/web/home')
+    await expectHomeError(page, '내 정보를 불러올 수 없습니다.')
+})
+
+async function expectLogoutError(page: Page, email: string, message: string) {
+    await page.goto('/')
+    await expect(page.getByText(email)).toBeVisible()
+    await page.getByRole('button', { name: '로그아웃' }).click()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(message)
+    await expect(page.getByText(email)).toHaveCount(0)
+}
+
+test('로그아웃이 503을 반환하면 개인정보를 숨기고 서버 오류 메시지를 표시한다', async ({
+    page,
+    request
+}) => {
+    const email = await createAndLoginUser(page, request, '/api/users/login')
+    const message = '잠시 후 다시 시도하세요.'
+    await respondUnavailable(page, '/api/users/logout', message)
+    await expectLogoutError(page, email, message)
+})
+
+test('로그아웃이 취소되면 개인정보를 숨기고 로그아웃 실패 안내를 표시한다', async ({
+    page,
+    request
+}) => {
+    const email = await createAndLoginUser(page, request, '/api/users/login')
+    await cancelNextRequest(page, '/api/users/logout')
+    await expectLogoutError(page, email, '로그아웃에 실패했습니다.')
+})
 
 test('홈을 떠난 뒤 이전 조회가 성공해도 다시 연 홈에서 받은 401을 덮어쓰지 않는다', async ({
     page

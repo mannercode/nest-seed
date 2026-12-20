@@ -46,16 +46,9 @@ describe('AppConfigService.schema', () => {
     describe('S3_FORCE_PATH_STYLE', () => {
         const schema = AppConfigService.schema.pick({ S3_FORCE_PATH_STYLE: true })
 
-        describe.each([
-            { condition: '소문자 false이면', value: 'false' },
-            { condition: '공백을 포함한 대문자 FALSE이면', value: ' FALSE ' }
-        ])('$condition', ({ value }) => {
-            let input: unknown
-            beforeEach(() => {
-                input = { S3_FORCE_PATH_STYLE: value }
-            })
-            it('false로 변환한다', () => {
-                expect(schema.parse(input)).toEqual({ S3_FORCE_PATH_STYLE: false })
+        it.each(['false', ' FALSE '])('S3_FORCE_PATH_STYLE이 %j이면 false로 변환한다', (value) => {
+            expect(schema.parse({ S3_FORCE_PATH_STYLE: value })).toEqual({
+                S3_FORCE_PATH_STYLE: false
             })
         })
 
@@ -82,17 +75,23 @@ describe('AppConfigService.deploymentSchema', () => {
         expect(AppConfigService.deploymentSchema.safeParse(input).success).toBe(false)
     })
 
-    describe.each([
-        { condition: '없으면', uri: undefined },
-        { condition: 'FTP 주소이면', uri: 'ftp://worker:9080' },
-        { condition: '프로토콜이 https로 끝나기만 하면', uri: 'xhttps://worker:9080' },
-        { condition: '프로토콜이 https로 시작하기만 하면', uri: 'httpsx://worker:9080' }
-    ])('RESTATE_DEPLOYMENT_URI가 $condition', ({ uri }) => {
-        it('오류 메시지에 변수 이름을 포함한다', () => {
-            expect(() =>
-                AppConfigService.deploymentSchema.parse({ RESTATE_DEPLOYMENT_URI: uri })
-            ).toThrow('RESTATE_DEPLOYMENT_URI')
-        })
+    function expectInvalidDeploymentUri(uri: string | undefined) {
+        expect(() =>
+            AppConfigService.deploymentSchema.parse({ RESTATE_DEPLOYMENT_URI: uri })
+        ).toThrow('RESTATE_DEPLOYMENT_URI')
+    }
+
+    it('배포 주소가 없으면 오류 메시지에 RESTATE_DEPLOYMENT_URI를 포함한다', () => {
+        expectInvalidDeploymentUri(undefined)
+    })
+    it('배포 주소가 FTP 주소이면 오류 메시지에 RESTATE_DEPLOYMENT_URI를 포함한다', () => {
+        expectInvalidDeploymentUri('ftp://worker:9080')
+    })
+    it('배포 주소의 프로토콜이 xhttps이면 오류 메시지에 RESTATE_DEPLOYMENT_URI를 포함한다', () => {
+        expectInvalidDeploymentUri('xhttps://worker:9080')
+    })
+    it('배포 주소의 프로토콜이 httpsx이면 오류 메시지에 RESTATE_DEPLOYMENT_URI를 포함한다', () => {
+        expectInvalidDeploymentUri('httpsx://worker:9080')
     })
 })
 

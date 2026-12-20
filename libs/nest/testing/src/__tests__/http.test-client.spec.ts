@@ -47,59 +47,53 @@ describe('SseDecoder', () => {
 })
 
 describe('HttpTestClientFixture', () => {
-    it.each([
-        {
-            condition: '한 번에',
-            continuation: undefined,
-            expected: 'data: first\n\ndata: fixture-complete\n\n'
-        },
-        {
-            condition: '두 청크로',
-            continuation: 'data: second\n\n',
-            expected:
-                'data: fixture-ready\n\ndata: first\n\ndata: second\n\ndata: fixture-complete\n\n'
-        }
-    ])(
-        'SSE를 $condition 보낼 때 요청 본문에 HTML이 있어도 설정한 형식과 이벤트만 반환한다',
-        async ({ continuation, expected }) => {
-            const fix = await createHttpTestClientFixture()
-            const abort = new AbortController()
-            try {
-                fix.setRawEvents({
-                    content: 'data: first\n\n',
-                    contentType: 'text/event-stream',
-                    continuation
-                })
-                const split = continuation !== undefined
-                const response = await fetch(`${fix.httpClient.serverUrl}/raw-events`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        content: '<script>alert(1)</script>',
-                        contentType: 'text/html',
-                        split
-                    }),
-                    signal: abort.signal
-                })
+    let fix: HttpTestClientFixture
+    let abort: AbortController
 
-                if (split) {
-                    await fix.httpClient
-                        .post('/complete-raw-events')
-                        .body({ content: '<script>alert(2)</script>' })
-                        .created()
-                }
+    beforeEach(async () => {
+        fix = await createHttpTestClientFixture()
+        abort = new AbortController()
+    })
 
-                expect(response.status).toBe(200)
-                expect(response.headers.get('content-type')).toBe(
-                    'text/event-stream; charset=utf-8'
-                )
-                expect(await response.text()).toBe(expected)
-            } finally {
-                abort.abort()
-                await fix.teardown()
-            }
-        }
-    )
+    afterEach(async () => {
+        abort.abort()
+        await fix.teardown()
+    })
+
+    async function requestEventsWithHtml(content: string, continuation?: string) {
+        fix.setRawEvents({ content, contentType: 'text/event-stream', continuation })
+        const response = await fetch(`${fix.httpClient.serverUrl}/raw-events`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                content: '<script>alert(1)</script>',
+                contentType: 'text/html',
+                split: continuation !== undefined
+            }),
+            signal: abort.signal
+        })
+        expect(response.status).toBe(200)
+        expect(response.headers.get('content-type')).toBe('text/event-stream; charset=utf-8')
+        return response
+    }
+
+    it('SSE를 한 번에 보내면 요청 본문의 HTML을 무시하고 설정한 이벤트만 반환한다', async () => {
+        const response = await requestEventsWithHtml('data: first\n\n')
+
+        expect(await response.text()).toBe('data: first\n\ndata: fixture-complete\n\n')
+    })
+
+    it('SSE를 두 청크로 보내면 두 요청의 HTML을 무시하고 설정한 이벤트만 반환한다', async () => {
+        const response = await requestEventsWithHtml('data: first\n\n', 'data: second\n\n')
+        await fix.httpClient
+            .post('/complete-raw-events')
+            .body({ content: '<script>alert(2)</script>' })
+            .created()
+
+        expect(await response.text()).toBe(
+            'data: fixture-ready\n\ndata: first\n\ndata: second\n\ndata: fixture-complete\n\n'
+        )
+    })
 })
 
 describe('HttpTestClient', () => {
@@ -251,85 +245,46 @@ describe('HttpTestClient', () => {
     })
 
     describe('SSE', () => {
-        describe.each([
-            {
-                name: '첫 이벤트의 데이터를 전달한다',
-                condition: '응답이 UTF-8 BOM으로 시작하면',
-                content: '\uFEFFdata: first\n\n',
-                expected: ['first']
-            },
-            {
-                name: '줄바꿈을 보존해 JSON을 전달한다',
-                condition: 'JSON이 여러 data 줄에 나뉜 응답이면',
-                content: 'data: {\ndata: "status": "succeeded"\ndata: }\n\n',
-                expected: ['{\n"status": "succeeded"\n}']
-            },
-            {
-                name: '빈 문자열을 전달한다',
-                condition: 'data 값이 비어 있는 응답이면',
-                content: 'data:\n\n',
-                expected: ['']
-            },
-            {
-                name: '빈 문자열을 전달한다',
-                condition: 'data 뒤에 콜론이 없는 응답이면',
-                content: 'data\n\n',
-                expected: ['']
-            },
-            {
-                name: '빈 줄의 위치를 보존한다',
-                condition: '중간과 마지막 data 줄이 빈 응답이면',
-                content: 'data: first\ndata:\ndata: second\ndata:\n\n',
-                expected: ['first\n\nsecond\n']
-            },
-            {
-                name: '주석을 무시하고 다음 이벤트를 전달한다',
-                condition: '주석과 데이터가 섞인 응답이면',
-                content: ': heartbeat\n\n: another heartbeat\ndata: next\n\n',
-                expected: ['next']
-            },
-            {
-                name: '이벤트를 전달하지 않는다',
-                condition: 'data 없이 이벤트 정보와 알 수 없는 필드만 있는 응답이면',
-                content: 'event: update\nid: 17\nretry: 1000\nunknown: value\n\n',
-                expected: []
-            },
-            {
-                name: '데이터 값을 그대로 전달한다',
-                condition: '콜론 뒤 공백이 없는 응답이면',
-                content: 'data:first:second\n\n',
-                expected: ['first:second']
-            },
-            {
-                name: '콜론 뒤 첫 공백만 제거하고 나머지 공백을 보존한다',
-                condition: '콜론 뒤와 값 뒤에 공백이 있는 응답이면',
-                content: 'data:  first  \n\n',
-                expected: [' first  ']
-            },
-            {
-                name: '각 이벤트를 따로 전달한다',
-                condition: 'CRLF 빈 줄로 이벤트를 구분한 응답이면',
-                content: 'data: first\r\n\r\ndata: second\r\n\r\n',
-                expected: ['first', 'second']
-            },
-            {
-                name: '각 이벤트를 따로 전달한다',
-                condition: 'CR 빈 줄로 이벤트를 구분한 응답이면',
-                content: 'data: first\r\rdata: second\r\r',
-                expected: ['first', 'second']
-            },
-            {
-                name: '줄바꿈으로 이어 한 이벤트로 전달한다',
-                condition: '여러 줄바꿈 형식이 섞인 응답이면',
-                content: 'data: first\r\ndata: second\rdata: third\n\n',
-                expected: ['first\nsecond\nthird']
-            }
-        ])('$condition', ({ content, expected, name }) => {
-            beforeEach(() => fix.setRawEvents({ content, contentType: 'text/event-stream' }))
-            it(name, async () => {
-                expect(await receiveRawEvents(fix)).toEqual(expected)
-            })
-        })
+        async function expectEvents(content: string, expected: string[]) {
+            fix.setRawEvents({ content, contentType: 'text/event-stream' })
+            expect(await receiveRawEvents(fix)).toEqual(expected)
+        }
+
+        it('응답이 UTF-8 BOM으로 시작하면 첫 이벤트의 데이터를 전달한다', () =>
+            expectEvents('\uFEFFdata: first\n\n', ['first']))
+
+        it('JSON이 여러 data 줄에 나뉘면 줄바꿈을 보존해 전달한다', () =>
+            expectEvents('data: {\ndata: "status": "succeeded"\ndata: }\n\n', [
+                '{\n"status": "succeeded"\n}'
+            ]))
+
+        it('data 값이 비어 있으면 빈 문자열을 전달한다', () => expectEvents('data:\n\n', ['']))
+
+        it('data 뒤에 콜론이 없으면 빈 문자열을 전달한다', () => expectEvents('data\n\n', ['']))
+
+        it('중간과 마지막 data 줄이 비어 있으면 빈 줄의 위치를 보존한다', () =>
+            expectEvents('data: first\ndata:\ndata: second\ndata:\n\n', ['first\n\nsecond\n']))
+
+        it('주석과 데이터가 섞여 있으면 주석을 무시하고 다음 이벤트를 전달한다', () =>
+            expectEvents(': heartbeat\n\n: another heartbeat\ndata: next\n\n', ['next']))
+
+        it('data 없이 이벤트 정보와 알 수 없는 필드만 있으면 이벤트를 전달하지 않는다', () =>
+            expectEvents('event: update\nid: 17\nretry: 1000\nunknown: value\n\n', []))
+
+        it('콜론 뒤에 공백이 없으면 데이터를 그대로 전달한다', () =>
+            expectEvents('data:first:second\n\n', ['first:second']))
+
+        it('값의 앞뒤에 공백이 있으면 콜론 뒤 첫 공백만 제거한다', () =>
+            expectEvents('data:  first  \n\n', [' first  ']))
+
+        it('CRLF 빈 줄로 구분한 이벤트를 따로 전달한다', () =>
+            expectEvents('data: first\r\n\r\ndata: second\r\n\r\n', ['first', 'second']))
+
+        it('CR 빈 줄로 구분한 이벤트를 따로 전달한다', () =>
+            expectEvents('data: first\r\rdata: second\r\r', ['first', 'second']))
+
+        it('여러 줄바꿈 형식이 섞이면 줄바꿈으로 이어 한 이벤트로 전달한다', () =>
+            expectEvents('data: first\r\ndata: second\rdata: third\n\n', ['first\nsecond\nthird']))
 
         it.each([
             {
@@ -445,49 +400,33 @@ describe('HttpTestClient', () => {
             })
         })
 
-        describe.each([
-            {
-                condition: '서버가 404와 JSON 본문을 반환하면',
-                path: '/not-found-text',
-                expected: 'Not Found'
-            },
-            {
-                condition: '서버가 200과 JSON 본문을 반환하면',
-                path: '/always-200',
-                expected: '{"ok":true}'
-            }
-        ])('$condition', ({ path, expected }) => {
-            it('errorHandler로 응답 본문을 전달한다', async () => {
-                const ready = vi.fn()
-                const reason = await new Promise<string>((resolve) => {
-                    fix.httpClient.get(path).sse(() => {}, resolve, ready)
-                })
-
-                expect(ready).not.toHaveBeenCalled()
-                expect(reason).toContain(expected)
+        async function receiveErrorBeforeReady(path: string) {
+            const ready = vi.fn()
+            const reason = await new Promise<unknown>((resolve) => {
+                fix.httpClient.get(path).sse(() => {}, resolve, ready)
             })
+            expect(ready).not.toHaveBeenCalled()
+            return reason
+        }
+
+        it('404 응답에 JSON 본문이 있으면 준비 콜백을 건너뛰고 errorHandler에 본문을 전달한다', async () => {
+            expect(await receiveErrorBeforeReady('/not-found-text')).toContain('Not Found')
         })
-        describe.each([
-            {
-                condition: '서버가 200을 반환하는 경로로 리디렉션하면',
-                path: '/redirect',
-                status: 302
-            },
-            {
-                condition: '서버가 이벤트 스트림 헤더와 빈 503 응답을 보내면',
-                path: '/unavailable-event-stream',
-                status: 503
-            }
-        ])('$condition', ({ path, status }) => {
-            it('준비 콜백을 건너뛰고 첫 HTTP 상태를 담은 오류를 전달한다', async () => {
-                const ready = vi.fn()
-                const reason = await new Promise<unknown>((resolve) => {
-                    fix.httpClient.get(path).sse(() => {}, resolve, ready)
-                })
 
-                expect(ready).not.toHaveBeenCalled()
-                expect(reason).toEqual(new Error(`Unexpected SSE response (HTTP ${status})`))
-            })
+        it('200 응답에 JSON 본문이 있으면 준비 콜백을 건너뛰고 errorHandler에 본문을 전달한다', async () => {
+            expect(await receiveErrorBeforeReady('/always-200')).toContain('{"ok":true}')
+        })
+
+        it('200을 반환하는 경로로 리디렉션하면 준비 콜백을 건너뛰고 최초 상태 302를 오류로 전달한다', async () => {
+            expect(await receiveErrorBeforeReady('/redirect')).toEqual(
+                new Error('Unexpected SSE response (HTTP 302)')
+            )
+        })
+
+        it('이벤트 스트림 헤더와 빈 503 응답이 오면 준비 콜백을 건너뛰고 503을 오류로 전달한다', async () => {
+            expect(await receiveErrorBeforeReady('/unavailable-event-stream')).toEqual(
+                new Error('Unexpected SSE response (HTTP 503)')
+            )
         })
     })
 

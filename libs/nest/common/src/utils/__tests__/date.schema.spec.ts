@@ -29,33 +29,35 @@ describe('InstantFromInputSchema, PlainDateFromInputSchema', () => {
         expect(date.toString()).toBe('2023-06-18')
     })
 
-    describe.each([
-        { condition: 'Instant 입력이 시각이 아닌 문자열이면', input: 'not-an-instant' },
-        {
-            condition: 'Instant 입력이 UTC가 아닌 시각 문자열이면',
-            input: '2023-06-18T12:12:34+09:00'
-        },
-        { condition: 'Instant 입력이 숫자이면', input: 0 }
-    ])('$condition', ({ input }) => {
-        let value: typeof input
-        beforeEach(() => {
-            value = input
-        })
-        it('검증에 실패한다', () => {
-            expect(InstantFromInputSchema.safeParse(value).success).toBe(false)
-        })
+    function expectInvalidInstant(input: unknown) {
+        expect(InstantFromInputSchema.safeParse(input).success).toBe(false)
+    }
+
+    it('시각이 아닌 문자열은 Instant 검증에 실패한다', () => {
+        expectInvalidInstant('not-an-instant')
     })
-    describe.each([
-        { condition: 'PlainDate 입력이 날짜가 아닌 문자열이면', input: 'not-a-date' },
-        { condition: 'PlainDate 입력이 시각이 포함된 문자열이면', input: '2023-06-18T00:00:00Z' },
-        { condition: 'PlainDate 입력이 불리언이면', input: false }
-    ])('$condition', ({ input }) => {
-        let value: typeof input
-        beforeEach(() => {
-            value = input
-        })
-        it('검증에 실패한다', () => {
-            expect(PlainDateFromInputSchema.safeParse(value).success).toBe(false)
-        })
+
+    it('UTC가 아닌 시각 문자열은 Instant 검증에 실패한다', () => {
+        expectInvalidInstant('2023-06-18T12:12:34+09:00')
+    })
+
+    it('숫자는 Instant 검증에 실패한다', () => {
+        expectInvalidInstant(0)
+    })
+
+    function expectInvalidPlainDate(input: unknown) {
+        expect(PlainDateFromInputSchema.safeParse(input).success).toBe(false)
+    }
+
+    it('날짜가 아닌 문자열은 PlainDate 검증에 실패한다', () => {
+        expectInvalidPlainDate('not-a-date')
+    })
+
+    it('시각이 포함된 날짜 문자열은 PlainDate 검증에 실패한다', () => {
+        expectInvalidPlainDate('2023-06-18T00:00:00Z')
+    })
+
+    it('불리언은 PlainDate 검증에 실패한다', () => {
+        expectInvalidPlainDate(false)
     })
 })

@@ -122,25 +122,28 @@ describe('CacheService', () => {
             )
         })
 
-        describe.each([
-            { condition: 'TTL을 생략하면', ttlArgs: [] },
-            { condition: 'TTL이 0이면', ttlArgs: [0] }
-        ] as const)('$condition', ({ ttlArgs }) => {
-            it('값을 덮어쓰고 기존 만료 기한을 없앤다', async () => {
-                const getTtl = () =>
-                    fix.cacheService.executeScript<number>(
-                        "return redis.call('PTTL', KEYS[1])",
-                        ['key'],
-                        []
-                    )
-                await fix.cacheService.set('key', 'original', 10_000)
-                expect(await getTtl()).toBeGreaterThan(0)
+        async function expectExpirationCleared(overwrite: () => Promise<void>) {
+            const getTtl = () =>
+                fix.cacheService.executeScript<number>(
+                    "return redis.call('PTTL', KEYS[1])",
+                    ['key'],
+                    []
+                )
+            await fix.cacheService.set('key', 'original', 10_000)
+            expect(await getTtl()).toBeGreaterThan(0)
 
-                await fix.cacheService.set('key', 'value', ...ttlArgs)
+            await overwrite()
 
-                expect(await fix.cacheService.get('key')).toBe('value')
-                expect(await getTtl()).toBe(-1)
-            })
+            expect(await fix.cacheService.get('key')).toBe('value')
+            expect(await getTtl()).toBe(-1)
+        }
+
+        it('TTL을 생략하면 값을 덮어쓰고 기존 만료 기한을 없앤다', async () => {
+            await expectExpirationCleared(() => fix.cacheService.set('key', 'value'))
+        })
+
+        it('TTL을 0으로 지정하면 값을 덮어쓰고 기존 만료 기한을 없앤다', async () => {
+            await expectExpirationCleared(() => fix.cacheService.set('key', 'value', 0))
         })
 
         describe('양수인 TTL을 지정하면', () => {
@@ -352,29 +355,29 @@ describe('CacheService', () => {
                 })
             })
 
-            describe.each([
-                { label: '대기 기한에 도달하면', responseTime: 10 },
-                { label: '대기 기한이 지나면', responseTime: 11 }
-            ])('락 획득 응답을 받을 때 $label', ({ responseTime }) => {
-                beforeEach(() => {
-                    const set = fix.redis.set.bind(fix.redis)
-                    vi.spyOn(fix.redis, 'set').mockImplementationOnce(async (...args) => {
-                        const result = await set(...args)
-                        now = responseTime
-                        return result
-                    })
+            async function expectLateLockReleased(responseTimeMs: number) {
+                const set = fix.redis.set.bind(fix.redis)
+                vi.spyOn(fix.redis, 'set').mockImplementationOnce(async (...args) => {
+                    const result = await set(...args)
+                    now = responseTimeMs
+                    return result
                 })
+                const runner = vi.fn(() => 'unused')
 
-                it('콜백을 실행하지 않고 획득한 락을 해제한다', async () => {
-                    const runner = vi.fn(() => 'unused')
+                await expect(
+                    fix.cacheService.withLockBlocking('job', 5_000, runner, { waitMs: 10 })
+                ).rejects.toThrow(expect.objectContaining({ status: 503 }))
 
-                    await expect(
-                        fix.cacheService.withLockBlocking('job', 5_000, runner, { waitMs: 10 })
-                    ).rejects.toThrow(expect.objectContaining({ status: 503 }))
+                expect(runner).not.toHaveBeenCalled()
+                expect(await fix.cacheService.get(jobLockKey)).toBeNull()
+            }
 
-                    expect(runner).not.toHaveBeenCalled()
-                    expect(await fix.cacheService.get(jobLockKey)).toBeNull()
-                })
+            it('대기 기한에 락 획득 응답이 오면 콜백 실행 없이 락을 해제하고 503 예외를 던진다', async () => {
+                await expectLateLockReleased(10)
+            })
+
+            it('대기 기한이 지나 락 획득 응답이 오면 콜백 실행 없이 락을 해제하고 503 예외를 던진다', async () => {
+                await expectLateLockReleased(11)
             })
 
             describe('다음 획득을 기다리는 동안 기한이 지나면', () => {
