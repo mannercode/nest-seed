@@ -41,7 +41,7 @@ describe('이벤트 서비스 수명 주기', () => {
     })
     afterEach(() => fix?.teardown())
 
-    it('JetStream에 보관 기간 7일, 중복 제거 기간 10분, ACK 대기 시간 30초를 설정한다', async () => {
+    it('JetStream에 스트림 설명과 보관 기간 7일, 중복 제거 기간 10분, ACK 대기 시간 30초를 설정한다', async () => {
         const connection = fix.module.get<NatsConnection>(
             getNatsConnectionToken(NATS_CONNECTION_NAME)
         )
@@ -52,6 +52,7 @@ describe('이벤트 서비스 수명 주기', () => {
         const stream = await manager.streams.info(streamName)
         const consumer = await manager.consumers.info(streamName, consumerName)
         expect(stream.config).toMatchObject({
+            description: expect.stringMatching(/\S/),
             max_age: nanos(TimeUtil.toMs('7d')),
             duplicate_window: nanos(TimeUtil.toMs('10m'))
         })

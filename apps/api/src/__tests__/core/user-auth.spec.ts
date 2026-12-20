@@ -12,12 +12,15 @@ import {
     createAppTestContext
 } from '#test-helpers'
 import {
+    CacheService,
     ensure,
     getRedisConnectionToken,
     JwtAuthService,
     type JwtAuthTokens,
+    MongoConnection,
     PasswordHasher,
-    type RedisConnection
+    type RedisConnection,
+    TimeUtil
 } from '@mannercode/nest-common'
 
 // AppConfigModule을 import할 때 Nest가 환경 변수를 검증해 저장하므로 인증 설정을 먼저 지정한다.
@@ -307,21 +310,29 @@ describe('UserAuthentication', () => {
             })
         })
 
-        describe('한 IPv6 주소의 로그인 실패 횟수가 한도에 도달했으면', () => {
-            const blockedIp = '2001:db8::a'
+        describe('이전 배포에서 누적한 IPv6 주소의 로그인 실패 횟수가 한도에 도달하면', () => {
             beforeEach(async () => {
-                for (let index = 0; index < IP_FAILURE_LIMIT; index++) {
-                    await fix.httpClient
-                        .post('/users/login')
-                        .headers({ 'X-Forwarded-For': blockedIp })
-                        .body({ ...credentials, password: 'incorrect password' })
-                        .unauthorized({ expected: expectedErrors.unauthorized })
-                }
-            })
-            it('같은 주소를 대문자로 보내면 429를 반환하고 다른 주소에서는 로그인할 수 있다', async () => {
+                const redis = fix.module.get<RedisConnection>(
+                    getRedisConnectionToken(REDIS_CONNECTION_NAME)
+                )
+                const config = fix.module.get(AppConfigService)
+                const counters = new CacheService(redis, `login-rate-limit:${config.projectId}`)
+                // 이전 배포가 2001:db8::a에 사용한 키를 그대로 둔다.
+                await counters.set(
+                    'ip:JuUY3RzqdIMFPHW4IASmrjwaWXYw3t8BXa5a8fZouEU',
+                    String(IP_FAILURE_LIMIT - 1),
+                    TimeUtil.toMs(config.loginRateLimit.failureWindow)
+                )
                 await fix.httpClient
                     .post('/users/login')
-                    .headers({ 'X-Forwarded-For': blockedIp.toUpperCase() })
+                    .headers({ 'X-Forwarded-For': '2001:db8::a' })
+                    .body({ ...credentials, password: 'incorrect password' })
+                    .unauthorized({ expected: expectedErrors.unauthorized })
+            })
+            it('프록시가 같은 주소를 대문자와 탭으로 보내도 429를 반환하고 다른 주소에서는 로그인할 수 있다', async () => {
+                await fix.httpClient
+                    .post('/users/login')
+                    .headers({ 'X-Forwarded-For': '2001:DB8::A\t, 127.0.0.1' })
                     .body(credentials)
                     .tooManyRequests({ expected: LOGIN_RATE_LIMITED_ERROR })
                 await fix.httpClient
@@ -547,14 +558,19 @@ describe('UserAuthentication', () => {
             })
         })
 
-        describe('인증 버전 없이 발급한 리프레시 토큰이면', () => {
+        describe('기존 계정과 리프레시 토큰에 모두 인증 버전이 없으면', () => {
             let refreshToken: string
             beforeEach(async () => {
-                const { user } = await loginUser(fix, credentials)
+                const users = fix.module.get(MongoConnection).db.collection('users')
+                const result = await users.updateOne(
+                    { email: registeredUser.email },
+                    { $unset: { authVersion: '' } }
+                )
+                expect(result.modifiedCount).toBe(1)
                 const jwt = fix.module.get<JwtAuthService>(JwtAuthService.getInjectionToken())
                 ;({ refreshToken } = await jwt.generateAuthTokens({
-                    sub: user.id,
-                    email: user.email
+                    sub: registeredUser.id,
+                    email: registeredUser.email
                 }))
             })
             it('401을 반환한다', async () => {
