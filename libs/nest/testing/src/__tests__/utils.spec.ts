@@ -1,4 +1,4 @@
-import { instant, oid, plainDate, step, withTestId } from '#testing'
+import { instant, oid, plainDate, step, toAny, withTestId } from '#testing'
 
 describe('instant, plainDate', () => {
     describe('instant', () => {
@@ -48,6 +48,14 @@ describe('step', () => {
         expect(executed).toBe(true)
     })
 
+    it('콜백이 문자열로 실패하면 단계 이름과 실패 사유를 담은 예외를 던진다', async () => {
+        const result = step('upload', () => Promise.reject('offline'))
+        await expect(result).rejects.toMatchObject({
+            message: 'step "upload" failed: offline',
+            cause: undefined
+        })
+    })
+
     describe('비동기 콜백이 예외를 던지면', () => {
         let callback: () => Promise<never>
         beforeEach(() => {
@@ -81,6 +89,15 @@ describe('step', () => {
             expect(caught).toBeInstanceOf(Error)
             expect((caught as Error).cause).toBe(original)
         })
+    })
+})
+
+describe('toAny', () => {
+    it('객체를 넘기면 타입을 any로 바꾸고 원본 참조를 반환한다', () => {
+        const original = { value: 1 }
+        const result = toAny(original)
+        expectTypeOf(result).toBeAny()
+        expect(result).toBe(original)
     })
 })
 

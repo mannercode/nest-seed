@@ -43,7 +43,7 @@ API 요청 예제, 웹 테스트, [경합 테스트와 벤치마크](apps/api/RE
 | `pnpm -C libs/nest/testing test` | NestJS 테스트 도구                                 |
 | `pnpm -C apps/web test`          | [브라우저와 웹 서버](apps/web/README.md#웹-테스트) |
 
-API, 웹, `nest-common`, `utils`의 전체 테스트는 구문·분기·함수·줄 커버리지가 모두 100%여야 통과한다. `nest-testing`은 결과만 보고한다.
+API, 웹, `nest-common`, `nest-testing`, `utils`의 전체 테스트는 구문·분기·함수·줄 커버리지가 모두 100%여야 통과한다.
 
 각 패키지의 `_output/coverage/`에서 `lcov-report/index.html`과 `lcov.info`를 확인할 수 있다.
 

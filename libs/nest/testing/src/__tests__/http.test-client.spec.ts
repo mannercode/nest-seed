@@ -21,6 +21,26 @@ describe('SseDecoder', () => {
         expect(messages).toEqual([{ data: 'first\nsecond' }])
     })
 
+    it('CR과 LF 사이에 빈 청크가 와도 두 data 줄을 한 이벤트로 전달한다', () => {
+        const messages: unknown[] = []
+        const decoder = new SseDecoder((message) => messages.push(message))
+
+        decoder.write('data: first\r')
+        decoder.write('')
+        decoder.write('\ndata: second\r\n\r\n')
+
+        expect(messages).toEqual([{ data: 'first\nsecond' }])
+    })
+
+    it('이벤트 구분자가 연달아 오면 빈 프레임을 건너뛰고 다음 이벤트를 전달한다', () => {
+        const messages: unknown[] = []
+        const decoder = new SseDecoder((message) => messages.push(message))
+
+        decoder.write('data: first\n\n\n\ndata: second\n\n')
+
+        expect(messages).toEqual([{ data: 'first' }, { data: 'second' }])
+    })
+
     it('마지막 이벤트가 미완성이면 다음 스트림으로 넘기지 않는다', () => {
         const messages: unknown[] = []
         const decoder = new SseDecoder((message) => messages.push(message))
@@ -408,6 +428,12 @@ describe('HttpTestClient', () => {
             expect(ready).not.toHaveBeenCalled()
             return reason
         }
+
+        it('서버가 응답 헤더를 보내기 전에 연결을 끊으면 준비 콜백을 건너뛰고 연결 오류를 전달한다', async () => {
+            expect(await receiveErrorBeforeReady('/disconnect-before-headers')).toMatchObject({
+                code: 'ECONNRESET'
+            })
+        })
 
         it('404 응답에 JSON 본문이 있으면 준비 콜백을 건너뛰고 errorHandler에 본문을 전달한다', async () => {
             expect(await receiveErrorBeforeReady('/not-found-text')).toContain('Not Found')

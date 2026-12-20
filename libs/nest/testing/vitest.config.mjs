@@ -19,7 +19,8 @@ export default defineConfig({
             include: ['src/**/*.ts'],
             provider: 'v8',
             reporter: ['lcov', 'text-summary'],
-            reportOnFailure: true
+            reportOnFailure: true,
+            thresholds: { 100: true }
         }
     }
 })
