@@ -24,6 +24,7 @@ import {
     buildCreateAssetDto,
     buildClaimAssetDto,
     createAsset,
+    createTestResources,
     downloadAsset,
     expectedErrors,
     failNextMongoUpdateAfterStorageDelete,
@@ -43,6 +44,20 @@ import {
 } from '#test-helpers'
 
 type UploadedFile = Awaited<ReturnType<typeof uploadFile>>
+
+it('Vitest 풀 번호가 같아도 Stryker 워커는 자기 DB와 버킷만 정리 대상으로 선택한다', () => {
+    const worker = createTestResources('1')
+    const other = createTestResources('10')
+    const vitest = createTestResources(undefined)
+    const { databasePattern, bucketPattern } = worker.cleanup
+
+    expect(worker.workerDatabase.name('1')).toMatch(databasePattern)
+    expect(worker.workerBucket.name('1')).toMatch(bucketPattern)
+    expect(other.workerDatabase.name('1')).not.toMatch(databasePattern)
+    expect(other.workerBucket.name('1')).not.toMatch(bucketPattern)
+    expect(vitest.workerDatabase.name('1')).not.toMatch(databasePattern)
+    expect(vitest.workerBucket.name('1')).not.toMatch(bucketPattern)
+})
 
 describe('AssetsService', () => {
     let fix: AppTestContext

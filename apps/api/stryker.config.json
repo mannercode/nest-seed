@@ -3,7 +3,7 @@
     "plugins": ["@stryker-mutator/vitest-runner"],
     "testRunner": "vitest",
     "vitest": { "configFile": "vitest.config.mjs", "pool": "forks" },
-    "concurrency": 1,
+    "concurrency": 4,
     "mutate": ["src/**/*.ts", "!src/**/__tests__/**", "!src/**/index.ts"],
     "ignorePatterns": ["_output"],
     "tempDirName": "_output/stryker-tmp",

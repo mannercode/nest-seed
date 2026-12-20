@@ -14,7 +14,7 @@
         "pretest:vitest": "pnpm build:deps",
         "test:vitest": "vitest run --coverage",
         "pretest:mutation": "pnpm build:deps",
-        "test:mutation": "stryker run",
+        "test:mutation": "env -u STRYKER_MUTATOR_WORKER stryker run",
         "test:restate": "node --test --test-concurrency=1 --test-reporter=spec infra/tests/restate-journal-recovery.test.js",
         "pretest:api-docs": "pnpm app:up",
         "test:api-docs": "bash api-docs/run.sh \"http://api:${API_PORT:?}\"",

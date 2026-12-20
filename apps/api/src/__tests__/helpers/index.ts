@@ -3,6 +3,7 @@ export * from './create-app-test-context.js'
 export * from './errors.js'
 export * from './override-config.js'
 export {
+    createTestResources,
     ownsEventStream,
     projectId,
     testConfig,

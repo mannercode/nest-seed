@@ -38,11 +38,11 @@ export default function setup() {
 
 async function cleanupEventStreams(options: Parameters<typeof connect>[0]) {
     const connection = await connect(options)
-    await using cleanup = new AsyncDisposableStack()
-    cleanup.defer(() => connection.drain())
+    await using resources = new AsyncDisposableStack()
+    resources.defer(() => connection.drain())
     const manager = await jetstreamManager(connection)
     const targets = []
-    for await (const { config } of manager.streams.list()) {
+    for await (const { config } of manager.streams.list(cleanup.eventSubjectFilter)) {
         if (ownsEventStream(config)) targets.push(config.name)
     }
     await waitForCleanup(targets.map((name) => manager.streams.delete(name)))
