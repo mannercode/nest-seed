@@ -12,6 +12,7 @@ import { nullObjectId } from '@mannercode/nest-testing'
 import { getVitestPoolId } from '@mannercode/tools/vitest-helpers'
 import { sleep } from '@mannercode/utils'
 import { HttpStatus, Logger } from '@nestjs/common'
+import { Collection } from 'mongodb'
 import { AppConfigService } from '#config'
 import {
     type AssetDto,
@@ -497,6 +498,15 @@ describe('AssetsService', () => {
 
                 await expect(assetsService.findOwner(assetId)).resolves.toEqual(claimDto.owner)
             })
+            it('소유자 ID가 비어 있으면 검증 예외를 던지고 이후 정상 소유자를 등록할 수 있다', async () => {
+                const invalid = buildClaimAssetDto({ entityId: '' })
+                await expect(assetsService.claim(assetId, invalid)).rejects.toMatchObject({
+                    issues: [{ path: ['owner', 'entityId'] }]
+                })
+                const valid = buildClaimAssetDto()
+                await assetsService.claim(assetId, valid)
+                expect(await assetsService.findOwner(assetId)).toEqual(valid.owner)
+            })
         })
 
         describe('발급한 업로드가 만료된 뒤 새 업로드의 유효기간을 늘리면', () => {
@@ -562,6 +572,13 @@ describe('AssetsService', () => {
             })
             it('서비스만 다르면 409 예외를 던지고 기존 소유권과 파일을 유지한다', async () => {
                 await expectClaimConflict(buildClaimAssetDto({ service: 'other-service' }))
+            })
+            it('서비스명이 공백뿐이면 검증 예외를 던지고 기존 소유권을 유지한다', async () => {
+                const invalid = buildClaimAssetDto({ service: ' \t ' })
+                await expect(assetsService.claim(assetId, invalid)).rejects.toMatchObject({
+                    issues: [{ path: ['owner', 'service'] }]
+                })
+                expect(await assetsService.findOwner(assetId)).toEqual(original.owner)
             })
         })
 
@@ -711,14 +728,11 @@ describe('AssetsService', () => {
             })
         })
 
-        describe('삭제할 에셋 ID 목록이 비어 있으면', () => {
-            let assetIds: Parameters<typeof assetsService.deleteMany>[0]
-            beforeEach(() => {
-                assetIds = []
-            })
-            it('오류 없이 끝난다', async () => {
-                await expect(assetsService.deleteMany(assetIds)).resolves.toBeUndefined()
-            })
+        it('삭제할 ID가 없으면 DB 쓰기 장애가 있어도 오류 없이 끝난다', async () => {
+            vi.spyOn(Collection.prototype, 'updateMany').mockRejectedValueOnce(
+                new Error('database unavailable')
+            )
+            await expect(assetsService.deleteMany([])).resolves.toBeUndefined()
         })
 
         describe('에셋의 S3 객체를 삭제하는 중 오류가 발생하면', () => {

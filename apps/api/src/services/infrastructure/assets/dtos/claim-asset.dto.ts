@@ -1,5 +1,8 @@
-import type { AssetOwnerDto } from './asset-owner.dto.js'
+import { z } from 'zod'
 
-export class ClaimAssetDto {
-    owner: AssetOwnerDto
-}
+const ownerField = z.string().regex(/\S/)
+
+export const ClaimAssetSchema = z.object({
+    owner: z.object({ entityId: ownerField, service: ownerField })
+})
+export type ClaimAssetDto = z.infer<typeof ClaimAssetSchema>

@@ -48,9 +48,19 @@ export class UserRegistrationService implements OnModuleDestroy {
     }
 
     async deleteUser(userId: string) {
-        const user = ensure((await this.users.getMany([userId]))[0])
-        if (user.photoAssetId) await this.assets.deleteMany([user.photoAssetId])
-        await this.users.deleteMany([userId])
+        const { photoAssetId } = ensure((await this.users.getMany([userId]))[0])
+        if (!photoAssetId) return this.users.deleteMany([userId])
+
+        // 커밋 후 파일을 지우기 전에 중단돼도 정기 작업이 삭제 요청을 처리한다.
+        const deletePhoto = await this.transaction.withTransaction(async (transaction) => {
+            const remove = await this.assets.requestDeletion([photoAssetId], transaction)
+            await this.users.deleteMany([userId], transaction)
+            return remove
+        })
+        // Redis 세션 회수가 실패해도 응답 전에 사진 삭제를 시도한다.
+        await using cleanup = new AsyncDisposableStack()
+        cleanup.defer(deletePhoto)
+        await this.users.revokeSessions([userId])
     }
 
     @Cron(CronExpression.EVERY_10_MINUTES, { name: ASSET_CLEANUP_JOB, waitForCompletion: true })
