@@ -4,9 +4,7 @@ NestJS API와 Next.js 웹 앱을 위한 템플릿이다. 사진을 첨부하는 
 
 ## 시작하기
 
-> **[Dev Container](.devcontainer/devcontainer.json)를 시작할 때마다 이 프로젝트의 개발 데이터가 초기화된다.**
->
-> 같은 Docker 데몬에서 여러 복사본을 쓸 때는 폴더 이름을 다르게 지정한다. 상위 경로가 달라도 폴더 이름이 같으면 다른 복사본의 데이터까지 초기화될 수 있다.
+> 같은 Docker 데몬에서 여러 복사본을 쓸 때는 폴더 이름을 다르게 지정한다. 상위 경로가 달라도 폴더 이름이 같으면 같은 [Dev Container](.devcontainer/devcontainer.json)와 개발 데이터를 공유한다.
 >
 > 컨테이너는 Docker 호스트의 Codex(`~/.codex`)와 GitHub CLI(`~/.config/gh`) 인증 정보에 접근할 수 있다.
 
@@ -21,16 +19,15 @@ VS Code의 Remote SSH로 Linux 호스트에 접속한다. [루트리스 Docker](
 
 ## 실행과 검증
 
-> Dev Container에서 시작한 개발 인프라와 앱 컨테이너는 다른 명령을 실행하면 언제든지 종료될 수 있다. 같은 인프라를 쓰는 검사는 한 번에 하나씩 실행한다.
+Dev Container를 열면 [개발 인프라](.devcontainer/compose.yml)가 함께 시작된다. VS Code에서 Dev Container를 닫으면 인프라도 정지한다. 다시 열 때 개발 데이터를 초기화하지 않는다.
 
-Dev Container를 닫아도 개발용 DB와 S3 등은 Docker 호스트에서 계속 실행될 수 있다.
+앱과 테스트는 별도 Compose 프로젝트에서 개발 인프라의 네트워크를 공유한다. 앱을 종료해도 인프라는 유지된다.
 
-- `pnpm -C apps/api infra:up` — 기존 데이터를 유지하고 인프라를 시작한다.
-- `pnpm -C apps/api infra:reset` — 개발 데이터를 삭제하고 인프라를 다시 시작한다.
+> 같은 인프라를 쓰는 검사는 한 번에 하나씩 실행한다. Restate 복구 검사는 실행 중인 Restate를 강제 종료한 뒤 다시 시작한다.
 
 ### 빌드한 앱 실행
 
-`pnpm apps:up`으로 API와 웹을 실행한다. 두 앱이 준비되면 명령이 끝난다. Dev Container에서 `curl -ifsS "http://api:${API_PORT:?}/health"`로 API 상태를 확인한다.
+`pnpm apps:up`으로 API와 웹을 실행한다. 두 앱이 준비되면 명령이 끝난다. Dev Container에서 `curl -ifsS "http://api:${API_PORT:?}/health"`로 API 상태를 확인한다. 두 앱을 종료하려면 `pnpm apps:down`을 실행한다.
 
 ### 검사
 
@@ -62,7 +59,7 @@ API, 웹, `nest-common`, `utils`의 전체 테스트는 구문·분기·함수·
 
 Dev Container는 생성할 때 Testcontainers에 Docker 소켓 경로와 호스트 IPv4 주소를 전달한다. 호스트 IP가 바뀌면 컨테이너를 다시 빌드한다.
 
-Dev Container를 생성할 때 다음 파일을 `--env-file`로 읽는다. Compose는 이 환경에서 각 서비스에 필요한 값만 전달한다. Dev Container 안의 모든 프로세스가 개발용 인증 키를 포함한 환경 변수를 읽을 수 있다.
+Compose는 다음 파일을 읽어 Dev Container에 전달한다. Dev Container 안의 모든 프로세스가 개발용 인증 키를 포함한 환경 변수를 읽을 수 있다. 인프라와 앱 컨테이너에는 각 서비스에 필요한 값만 전달한다.
 
 - [`.env.infra`](apps/api/infra/.env.infra) — 인프라 주소·포트와 이미지 버전, [사진 프록시의 S3 설정](apps/web/README.md#사진-프록시)
 - [`.env.api`](apps/api/.env.api) — [웹에서도 쓰는 `API_PORT`](apps/web/.env), 인증과 로그 설정

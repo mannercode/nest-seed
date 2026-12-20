@@ -1,0 +1,32 @@
+include:
+    - path:
+          - ../apps/api/infra/compose.mongo.yml
+          - ../apps/api/infra/compose.redis.yml
+          - ../apps/api/infra/compose.s3.yml
+          - ../apps/api/infra/compose.nats.yml
+          - ../apps/api/infra/compose.restate.yml
+      env_file: ../apps/api/infra/.env.infra
+
+services:
+    devcontainer:
+        build:
+            context: ..
+            dockerfile: .devcontainer/Dockerfile
+        container_name: ${COMPOSE_PROJECT_NAME:?}
+        env_file:
+            - ../_output/devcontainer.env
+            - ../apps/api/infra/.env.infra
+            - ../apps/api/.env.api
+            - ../apps/web/.env.web
+        environment:
+            DEVCONTAINER_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:?}
+        depends_on:
+            mongo-setup: { condition: service_completed_successfully }
+            redis-setup: { condition: service_completed_successfully }
+            s3-setup: { condition: service_completed_successfully }
+            nats: { condition: service_healthy }
+            restate: { condition: service_healthy }
+
+networks:
+    default:
+        name: ${COMPOSE_PROJECT_NAME:?}

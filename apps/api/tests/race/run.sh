@@ -27,7 +27,8 @@ dump_diagnostics() {
     # ping으로는 복제 지연을 알 수 없어 MongoDB 노드마다 복제 상태를 확인한다.
     for service in mongo1 mongo2 mongo3; do
         echo "--- MongoDB diagnostics: ${service} ---"
-        timeout -k 2s 10s docker compose \
+        timeout -k 2s 10s docker compose -p "${DEVCONTAINER_PROJECT_NAME:?}" \
+            -f "${WORKSPACE_ROOT:?}/.devcontainer/compose.yml" \
             exec -T "${service}" mongosh \
             'mongodb://localhost:27017/?directConnection=true&serverSelectionTimeoutMS=2000&connectTimeoutMS=2000&socketTimeoutMS=5000' \
             --quiet --eval '

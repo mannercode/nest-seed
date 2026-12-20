@@ -11,7 +11,8 @@ import * as restate from '@restatedev/restate-sdk'
 import { connect } from '@restatedev/restate-sdk-clients'
 
 const execFileAsync = promisify(execFile)
-const apiDir = join(requiredEnvironment('WORKSPACE_ROOT'), 'apps/api')
+const devcontainerDir = join(requiredEnvironment('WORKSPACE_ROOT'), '.devcontainer')
+const compose = ['compose', '-p', requiredEnvironment('DEVCONTAINER_PROJECT_NAME')]
 const ADMIN_URL = requiredEnvironment('RESTATE_ADMIN_URL').replace(/\/+$/, '')
 const INGRESS_URL = requiredEnvironment('RESTATE_INGRESS_URL')
 
@@ -80,13 +81,13 @@ test(
             'interruptible step did not start'
         )
 
-        await execFileAsync('docker', ['compose', 'kill', '-s', 'SIGKILL', 'restate'], {
-            cwd: apiDir
+        await execFileAsync('docker', [...compose, 'kill', '-s', 'SIGKILL', 'restate'], {
+            cwd: devcontainerDir
         })
         await execFileAsync(
             'docker',
-            ['compose', 'start', '--wait', '--wait-timeout', '60', 'restate'],
-            { cwd: apiDir }
+            [...compose, 'start', '--wait', '--wait-timeout', '60', 'restate'],
+            { cwd: devcontainerDir }
         )
 
         await withTimeout(

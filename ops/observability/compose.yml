@@ -70,7 +70,7 @@ configs:
 networks:
     default: { internal: true }
     apps:
-        name: ${COMPOSE_PROJ_NAME:?}
+        name: ${DEVCONTAINER_PROJECT_NAME:?}
         external: true
 
 volumes:

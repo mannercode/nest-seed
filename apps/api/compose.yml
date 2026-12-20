@@ -1,24 +1,6 @@
 name: ${COMPOSE_PROJ_NAME:?}
 
-include:
-    - ./infra/compose.mongo.yml
-    - ./infra/compose.redis.yml
-    - ./infra/compose.s3.yml
-    - ./infra/compose.nats.yml
-    - ./infra/compose.restate.yml
-
 services:
-    infra:
-        extends: { file: ./infra/compose.common.yml, service: common-options }
-        image: alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
-        depends_on:
-            mongo-setup: { condition: service_completed_successfully }
-            redis-setup: { condition: service_completed_successfully }
-            s3-setup: { condition: service_completed_successfully }
-            nats: { condition: service_healthy }
-            restate: { condition: service_healthy }
-        command: ['true']
-
     api:
         build:
             context: ${WORKSPACE_ROOT:?}
@@ -74,5 +56,5 @@ services:
 # 개발 서버와 Vitest, Restate 복구 검사는 Dev Container의 네트워크를 공유한다.
 networks:
     default:
-        name: ${COMPOSE_PROJ_NAME:?}
+        name: ${DEVCONTAINER_PROJECT_NAME:?}
         external: true

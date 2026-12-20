@@ -20,5 +20,5 @@ services:
 
 networks:
     default:
-        name: ${COMPOSE_PROJ_NAME:?}
+        name: ${DEVCONTAINER_PROJECT_NAME:?}
         external: true

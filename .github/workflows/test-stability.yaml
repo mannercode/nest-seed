@@ -20,74 +20,29 @@ jobs:
                       repeat: 30
                       setup: |
                           cd apps/api
-                          running_ids() {
-                              services=$(docker compose ps -a --format json) || return 1
-                              jq -se 'select(length > 0 and all(.State == "running")) | map(.ID) | sort' <<<"$services"
+                          test "${DEVCONTAINER_PROJECT_NAME:?}" != "${COMPOSE_PROJ_NAME:?}"
+                          infra_state() {
+                              docker ps -q -f "label=com.docker.compose.project=$DEVCONTAINER_PROJECT_NAME" -f health=healthy |
+                                  xargs docker inspect |
+                                  jq -e '
+                                      map({service: .Config.Labels["com.docker.compose.service"], id: .Id, startedAt: .State.StartedAt}) |
+                                      sort_by(.service) |
+                                      if map(.service) == ["mongo1", "mongo2", "mongo3", "nats", "redis1", "redis2", "redis3", "restate", "s3"]
+                                      then . else error("정상 상태인 인프라 서비스가 예상과 다릅니다. \(map(.service))") end
+                                  '
                           }
-                          infra=$(running_ids)
+                          infra=$(infra_state)
                       command: |
                           pnpm test:vitest --coverage.enabled=false
                           pnpm test:api-docs
-                          remaining=$(running_ids)
-                          if [[ $remaining != "$infra" ]]; then
-                              echo 'API 검사 후 실행 중인 컨테이너가 검사 전과 다릅니다.' >&2
+                          remaining=$(docker compose ps -aq)
+                          if [[ -n $remaining ]]; then
+                              echo '검사 후 API 프로젝트에 컨테이너가 남아 있습니다.' >&2
                               exit 1
                           fi
-                    - name: infra
-                      repeat: 25
-                      setup: |
-                          cd apps/api
-                          project="label=com.docker.compose.project=${COMPOSE_PROJ_NAME:?}"
-                          pnpm compose:clean
-                          docker compose run --rm infra
-                          services=$(docker compose ps -a --format json)
-                          jq -se '
-                              map(select(.Service | endswith("-setup"))) |
-                              (map(.Service) | sort) == ["mongo-setup", "redis-setup", "s3-setup"] and
-                              all(.State == "exited" and .ExitCode == 0)
-                          ' <<<"$services"
-                          mongo=$(docker compose ps -aq mongo-setup)
-                          mounts=$(docker inspect -f '{{json .Mounts}}' "$mongo")
-                          volumes=$(jq -er '.[] | select(.Type == "volume") | .Name' <<<"$mounts")
-                          infra=$(jq -s 'map(select(.State == "running") | .ID) | sort' <<<"$services")
-                          pnpm infra:up
-                          services=$(docker compose ps -a --format json)
-                          jq -se --argjson infra "$infra" 'all(.State == "running") and (map(.ID) | sort) == $infra' <<<"$services"
-                          for volume in $volumes; do
-                              remaining=$(docker volume ls -qf "name=$volume")
-                              test -z "$remaining"
-                          done
-                          pnpm app:up
-                          api_image=$(docker compose config --images api)
-                          api=$(docker compose ps -q api)
-                          docker compose stop api
-                          pnpm infra:up
-                          test "$(docker inspect -f '{{.State.Status}}' "$api")" = exited
-                          pnpm compose:clean
-                          remaining=$(docker image ls -q "$api_image")
-                          test -z "$remaining"
-                          docker image inspect "$MONGO_IMAGE" "$REDIS_IMAGE" >/dev/null
-                          if S3_BUCKET='invalid bucket' pnpm infra:up; then
-                              exit 1
-                          fi
-                          services=$(docker compose ps -a --format json s3 s3-setup)
-                          jq -se '
-                              any(.Service == "s3" and .State == "running") and
-                              any(.Service == "s3-setup" and .State == "exited" and .ExitCode != 0)
-                          ' <<<"$services"
-                          pnpm compose:clean
-                      command: |
-                          pnpm infra:up
-                          services=$(docker compose ps -a --format json)
-                          jq -se '
-                              (map(.Service) | sort) == ["mongo1", "mongo2", "mongo3", "nats", "redis1", "redis2", "redis3", "restate", "s3"] and
-                              all(.State == "running" and .Health == "healthy")
-                          ' <<<"$services"
-                          pnpm compose:clean
-                          containers=$(docker ps -aqf "$project")
-                          volumes=$(docker volume ls -qf "$project")
-                          if [[ -n $containers || -n $volumes ]]; then
-                              echo '개발 인프라 종료 후 컨테이너나 볼륨이 남아 있습니다.' >&2
+                          current=$(infra_state)
+                          if [[ $current != "$infra" ]]; then
+                              echo 'API 검사 중 개발 인프라가 다시 시작됐습니다.' >&2
                               exit 1
                           fi
         runs-on: ubuntu-26.04-arm
@@ -97,7 +52,7 @@ jobs:
               uses: ./.github/actions/devcontainer
               with:
                   runCmd: |
-                      set -e
+                      set -eo pipefail
                       ${{ matrix.setup }}
                       for ((run = 1; run <= ${{ matrix.repeat }}; run++)); do
                           echo "[Run ${run}/${{ matrix.repeat }}]"

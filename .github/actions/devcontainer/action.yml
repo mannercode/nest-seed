@@ -7,6 +7,9 @@ inputs:
 runs:
     using: composite
     steps:
+        # devcontainers/ci는 initializeCommand를 실행하기 전에 Compose 설정을 읽고 빌드한다.
+        - shell: bash
+          run: XDG_RUNTIME_DIR=/var/run bash .devcontainer/initialize.sh
         - uses: devcontainers/ci@v0.3.1900000450
           env:
               XDG_RUNTIME_DIR: /var/run
