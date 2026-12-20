@@ -1,8 +1,15 @@
-import { DateUtil, ensure, S3ObjectService } from '@mannercode/nest-common'
+import {
+    DateUtil,
+    ensure,
+    getRedisConnectionToken,
+    type RedisConnection,
+    S3ObjectService
+} from '@mannercode/nest-common'
 import { SchedulerRegistry } from '@nestjs/schedule'
 import { ClientSession } from 'mongodb'
 import { UserRegistrationService } from '#application'
-import { type CreateUserDto, UserSchema, UsersService } from '#core'
+import { REDIS_CONNECTION_NAME } from '#config'
+import { type CreateUserDto, UserSchema } from '#core'
 import { AssetsService } from '#infrastructure'
 import { WebHomeViewSchema } from '#view'
 import {
@@ -297,6 +304,7 @@ describe('UserRegistrationService', () => {
         describe('사진을 첨부해 가입하고 로그인한 뒤', () => {
             let headers: { Authorization: string }
             let otherHeaders: { Authorization: string }
+            let refreshToken: string
             beforeEach(async () => {
                 const other = buildCreateUserDto({ email: 'other@mail.com' })
                 await fix.httpClient.post('/users').body(other).created({ schema: UserSchema })
@@ -315,6 +323,7 @@ describe('UserRegistrationService', () => {
                     password: applicant.password
                 })
                 headers = { Authorization: 'Bearer ' + session.accessToken }
+                refreshToken = session.refreshToken
             })
 
             async function expectRegisteredProfile() {
@@ -334,19 +343,43 @@ describe('UserRegistrationService', () => {
                     await expectRegisteredProfile()
                 })
             })
-            it('계정 삭제에 실패하면 500을 반환하고 정리 작업 후에도 회원과 사진 소유권을 유지한다', async () => {
+            it('탈퇴를 커밋할 수 없으면 500을 반환하고 정리 작업 후에도 회원과 로그인 세션, 사진을 유지한다', async () => {
                 const photoUrl = await getPhotoUrl(headers)
-                vi.spyOn(fix.module.get(UsersService), 'deleteMany').mockRejectedValueOnce(
-                    new Error('user deletion failed')
+                vi.spyOn(ClientSession.prototype, 'commitTransaction').mockRejectedValueOnce(
+                    new Error('commit failed')
                 )
                 await fix.httpClient.delete('/users/me').headers(headers).internalServerError()
                 await fix.module.get(UserRegistrationService).runAssetCleanup()
 
                 const user = await expectRegisteredProfile()
+                await fix.httpClient.post('/users/refresh').body({ refreshToken }).ok()
                 expect
                     .soft(await fix.module.get(AssetsService).findOwner(assetId))
                     .toEqual({ service: 'users', entityId: user.id })
                 expect(await downloadStatus(photoUrl)).toBe(200)
+            })
+            it('탈퇴 후 세션 회수에 실패하면 500을 반환하고 사진은 즉시 삭제한다', async () => {
+                const photoUrl = await getPhotoUrl(headers)
+                const redis = fix.module.get<RedisConnection>(
+                    getRedisConnectionToken(REDIS_CONNECTION_NAME)
+                )
+                vi.spyOn(redis, 'smembers').mockRejectedValueOnce(new Error('redis down'))
+                await fix.httpClient.delete('/users/me').headers(headers).internalServerError()
+                await fix.httpClient.get('/users/me').headers(headers).notFound()
+                expect(await fix.module.get(AssetsService).findOwner(assetId)).toBeUndefined()
+                expect(await downloadStatus(photoUrl)).toBe(404)
+            })
+            it('탈퇴 후 S3 삭제에 실패하면 500을 반환하고 정리 작업이 남은 사진을 삭제한다', async () => {
+                const photoUrl = await getPhotoUrl(headers)
+                const storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
+                vi.spyOn(storage, 'deleteObject').mockRejectedValueOnce(new Error('s3 down'))
+                await fix.httpClient.delete('/users/me').headers(headers).internalServerError()
+                await fix.httpClient.get('/users/me').headers(headers).notFound()
+                expect(await downloadStatus(photoUrl)).toBe(200)
+
+                await fix.module.get(UserRegistrationService).runAssetCleanup()
+                expect(await fix.module.get(AssetsService).findOwner(assetId)).toBeUndefined()
+                expect(await downloadStatus(photoUrl)).toBe(404)
             })
             it('탈퇴하면 본인 계정과 사진만 삭제하고 다른 사용자는 계속 본인 정보를 조회할 수 있다', async () => {
                 const photoUrl = await getPhotoUrl(headers)

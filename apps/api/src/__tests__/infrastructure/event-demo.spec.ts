@@ -15,6 +15,7 @@ import { AppConfigService, NATS_CONNECTION_NAME } from '#config'
 import { EventDemoService, eventDemoResources, EventDemoConsumer } from '#infrastructure'
 import {
     createAppTestContext,
+    createTestResources,
     buildCreateUserDto,
     createUser,
     loginUser,
@@ -40,7 +41,7 @@ describe('이벤트 서비스 수명 주기', () => {
     })
     afterEach(() => fix?.teardown())
 
-    it('JetStream에 보관 기간 7일, 중복 제거 기간 10분, ACK 대기 시간 30초를 설정한다', async () => {
+    it('JetStream에 스트림 설명과 보관 기간 7일, 중복 제거 기간 10분, ACK 대기 시간 30초를 설정한다', async () => {
         const connection = fix.module.get<NatsConnection>(
             getNatsConnectionToken(NATS_CONNECTION_NAME)
         )
@@ -51,6 +52,7 @@ describe('이벤트 서비스 수명 주기', () => {
         const stream = await manager.streams.info(streamName)
         const consumer = await manager.consumers.info(streamName, consumerName)
         expect(stream.config).toMatchObject({
+            description: expect.stringMatching(/\S/),
             max_age: nanos(TimeUtil.toMs('7d')),
             duplicate_window: nanos(TimeUtil.toMs('10m'))
         })
@@ -87,6 +89,20 @@ describe('ownsEventStream', () => {
     })
     it('앱이 생성한 스트림이면 false를 반환한다', () => {
         expectStreamOwnership(appEvent.streamName, [appEvent.subjects.queued], false)
+    })
+
+    it('테스트 ID가 같아도 스트림을 만든 Stryker 워커만 해당 스트림을 정리 대상으로 선택한다', () => {
+        const worker = createTestResources('0')
+        const other = createTestResources('1')
+        const vitest = createTestResources(undefined)
+        const stream = eventDemoResources(worker.projectId('same'))
+        const config = { name: stream.streamName, subjects: [stream.subjects.queued] }
+
+        const [subjectPrefix] = stream.subjects.queued.split('.')
+        expect(worker.cleanup.eventSubjectFilter).toBe(`${subjectPrefix}.>`)
+        expect(worker.ownsEventStream(config)).toBe(true)
+        expect(other.ownsEventStream(config)).toBe(false)
+        expect(vitest.ownsEventStream(config)).toBe(false)
     })
 })
 

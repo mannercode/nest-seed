@@ -39,8 +39,13 @@ export class UsersService {
         return this.toDto(user)
     }
 
-    async deleteMany(userIds: string[]): Promise<void> {
-        await this.repository.deleteMany({ ids: userIds })
+    /** 트랜잭션을 사용하면 호출자가 커밋한 뒤 revokeSessions를 실행한다. */
+    async deleteMany(userIds: string[], transaction?: TransactionContext): Promise<void> {
+        await this.repository.deleteMany({ ids: userIds, transaction })
+        if (!transaction) await this.revokeSessions(userIds)
+    }
+
+    async revokeSessions(userIds: string[]): Promise<void> {
         await Promise.all(userIds.map((id) => this.authenticationService.revokeAllForUser(id)))
     }
 

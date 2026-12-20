@@ -17,7 +17,8 @@ import { AssetsRepository } from './assets.repository.js'
 import {
     AssetPresignedUploadDto,
     CreateAssetDto,
-    ClaimAssetDto,
+    ClaimAssetSchema,
+    type ClaimAssetDto,
     AssetDto,
     AssetSchema
 } from './dtos/index.js'
@@ -102,8 +103,14 @@ export class AssetsService {
     async deleteMany(assetIds: string[]): Promise<void> {
         if (assetIds.length === 0) return
 
-        const storedIds = await this.repository.requestDeletion(assetIds)
-        await this.deleteStoredAssets(storedIds)
+        const deleteFiles = await this.requestDeletion(assetIds)
+        await deleteFiles()
+    }
+
+    /** 삭제 요청을 저장한다. 트랜잭션을 사용하면 커밋한 뒤 반환된 함수를 실행한다. */
+    async requestDeletion(assetIds: string[], transaction?: TransactionContext) {
+        const storedIds = await this.repository.requestDeletion(assetIds, transaction)
+        return () => this.deleteStoredAssets(storedIds)
     }
 
     private async deleteStoredAssets(assetIds: string[]): Promise<void> {
@@ -129,9 +136,10 @@ export class AssetsService {
 
     async claim(
         assetId: string,
-        { owner }: ClaimAssetDto,
+        input: ClaimAssetDto,
         transaction?: TransactionContext
     ): Promise<void> {
+        const { owner } = ClaimAssetSchema.parse(input)
         // 만료 확인과 소유권 부여를 나누면 그사이 정리 작업이 S3 객체를 지울 수 있다.
         const updatedAsset = await this.repository.assignOwner(
             assetId,

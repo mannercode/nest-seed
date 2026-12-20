@@ -91,10 +91,14 @@ async function inventory(db, source) {
     for await (const asset of ownedPhotos(db)) {
         const key = asset._id.toHexString()
         const owner = await users.findOne(
-            { _id: new ObjectId(asset.ownerEntityId), deletedAt: null, photoAssetId: key },
-            { projection: { _id: 1 } }
+            { _id: new ObjectId(asset.ownerEntityId), deletedAt: null },
+            { projection: { photoAssetId: 1 } }
         )
-        if (!owner || asset.deletionRequestedAt)
+        if (
+            typeof owner?.photoAssetId !== 'string' ||
+            owner.photoAssetId.toLowerCase() !== key ||
+            asset.deletionRequestedAt
+        )
             throw new OperationError(`Photo ownership mismatch: ${key}`)
         const photoPath = join(photosDir, key)
         if (source) {

@@ -77,14 +77,16 @@ export class AssetsRepository extends MongoDocumentRepository<Asset> {
         )
     }
 
-    async requestDeletion(assetIds: string[]): Promise<string[]> {
+    async requestDeletion(assetIds: string[], transaction?: TransactionContext): Promise<string[]> {
         const assets = await this.findDocuments(this.idsFilter(assetIds), {
-            projection: { _id: 1 }
+            projection: { _id: 1 },
+            transaction
         })
         const storedIds = pickIds(assets)
         await this.updateDocuments(
             this.activeFilter({ ...this.idsFilter(storedIds), deletionRequestedAt: null }),
-            this.timestamped({ $set: { deletionRequestedAt: DateUtil.now() } })
+            this.timestamped({ $set: { deletionRequestedAt: DateUtil.now() } }),
+            { transaction }
         )
         return storedIds
     }
