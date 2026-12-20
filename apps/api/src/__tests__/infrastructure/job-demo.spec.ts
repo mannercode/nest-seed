@@ -154,12 +154,16 @@ describe('JobDemoService', () => {
         return body.jobId
     }
 
-    async function expectCompletedJob(jobId: string, result: TextJobResult) {
-        await expect(jobs.waitForJob(jobId)).resolves.toEqual(result)
+    async function expectStoredResult(jobId: string, result: TextJobResult) {
         await fix.httpClient
             .get('/job-demo/jobs/' + jobId)
             .headers({ Authorization: 'Bearer ' + token })
             .ok({ schema: TextJobSchema, expected: { jobId, status: 'completed', result } })
+    }
+
+    async function expectCompletedJob(jobId: string, result: TextJobResult) {
+        await expect(jobs.waitForJob(jobId)).resolves.toEqual(result)
+        await expectStoredResult(jobId, result)
     }
 
     it('워커가 작업을 완료하면 제출 요청의 추적 정보에 연결된 소비자 스팬을 내보낸다', async () => {
@@ -211,6 +215,31 @@ describe('JobDemoService', () => {
             await writeFailure
             await expectCompletedJob(jobId, { text: 'HELLO 🌱', characterCount: 7 })
         })
+    })
+    it('결과 저장 직후 DB 응답이 유실되면 재시도 후에도 같은 작업 ID로 동일한 결과를 반환한다', async () => {
+        const stored = Promise.withResolvers<void>()
+        const loseResponse = Promise.withResolvers<void>()
+        const updateOne = Collection.prototype.updateOne
+        vi.spyOn(Collection.prototype, 'updateOne').mockImplementationOnce(async function (
+            this: Collection,
+            ...args
+        ) {
+            await updateOne.apply(this, args)
+            stored.resolve()
+            await loseResponse.promise
+            throw new Error('write response lost')
+        })
+
+        const result = { text: 'STRASSE!', characterCount: 8 }
+        let jobId: string
+        try {
+            jobId = await submitTextJob('straße!')
+            await stored.promise
+            await expectStoredResult(jobId, result)
+        } finally {
+            loseResponse.resolve()
+        }
+        await expectCompletedJob(jobId, result)
     })
     describe('작업 결과를 저장하기 전에', () => {
         const started = () => Promise.withResolvers<void>()
