@@ -20,7 +20,8 @@ jobs:
                       repeat: 30
                       setup: |
                           cd apps/api
-                          test "${DEVCONTAINER_PROJECT_NAME:?}" != "${COMPOSE_PROJ_NAME:?}"
+                          test "${DEVCONTAINER_PROJECT_NAME:?}" = "${WORKSPACE_ROOT##*/}"
+                          test "$(docker compose config --format json | jq -r .name)" = "${DEVCONTAINER_PROJECT_NAME}-app"
                           infra_state() {
                               docker ps -q -f "label=com.docker.compose.project=$DEVCONTAINER_PROJECT_NAME" -f health=healthy |
                                   xargs docker inspect |

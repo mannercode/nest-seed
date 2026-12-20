@@ -1,4 +1,4 @@
-name: ${COMPOSE_PROJ_NAME:?}-web
+name: ${DEVCONTAINER_PROJECT_NAME:?}-web
 
 services:
     web:

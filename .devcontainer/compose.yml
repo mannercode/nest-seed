@@ -1,3 +1,5 @@
+name: ${WORKSPACE_NAME:?}
+
 include:
     - path:
           - ../apps/api/infra/compose.mongo.yml
@@ -14,12 +16,13 @@ services:
             dockerfile: .devcontainer/Dockerfile
         container_name: ${COMPOSE_PROJECT_NAME:?}
         env_file:
-            - ../_output/devcontainer.env
+            - .env
             - ../apps/api/infra/.env.infra
             - ../apps/api/.env.api
             - ../apps/web/.env.web
         environment:
             DEVCONTAINER_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:?}
+            COMPOSE_PROJ_NAME: ${COMPOSE_PROJECT_NAME:?}-app
         depends_on:
             mongo-setup: { condition: service_completed_successfully }
             redis-setup: { condition: service_completed_successfully }

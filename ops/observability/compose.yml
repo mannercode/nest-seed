@@ -1,4 +1,4 @@
-name: ${COMPOSE_PROJ_NAME:?}-observability
+name: ${DEVCONTAINER_PROJECT_NAME:?}-observability
 
 services:
     ops-collector:
