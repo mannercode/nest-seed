@@ -13,7 +13,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 import { test } from '../instrumentation/test'
-import { API_BASE_URL, WEB_BASE_URL } from '../playwright.config'
+import { API_BASE_URL, WEB_BASE_URL, WEB_HTTP_BASE_URL } from '../playwright.config'
 import RootLayout from '@/app/layout'
 import { GET, PATCH, POST } from '@/app/api/[...path]/route'
 
@@ -481,6 +481,48 @@ test.describe('로그인 후', () => {
 
         test.beforeEach(async ({ context }) => {
             await context.addCookies([{ ...accessCookie, value: invalidAccess }])
+        })
+
+        test('갱신에 성공한 응답이 로그아웃 뒤 도착해도 다음 본인 조회는 401을 반환하고 인증 쿠키가 남지 않는다', async ({
+            page,
+            context,
+            request
+        }) => {
+            const path = '/api/users/me'
+            const getProfileStatus = () =>
+                page.evaluate(async (path) => (await fetch(path)).status, path)
+            const pending = Promise.withResolvers<Route>()
+            await page.route(path, (route) => pending.resolve(route), { times: 1 })
+            const first = getProfileStatus()
+            const route = await Promise.race([pending.promise, first])
+            if (typeof route === 'number') throw new Error('로그아웃 전에 조회 응답이 도착했다')
+            try {
+                // 갱신 쿠키가 브라우저에 먼저 반영되지 않도록 별도 HTTP 컨텍스트로 조회한다.
+                const response = await request.get(new URL(path, WEB_HTTP_BASE_URL).href, {
+                    headers: { cookie: await cookieHeader(context) }
+                })
+                expect(response.status()).toBe(200)
+                expect(await response.json()).toMatchObject({ email })
+                const cookies = response
+                    .headersArray()
+                    .filter(({ name }) => name.toLowerCase() === 'set-cookie')
+                for (const name of [ACCESS_COOKIE, REFRESH_COOKIE])
+                    expect(
+                        cookies.some(({ value }) => value.startsWith(name + '=')),
+                        name
+                    ).toBe(true)
+
+                const logout = await sendJsonFromBrowser(page, 'POST', '/api/users/logout', {})
+                expect(logout.status).toBe(204)
+                await expectNoAuthCookies(context)
+                await route.fulfill({ response })
+            } catch (error) {
+                await Promise.allSettled([route.abort(), first])
+                throw error
+            }
+            expect(await first).toBe(200)
+            expect.soft(await getProfileStatus()).toBe(401)
+            await expectNoAuthCookies(context)
         })
 
         test('갱신 서비스 연결 실패 시 502를 반환하고 복구 후 같은 쿠키로 다시 요청할 수 있다', async ({

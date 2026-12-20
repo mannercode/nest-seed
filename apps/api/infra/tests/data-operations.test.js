@@ -155,7 +155,7 @@ test('API를 아직 시작하지 않은 빈 DB도 마이그레이션 직후 백�
     assert.equal(JSON.parse(stdout).counts.users, 0)
 })
 
-test('백업을 독립 DB와 새 버킷에 복원하고 손상된 사진의 검증을 거부한다', async () => {
+test('사진 ID의 대소문자와 관계없이 사진을 백업·복원하고 손상된 사진은 거부한다', async () => {
     await using cleanup = new AsyncDisposableStack()
     const source = await startMongo(cleanup, true)
     const s3 = new S3Client({
@@ -170,31 +170,38 @@ test('백업을 독립 DB와 새 버킷에 복원하고 손상된 사진의 검�
     cleanup.defer(() => s3.destroy())
     const sourceBucket = 'photos-' + randomUUID()
     const targetBucket = 'recovered-' + randomUUID()
-    const _id = new ObjectId()
-    const Key = _id.toHexString()
+    const photos = [
+        { photoAssetId: '0123456789abcdef01234567', Body: Buffer.from('sample photo') },
+        { photoAssetId: 'ABCDEF0123456789ABCDEF01', Body: Buffer.from('second photo') }
+    ].map((photo) => ({ ...photo, Key: photo.photoAssetId.toLowerCase() }))
     for (const Bucket of [sourceBucket, targetBucket]) {
         await s3.send(new CreateBucketCommand({ Bucket }))
         cleanup.defer(() => s3.send(new DeleteBucketCommand({ Bucket })))
-        cleanup.defer(() => s3.send(new DeleteObjectCommand({ Bucket, Key })))
+        for (const { Key } of photos) {
+            cleanup.defer(() => s3.send(new DeleteObjectCommand({ Bucket, Key })))
+        }
     }
-    const Body = Buffer.from('sample photo')
     const ContentType = 'image/jpeg'
-    await s3.send(new PutObjectCommand({ Bucket: sourceBucket, Key, Body, ContentType }))
     await command('migrate.js', { MONGO_URI: source.uri }, 'apply')
-    const user = await source.db.collection('users').insertOne({ photoAssetId: Key })
-    await source.db
-        .collection('assets')
-        .insertOne({
-            _id,
-            ownerService: 'users',
-            ownerEntityId: user.insertedId.toHexString(),
-            size: Body.length,
-            mimeType: ContentType,
-            checksum: {
-                algorithm: 'sha256',
-                base64: createHash('sha256').update(Body).digest('base64')
-            }
-        })
+    for (const { photoAssetId, Key, Body } of photos) {
+        await s3.send(new PutObjectCommand({ Bucket: sourceBucket, Key, Body, ContentType }))
+        const user = await source.db
+            .collection('users')
+            .insertOne({ email: Key + '@example.invalid', photoAssetId })
+        await source.db
+            .collection('assets')
+            .insertOne({
+                _id: new ObjectId(Key),
+                ownerService: 'users',
+                ownerEntityId: user.insertedId.toHexString(),
+                size: Body.length,
+                mimeType: ContentType,
+                checksum: {
+                    algorithm: 'sha256',
+                    base64: createHash('sha256').update(Body).digest('base64')
+                }
+            })
+    }
 
     const { target, backupDir } = await backupAndReplay(cleanup, source)
     const recover = (operation, dir = backupDir) =>
@@ -215,7 +222,9 @@ test('백업을 독립 DB와 새 버킷에 복원하고 손상된 사진의 검�
             operation
         )
     await recover('backup')
-    await s3.send(new DeleteObjectCommand({ Bucket: sourceBucket, Key }))
+    for (const { Key } of photos) {
+        await s3.send(new DeleteObjectCommand({ Bucket: sourceBucket, Key }))
+    }
     // 같은 시점의 DB 덤프라도 사진이 이미 삭제됐다면 새 백업을 완료 처리하면 안 된다.
     const incompleteDir = await mkdtemp(join(tmpdir(), 'incomplete-'))
     cleanup.defer(() => rm(incompleteDir, { recursive: true }))
@@ -225,10 +234,12 @@ test('백업을 독립 DB와 새 버킷에 복원하고 손상된 사진의 검�
 
     await recover('verify')
     await recover('restore-photos')
-    const photo = await s3.send(new GetObjectCommand({ Bucket: targetBucket, Key }))
-    assert.deepEqual(Buffer.from(await photo.Body.transformToByteArray()), Body)
-    assert.equal(photo.ContentType, ContentType)
+    for (const { Key, Body } of photos) {
+        const photo = await s3.send(new GetObjectCommand({ Bucket: targetBucket, Key }))
+        assert.deepEqual(Buffer.from(await photo.Body.transformToByteArray()), Body)
+        assert.equal(photo.ContentType, ContentType)
+    }
     await assert.rejects(recover('restore-photos'), /Recovery bucket is not empty/)
-    await writeFile(join(backupDir, 'photos', Key), Buffer.alloc(Body.length))
+    await writeFile(join(backupDir, 'photos', photos[0].Key), Buffer.alloc(photos[0].Body.length))
     await assert.rejects(recover('verify'), /Photo checksum mismatch/)
 })

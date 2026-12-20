@@ -2,7 +2,7 @@ import { DateUtil, ensure, S3ObjectService } from '@mannercode/nest-common'
 import { SchedulerRegistry } from '@nestjs/schedule'
 import { ClientSession } from 'mongodb'
 import { UserRegistrationService } from '#application'
-import { type CreateUserDto, UserSchema } from '#core'
+import { type CreateUserDto, UserSchema, UsersService } from '#core'
 import { AssetsService } from '#infrastructure'
 import { WebHomeViewSchema } from '#view'
 import {
@@ -128,6 +128,16 @@ describe('UserRegistrationService', () => {
     })
     describe('업로드한 사진', () => {
         let assetId: string
+        async function getPhotoUrl(headers: { Authorization: string }) {
+            const { body } = await fix.httpClient
+                .get('/views/web/home')
+                .headers(headers)
+                .ok({ schema: WebHomeViewSchema })
+            const photoUrl = ensure(body.photoUrl)
+            expect(await downloadStatus(photoUrl)).toBe(200)
+            return photoUrl
+        }
+
         beforeEach(async () => {
             const upload = await requestRegistrationPhotoUpload(fix)
             expect((await uploadAsset(testAssets.image.filePath, upload)).ok).toBe(true)
@@ -176,12 +186,7 @@ describe('UserRegistrationService', () => {
                     password: applicant.password
                 })
                 headers = { Authorization: 'Bearer ' + accessToken }
-                const { body } = await fix.httpClient
-                    .get('/views/web/home')
-                    .headers(headers)
-                    .ok({ schema: WebHomeViewSchema })
-                photoUrl = ensure(body.photoUrl)
-                expect(await downloadStatus(photoUrl)).toBe(200)
+                photoUrl = await getPhotoUrl(headers)
             })
             it('업로드한 사진을 삭제한다', async () => {
                 await fix.httpClient.delete('/users/me').headers(headers).noContent()
@@ -311,25 +316,40 @@ describe('UserRegistrationService', () => {
                 })
                 headers = { Authorization: 'Bearer ' + session.accessToken }
             })
+
+            async function expectRegisteredProfile() {
+                const { body } = await fix.httpClient
+                    .get('/users/me')
+                    .headers(headers)
+                    .ok({ schema: UserSchema })
+                expect(body).toMatchObject({ email: applicant.email, photoAssetId: assetId })
+                return body
+            }
+
             describe('가입 사진이 삭제되면', () => {
                 beforeEach(async () => {
                     await fix.module.get(AssetsService).deleteMany([assetId])
                 })
                 it('본인 정보를 조회하면 200과 가입 당시의 사진 ID를 반환한다', async () => {
-                    const { body } = await fix.httpClient
-                        .get('/users/me')
-                        .headers(headers)
-                        .ok({ schema: UserSchema })
-                    expect(body).toMatchObject({ email: applicant.email, photoAssetId: assetId })
+                    await expectRegisteredProfile()
                 })
             })
-            it('탈퇴하면 본인 계정과 사진만 삭제하고 다른 사용자는 계속 본인 정보를 조회할 수 있다', async () => {
-                const { body: home } = await fix.httpClient
-                    .get('/views/web/home')
-                    .headers(headers)
-                    .ok({ schema: WebHomeViewSchema })
-                const photoUrl = ensure(home.photoUrl)
+            it('계정 삭제에 실패하면 500을 반환하고 정리 작업 후에도 회원과 사진 소유권을 유지한다', async () => {
+                const photoUrl = await getPhotoUrl(headers)
+                vi.spyOn(fix.module.get(UsersService), 'deleteMany').mockRejectedValueOnce(
+                    new Error('user deletion failed')
+                )
+                await fix.httpClient.delete('/users/me').headers(headers).internalServerError()
+                await fix.module.get(UserRegistrationService).runAssetCleanup()
+
+                const user = await expectRegisteredProfile()
+                expect
+                    .soft(await fix.module.get(AssetsService).findOwner(assetId))
+                    .toEqual({ service: 'users', entityId: user.id })
                 expect(await downloadStatus(photoUrl)).toBe(200)
+            })
+            it('탈퇴하면 본인 계정과 사진만 삭제하고 다른 사용자는 계속 본인 정보를 조회할 수 있다', async () => {
+                const photoUrl = await getPhotoUrl(headers)
                 await fix.httpClient.delete('/users/me').headers(headers).noContent()
                 await fix.httpClient
                     .post('/users/login')
