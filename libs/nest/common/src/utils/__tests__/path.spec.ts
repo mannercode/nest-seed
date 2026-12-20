@@ -254,16 +254,15 @@ describe('PathUtil', () => {
             })
 
             describe('파일을 옮길 권한이 없으면', () => {
+                let error: NodeJS.ErrnoException
                 beforeEach(() => {
-                    const error = new Error('permission denied') as NodeJS.ErrnoException
+                    error = new Error('permission denied')
                     error.code = 'EACCES'
 
                     vi.spyOn(fs, 'rename').mockRejectedValueOnce(error)
                 })
                 it('권한 오류를 그대로 던진다', async () => {
-                    await expect(PathUtil.move('/tmp/src.txt', '/tmp/dest.txt')).rejects.toThrow(
-                        'permission denied'
-                    )
+                    await expect(PathUtil.move('/tmp/src.txt', '/tmp/dest.txt')).rejects.toBe(error)
                 })
             })
         })

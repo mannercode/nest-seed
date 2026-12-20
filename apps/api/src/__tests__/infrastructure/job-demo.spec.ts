@@ -1,6 +1,18 @@
 import { RestateWorkflowClient, TemporalJsonSerde } from '@mannercode/nest-common'
 import { nullObjectId } from '@mannercode/nest-testing'
 import type { INestApplication } from '@nestjs/common'
+import {
+    context,
+    createContextKey,
+    INVALID_SPAN_CONTEXT,
+    propagation,
+    ROOT_CONTEXT,
+    SpanKind,
+    trace,
+    type TextMapPropagator,
+    type Tracer,
+    type TracerProvider
+} from '@opentelemetry/api'
 import { connect, HttpCallError } from '@restatedev/restate-sdk-clients'
 import { Collection } from 'mongodb'
 import { z } from 'zod'
@@ -34,6 +46,22 @@ describe('작업을 제출할 수 없는 테스트 앱에서', () => {
     it('GET /health는 200을 반환한다', async () => {
         const { body } = await fix.httpClient.get('/health').ok()
         expect(body.status).toBe('ok')
+    })
+
+    it('Restate에 프로젝트별 워크플로의 중단 시간과 완료 결과 보관 기간을 등록한다', async () => {
+        const response = await fetch(fix.deploymentUrl)
+        expect(response.status).toBe(200)
+        expect(await response.json()).toMatchObject({
+            services: expect.arrayContaining([
+                expect.objectContaining({
+                    name: 'TextJob-' + fix.app.get(AppConfigService).projectId,
+                    ty: 'Workflow',
+                    inactivity_timeout: '1m 5s',
+                    abort_timeout: '5s',
+                    workflow_completion_retention: '1d'
+                })
+            ])
+        })
     })
 })
 
@@ -134,13 +162,29 @@ describe('JobDemoService', () => {
             .ok({ schema: TextJobSchema, expected: { jobId, status: 'completed', result } })
     }
 
+    it('워커가 작업을 완료하면 제출 요청의 추적 정보에 연결된 소비자 스팬을 내보낸다', async () => {
+        using cleanup = new DisposableStack()
+        const traceparent = '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01'
+        const finished = collectWorkerSpans(traceparent, cleanup)
+
+        await submitTextJob('trace')
+        await jobs.waitForWorkflows()
+
+        expect(finished).toContainEqual({
+            scope: 'nest.jobs',
+            name: 'TextJob.run',
+            kind: SpanKind.CONSUMER,
+            traceparent
+        })
+    })
+
     describe('같은 사용자가 서로 다른 텍스트 작업을 제출하면', () => {
         it('각 작업 ID에 해당하는 대문자 변환 결과를 반환한다', async () => {
             const firstId = await submitTextJob('Hello 🌱')
-            const secondId = await submitTextJob('straße')
+            const secondId = await submitTextJob('straße!')
             await jobs.waitForWorkflows()
             await expectCompletedJob(firstId, { text: 'HELLO 🌱', characterCount: 7 })
-            await expectCompletedJob(secondId, { text: 'STRASSE', characterCount: 7 })
+            await expectCompletedJob(secondId, { text: 'STRASSE!', characterCount: 8 })
         })
     })
     describe('본인이 제출한 작업이 있어도', () => {
@@ -229,6 +273,49 @@ describe('JobDemoService', () => {
         })
     })
 })
+
+function collectWorkerSpans(traceparent: string, cleanup: DisposableStack) {
+    const parentKey = createContextKey('traceparent')
+    const requestContext = ROOT_CONTEXT.setValue(parentKey, traceparent)
+    cleanup.use(vi.spyOn(context, 'active').mockReturnValue(requestContext))
+    const finished: unknown[] = []
+    const propagator: TextMapPropagator = {
+        fields: () => ['traceparent'],
+        inject: (source, carrier, setter) => {
+            const parent = source.getValue(parentKey)
+            if (typeof parent === 'string') setter.set(carrier, 'traceparent', parent)
+        },
+        extract: (target, carrier, getter) =>
+            target.setValue(parentKey, getter.get(carrier, 'traceparent'))
+    }
+    const provider: TracerProvider = {
+        getTracer(scope) {
+            const startSpan: Tracer['startSpan'] = (name, options, parent) => {
+                const span = trace.wrapSpanContext(INVALID_SPAN_CONTEXT)
+                span.end = () => {
+                    finished.push({
+                        scope,
+                        name,
+                        kind: options?.kind,
+                        traceparent: parent?.getValue(parentKey)
+                    })
+                }
+                return span
+            }
+            const startActiveSpan = (
+                ...[name, options, parent, run]: Parameters<Tracer['startActiveSpan']>
+            ) => run(startSpan(name, options, parent))
+            return { startSpan, startActiveSpan: startActiveSpan as Tracer['startActiveSpan'] }
+        }
+    }
+    if (!propagation.setGlobalPropagator(propagator))
+        throw new Error('Propagator already registered')
+    cleanup.defer(() => propagation.disable())
+    if (!trace.setGlobalTracerProvider(provider))
+        throw new Error('Tracer provider already registered')
+    cleanup.defer(() => trace.disable())
+    return finished
+}
 
 function trackJobResults(app: INestApplication) {
     const { restate } = app.get(AppConfigService)

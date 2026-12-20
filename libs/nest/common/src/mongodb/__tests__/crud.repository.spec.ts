@@ -758,10 +758,6 @@ describe('CrudRepository', () => {
                         expect.stringContaining('Duplicate IDs detected')
                     )
                 })
-
-                it('allExist는 true를 반환한다', async () => {
-                    await expect(fix.soft.allExist(query.ids)).resolves.toBe(true)
-                })
             })
 
             describe('조회할 ID 목록이 비어 있으면', () => {
@@ -779,6 +775,12 @@ describe('CrudRepository', () => {
             let samples: Sample[]
             beforeEach(async () => {
                 samples = await fix.soft.createMany(['a', 'b'])
+            })
+            it('두 문서의 ID 중 하나가 중복되어도 allExist는 true를 반환한다', async () => {
+                const [first, second] = samples
+                if (!first || !second) throw new Error('두 문서가 필요합니다.')
+
+                await expect(fix.soft.allExist([first.id, second.id, first.id])).resolves.toBe(true)
             })
             describe('조회할 ID에 기존 ID와 누락 ID가 섞여 있으면', () => {
                 let first: Sample

@@ -6,6 +6,7 @@ import {
     createJwtAuthServiceFixture,
     TEST_AUTH_AUDIENCE,
     TEST_AUTH_ISSUER,
+    TEST_REFRESH_TOKEN_TTL_MS,
     createJwtAuthServiceFixtureWithShortTtl
 } from './jwt-auth.service.fixture.js'
 
@@ -64,6 +65,19 @@ describe('JwtAuthService', () => {
     })
     afterEach(() => fix.teardown())
 
+    async function redisTimeMs() {
+        const [seconds, microseconds] = await fix.redis.time()
+        return Number(seconds) * 1000 + Math.floor(Number(microseconds) / 1000)
+    }
+
+    async function expectSessionExpiry(key: string, startedAtMs: number) {
+        const finishedAtMs = await redisTimeMs()
+        const expiresAtMs = await fix.redis.pexpiretime(key)
+        expect(expiresAtMs).toBeGreaterThanOrEqual(startedAtMs + TEST_REFRESH_TOKEN_TTL_MS)
+        expect(expiresAtMs).toBeLessThanOrEqual(finishedAtMs + TEST_REFRESH_TOKEN_TTL_MS)
+        expect(await fix.redis.pexpiretime(userSessionIndex)).toBe(expiresAtMs)
+    }
+
     describe('generateAuthTokens', () => {
         it('사용자 클레임과 issuer·audience를 가진 토큰을 발급한다', async () => {
             const tokens = await fix.jwtService.generateAuthTokens({ sub: 'u1', email: 'email' })
@@ -81,18 +95,16 @@ describe('JwtAuthService', () => {
         })
 
         it('세션 해시와 사용자 인덱스를 만료 시간과 함께 저장한다', async () => {
+            const startedAtMs = await redisTimeMs()
             const { refreshToken } = await fix.jwtService.generateAuthTokens({ sub: 'u1' })
             const key = sessionKey(fix, refreshToken)
+            await expectSessionExpiry(key, startedAtMs)
             expect(await fix.redis.get(key)).toBe(
                 createHash('sha256').update(refreshToken).digest('hex')
             )
             expect(await fix.redis.smembers(userSessionIndex)).toEqual([
                 decode(refreshToken).sessionId
             ])
-            for (const name of [key, userSessionIndex]) {
-                expect(await fix.redis.pttl(name)).toBeGreaterThan(0)
-                expect(await fix.redis.pttl(name)).toBeLessThanOrEqual(3000)
-            }
         })
 
         describe('세션 인덱스 키에 집합 대신 문자열이 저장되어 있으면', () => {
@@ -171,8 +183,10 @@ describe('JwtAuthService', () => {
             await fix.redis.sadd(userSessionIndex, sessionId)
             await fix.redis.expire(userSessionIndex, remainingSeconds)
         })
-        it('토큰을 갱신하면 기존 세션의 해시를 교체하고 세션 인덱스를 유지한다', async () => {
+        it('토큰을 갱신하면 해시를 교체하고 기존 세션과 인덱스의 만료 시각을 함께 갱신한다', async () => {
+            const startedAtMs = await redisTimeMs()
             const renewed = await fix.jwtService.refreshAuthTokens(refreshToken)
+            await expectSessionExpiry(key, startedAtMs)
             expect(renewed.refreshToken).not.toBe(refreshToken)
             expect(await fix.redis.get(key)).toBe(
                 createHash('sha256').update(renewed.refreshToken).digest('hex')

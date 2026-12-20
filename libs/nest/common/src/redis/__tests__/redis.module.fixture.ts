@@ -11,7 +11,10 @@ class TestRedisConsumer {
 
 @Injectable()
 class TestNamedRedisConsumer {
-    constructor(@Inject(getRedisConnectionToken('named')) readonly redis: RedisConnection) {}
+    constructor(
+        @Inject(getRedisConnectionToken('db0')) readonly redisDb0: RedisConnection,
+        @Inject(getRedisConnectionToken('db1')) readonly redisDb1: RedisConnection
+    ) {}
 }
 
 // 아래 fixture의 teardown은 모듈만 닫고, 등록된 연결 종료는 RedisConnectionRegistry에 맡긴다.
@@ -22,23 +25,6 @@ export async function createRedisModuleFixture() {
     })
 
     const redis = module.get<RedisConnection>(getRedisConnectionToken())
-
-    const teardown = async () => {
-        await close()
-    }
-
-    return { redis, teardown }
-}
-
-export async function createRedisModuleNamedFixture() {
-    const { close, module } = await createTestContext({
-        imports: [
-            RedisModule.forRoot({ type: 'single', url: process.env.TESTLIB_REDIS_URL }, 'named')
-        ],
-        providers: [TestNamedRedisConsumer]
-    })
-
-    const redis = module.get<RedisConnection>(getRedisConnectionToken('named'))
 
     const teardown = async () => {
         await close()
@@ -112,15 +98,10 @@ export async function createRedisModuleDbSelectionFixture() {
                 { type: 'single', url: process.env.TESTLIB_REDIS_URL, options: { db: 1 } },
                 'db1'
             )
-        ]
+        ],
+        providers: [TestNamedRedisConsumer]
     })
 
-    const redisDb0 = module.get<RedisConnection>(getRedisConnectionToken('db0'))
-    const redisDb1 = module.get<RedisConnection>(getRedisConnectionToken('db1'))
-
-    const teardown = async () => {
-        await close()
-    }
-
-    return { redisDb0, redisDb1, teardown }
+    const { redisDb0, redisDb1 } = module.get(TestNamedRedisConsumer)
+    return { redisDb0, redisDb1, teardown: close }
 }

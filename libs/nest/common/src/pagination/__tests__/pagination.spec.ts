@@ -73,13 +73,15 @@ describe('PaginationDto', () => {
         )
 
         describe('정렬 필드와 방향 양옆에 공백이 있으면', () => {
-            const paddedSortQuery = { orderby: '  name  :  asc  ' }
+            const paddedSortQuery = { orderby: '  name  :  desc  ' }
 
             it('공백을 제거해 반환한다', async () => {
                 await fix.httpClient
                     .get('/pagination')
                     .query(paddedSortQuery)
-                    .ok({ expected: { response: { orderby: { direction: 'asc', name: 'name' } } } })
+                    .ok({
+                        expected: { response: { orderby: { direction: 'desc', name: 'name' } } }
+                    })
             })
         })
 
@@ -101,19 +103,14 @@ describe('PaginationDto', () => {
         })
     })
 
-    describe('orderby가 올바른 객체이면', () => {
-        let orderby: { direction: string; name: string }
-        let input: unknown
-        beforeEach(() => {
-            orderby = { direction: 'asc', name: 'name' }
-            input = { orderby }
-        })
-        it('페이지 조건을 변환하면 객체 값을 유지한다', () => {
-            const dto = PaginationSchema.parse(input)
+    it.each(['asc', 'desc'])(
+        'orderby 객체의 정렬 방향이 %s이면 필드 이름과 방향을 유지한다',
+        (direction) => {
+            const dto = PaginationSchema.parse({ orderby: { direction, name: 'name' } })
 
-            expect(dto.orderby).toEqual(orderby)
-        })
-    })
+            expect(dto.orderby).toEqual({ direction, name: 'name' })
+        }
+    )
 
     describe('orderby가 null이면', () => {
         let input: unknown
@@ -132,7 +129,11 @@ describe('PaginationDto', () => {
             condition: 'orderby 객체의 필드 이름이 비어 있으면',
             orderby: { direction: 'asc', name: '' }
         },
-        { condition: 'orderby 객체에 name과 direction이 없으면', orderby: { evil: 'x' } },
+        { condition: 'orderby 객체에 필드 이름이 없으면', orderby: { direction: 'asc' } },
+        {
+            condition: 'orderby 객체의 정렬 방향이 잘못되었으면',
+            orderby: { direction: 'wrong', name: 'name' }
+        },
         { condition: 'orderby가 배열이면', orderby: ['name:asc', 'name:desc'] },
         { condition: 'orderby가 숫자이면', orderby: 123 },
         { condition: 'orderby 문자열의 정렬 방향이 비어 있으면', orderby: 'name:' },

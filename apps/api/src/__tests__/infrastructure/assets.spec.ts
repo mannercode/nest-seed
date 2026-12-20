@@ -11,15 +11,21 @@ import {
 import { nullObjectId } from '@mannercode/nest-testing'
 import { getVitestWorkerId } from '@mannercode/tools/vitest-helpers'
 import { sleep } from '@mannercode/utils'
-import { HttpStatus } from '@nestjs/common'
+import { HttpStatus, Logger } from '@nestjs/common'
 import { AppConfigService } from '#config'
-import { type AssetDto, type AssetPresignedUploadDto, AssetsService } from '#infrastructure'
+import {
+    type AssetDto,
+    type AssetPresignedUploadDto,
+    AssetsService,
+    CreateAssetSchema
+} from '#infrastructure'
 import {
     advancePastUploadDeadline,
     buildCreateAssetDto,
     buildFinalizeAssetDto,
     createAsset,
     downloadAsset,
+    expectedErrors,
     failNextMongoUpdateAfterStorageDelete,
     overrideConfigGetter,
     requestRegistrationPhotoUpload,
@@ -80,6 +86,13 @@ describe('AssetsService', () => {
             await expect(storage.isUploadComplete({ key: ensure(files[1]).key })).resolves.toBe(
                 false
             )
+        })
+        it('S3에 파일이 남아 있어도 업로드 완료 여부를 조회하면 문서 없음 예외를 던진다', async () => {
+            const { assetId } = ensure(files[0])
+            await expect(assetsService.isUploadComplete(assetId)).rejects.toMatchObject({
+                status: HttpStatus.NOT_FOUND,
+                response: expectedErrors.documentNotFound(assetId)
+            })
         })
         it('같은 삭제를 재요청하면 남은 파일과 두 자산 기록을 모두 제거한다', async () => {
             await assetsService.deleteMany(ids)
@@ -190,11 +203,14 @@ describe('AssetsService', () => {
             storageGate?.release()
             await Promise.all([completion, cleanup])
         })
-        it('소유권 부여를 재개하면 404 예외를 던지고 정리는 파일과 자산을 제거한다', async () => {
+        it('소유권 부여를 재개하면 문서 없음 예외를 던지고 정리는 파일과 자산을 제거한다', async () => {
             ensure(ownerGate).release()
             expect(await ensure(completion)).toMatchObject({
                 status: 'rejected',
-                reason: { status: 404 }
+                reason: {
+                    status: HttpStatus.NOT_FOUND,
+                    response: expectedErrors.documentNotFound(uploaded.assetId)
+                }
             })
             ensure(storageGate).release()
             await cleanup
@@ -383,8 +399,8 @@ describe('AssetsService', () => {
     })
 
     describe('create', () => {
-        it('업로드 요청을 반환한다', async () => {
-            const createDto = buildCreateAssetDto(file)
+        it('일반 텍스트 파일의 메타데이터로 업로드 요청을 발급한다', async () => {
+            const createDto = CreateAssetSchema.parse(buildCreateAssetDto(file))
             const uploadRequest = await assetsService.create(createDto)
 
             expect(uploadRequest).toEqual({
@@ -648,23 +664,33 @@ describe('AssetsService', () => {
                 })
             })
 
-            describe('두 파일의 S3 삭제가 모두 실패하면', () => {
+            describe('세 파일 중 두 파일의 S3 삭제가 실패하면', () => {
                 const firstError = new Error('first deletion failed')
-                const secondError = new Error('second deletion failed')
+                const secondError = 'second deletion failed'
                 let assetIds: string[]
                 beforeEach(() => {
-                    assetIds = pickIds(assets).slice(0, 2)
+                    assetIds = pickIds(assets)
                     const storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
                     vi.spyOn(storage, 'deleteObject')
                         .mockRejectedValueOnce(firstError)
                         .mockRejectedValueOnce(secondError)
                 })
-                it('두 오류를 함께 던지고 재시도할 에셋을 남긴다', async () => {
+                it('실패 건수와 원인을 기록하고 재시도할 에셋을 남긴 채 두 오류를 함께 던진다', async () => {
+                    using warning = vi.spyOn(Logger.prototype, 'warn')
                     await expect(assetsService.deleteMany(assetIds)).rejects.toMatchObject({
                         name: 'AggregateError',
+                        message: 'Failed to delete S3 objects',
                         errors: [firstError, secondError]
                     })
-                    await expect(assetsService.getMany(assetIds)).resolves.toHaveLength(2)
+                    expect(warning).toHaveBeenCalledWith(
+                        'partial S3 delete failure; DB rows retained for retry',
+                        {
+                            failedCount: 2,
+                            totalCount: 3,
+                            reasons: [firstError.message, secondError]
+                        }
+                    )
+                    await expect(assetsService.getMany(assetIds)).resolves.toHaveLength(3)
                 })
             })
         })

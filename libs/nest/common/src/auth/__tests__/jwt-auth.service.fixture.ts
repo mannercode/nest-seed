@@ -8,6 +8,7 @@ import { InjectJwtAuth, JwtAuthModule, JwtAuthService } from '#common/auth'
 
 export const TEST_AUTH_AUDIENCE = 'test-audience'
 export const TEST_AUTH_ISSUER = 'test-issuer'
+export const TEST_REFRESH_TOKEN_TTL_MS = 3000
 
 export type JwtAuthServiceFixture = {
     configuredPrefix: string
@@ -36,11 +37,11 @@ export async function createJwtAuthServiceFixture() {
                     return {
                         auth: {
                             accessSecret: 'accessSecret',
-                            accessTokenTtlMs: 3000,
+                            accessTokenTtlMs: 2000,
                             audience: TEST_AUTH_AUDIENCE,
                             issuer: TEST_AUTH_ISSUER,
                             refreshSecret: 'refreshSecret',
-                            refreshTokenTtlMs: 3000
+                            refreshTokenTtlMs: TEST_REFRESH_TOKEN_TTL_MS
                         }
                     }
                 }
@@ -75,7 +76,7 @@ export async function createJwtAuthServiceFixtureWithShortTtl() {
                             audience: TEST_AUTH_AUDIENCE,
                             issuer: TEST_AUTH_ISSUER,
                             refreshSecret: 'refreshSecret',
-                            refreshTokenTtlMs: 3000
+                            refreshTokenTtlMs: TEST_REFRESH_TOKEN_TTL_MS
                         }
                     }
                 }

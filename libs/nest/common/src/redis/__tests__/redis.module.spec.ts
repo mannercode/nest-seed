@@ -2,7 +2,6 @@ import { withTestId } from '@mannercode/nest-testing'
 import {
     type RedisModuleFixture,
     createRedisModuleFixture,
-    createRedisModuleNamedFixture,
     createRedisModuleDbSelectionFixture,
     createRedisModuleOptionsOnlyFixture,
     createRedisModuleAsyncFixture
@@ -47,22 +46,7 @@ describe('RedisModule', () => {
             })
         })
 
-        describe('이름을 지정해 연결한 모듈이 있으면', () => {
-            let fix: Awaited<ReturnType<typeof createRedisModuleNamedFixture>>
-            beforeEach(async () => {
-                fix = await createRedisModuleNamedFixture()
-            })
-            it('연결 상태를 조회하면 PONG을 반환한다', async () => {
-                try {
-                    const result = await fix.redis.ping()
-                    expect(result).toBe('PONG')
-                } finally {
-                    await fix.teardown()
-                }
-            })
-        })
-
-        describe('URL과 DB 선택 옵션으로 연결한 모듈이 있으면', () => {
+        describe('기본 DB와 별도로 선택한 DB의 연결을 이름으로 주입받으면', () => {
             let fix: Awaited<ReturnType<typeof createRedisModuleDbSelectionFixture>>
             beforeEach(async () => {
                 fix = await createRedisModuleDbSelectionFixture()

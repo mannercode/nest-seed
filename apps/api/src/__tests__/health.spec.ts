@@ -8,10 +8,12 @@ import {
 import { HttpTestClient } from '@mannercode/nest-testing'
 import { NestFactory } from '@nestjs/core'
 import { MongoNotConnectedError } from 'mongodb'
+import { Console } from 'node:console'
 import { lookup } from 'node:dns/promises'
 import { once } from 'node:events'
 import { createConnection } from 'node:net'
 import { hostname } from 'node:os'
+import { PassThrough } from 'node:stream'
 import { z } from 'zod'
 import { AppConfigService, REDIS_CONNECTION_NAME } from '#config'
 import { bootstrap } from '#api/bootstrap'
@@ -141,6 +143,57 @@ describe('API 시작', () => {
             port: 0
         })
     })
+
+    it('앱이 실행되는 동안만 SIGTERM 종료 신호를 구독한다', async () => {
+        const before = process.listeners('SIGTERM')
+        const app = await bootstrap({ RESTATE_REGISTRATION: 'external' })
+        try {
+            expect(process.listeners('SIGTERM').some((handler) => !before.includes(handler))).toBe(
+                true
+            )
+        } finally {
+            await app.close()
+        }
+        expect(process.listeners('SIGTERM')).toEqual(before)
+    })
+
+    it('로거가 준비되기 전의 Nest 시작 로그와 실제 서버 주소를 ECS 로그로 내보낸다', async () => {
+        vi.spyOn(AppConfigService.prototype, 'log', 'get').mockReturnValue({
+            ...testConfig().log,
+            consoleLogLevel: 'info'
+        })
+        await using cleanup = new AsyncDisposableStack()
+        const output = new PassThrough()
+        let log = ''
+        output.setEncoding('utf8').on('data', (chunk) => {
+            log += chunk
+        })
+        vi.stubGlobal('console', new Console(output))
+        cleanup.defer(() => {
+            vi.unstubAllGlobals()
+        })
+        const app = await bootstrap({ RESTATE_REGISTRATION: 'external' })
+        cleanup.defer(() => app.close())
+
+        const records = log
+            .split('\n')
+            .filter((line) => line.startsWith('{'))
+            .map((line) => JSON.parse(line))
+        expect(records).toContainEqual(
+            expect.objectContaining({
+                'ecs.version': expect.any(String),
+                'log.level': 'info',
+                message: expect.stringContaining('Starting Nest application')
+            })
+        )
+        expect(records).toContainEqual(
+            expect.objectContaining({
+                'log.level': 'info',
+                message: expect.stringMatching(/\S/),
+                url: await app.getUrl()
+            })
+        )
+    })
     it('테스트 앱은 호스트명과 실제 배정된 포트로 Restate에 등록한다', async () => {
         const fix = await createAppTestContext()
         try {
@@ -208,12 +261,19 @@ describe('API 시작', () => {
         })
         afterEach(() => closing ?? app?.close())
 
-        it('Restate 관리 서버에 연결할 수 없어도 요청을 처리한다', async () => {
-            const { body } = await client.get('/users/viewer').ok()
-            expect(body).toEqual({ userId: null })
+        it('gzip을 지원하는 클라이언트에 큰 JSON 응답을 압축해 반환한다', async () => {
+            const user = buildCreateUserDto({ name: '가'.repeat(500) })
+            const response = await fetch(new URL('/users', client.serverUrl), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept-Encoding': 'gzip' },
+                body: JSON.stringify(user)
+            })
+            expect(response.status).toBe(201)
+            expect(response.headers.get('content-encoding')).toBe('gzip')
+            expect(await response.json()).toMatchObject({ name: user.name })
         })
 
-        it('종료할 때 SSE 연결을 끝내고 진행 중인 요청은 마치며 새 요청에는 503을 반환한다', async () => {
+        it('앱을 종료하면 열려 있는 SSE 연결을 끝낸다', async () => {
             const user = buildCreateUserDto()
             await client.post('/users').body(user).created()
             const { body } = await client
@@ -224,6 +284,13 @@ describe('API 시작', () => {
                 headers: { Authorization: 'Bearer ' + body.accessToken }
             })
             expect(stream.status).toBe(200)
+            closing = app.close()
+            expect((await stream.text()).trim()).toBe('')
+            await closing
+        })
+
+        it('HTTP 어댑터는 진행 중인 요청이 끝날 때까지 종료를 보류하고 새 요청에는 503을 반환한다', async () => {
+            await client.get('/users/viewer').ok({ expected: { userId: null } })
             const mongo = app.get(MongoConnection)
             const ping = mongo.ping.bind(mongo)
             const started = Promise.withResolvers<void>()
@@ -234,18 +301,23 @@ describe('API 시작', () => {
                 await ping()
             })
             const pending = client.get('/health/ready').ok()
-            await started.promise
-            closing = app.close()
+            await Promise.race([started.promise, pending])
+            // app.close()는 HTTP 요청을 추적하지 않아도 서버 소켓이 닫힐 때까지 기다린다.
+            // Nest가 DB 연결을 닫아도 되는 시점은 HTTP 어댑터의 beforeClose가 결정한다.
+            let drained = false
+            const draining = Promise.resolve(app.getHttpAdapter().beforeClose?.()).then(() => {
+                drained = true
+            })
             try {
-                expect((await stream.text()).trim()).toBe('')
                 const response = await fetch(new URL('/users/viewer', client.serverUrl))
                 expect(response.status).toBe(503)
                 expect(response.headers.get('connection')).toBe('close')
+                expect(drained).toBe(false)
             } finally {
                 release.resolve()
                 await pending
             }
-            await closing
+            await draining
         })
     })
     describe('HTTP 본문 크기 설정이 유효하지 않으면', () => {

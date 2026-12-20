@@ -63,26 +63,28 @@ describe('HttpSuccessLoggerInterceptor', () => {
     })
 
     describe('LOGGING_EXCLUDE_HTTP_PATHS', () => {
-        describe('제외 경로를 지정한 뒤', () => {
-            beforeEach(async () => {
-                fix = await createSuccessLoggerInterceptorFixture([
-                    { provide: 'LOGGING_EXCLUDE_HTTP_PATHS', useValue: ['/exclude-path'] }
-                ])
-            })
+        it.each([
+            { position: '유일한', paths: ['/exclude-path'] },
+            { position: '첫 번째', paths: ['/exclude-path', '/other'] },
+            { position: '두 번째', paths: ['/other', '/exclude-path'] }
+        ])('제외 목록의 $position 경로로 보낸 요청은 기록하지 않는다', async ({ paths }) => {
+            fix = await createSuccessLoggerInterceptorFixture([
+                { provide: 'LOGGING_EXCLUDE_HTTP_PATHS', useValue: paths }
+            ])
 
-            it('해당 경로의 요청은 기록하지 않는다', async () => {
-                await fix.httpClient.get('/exclude-path').ok({ expected: { result: 'success' } })
+            await fix.httpClient.get('/exclude-path').ok({ expected: { result: 'success' } })
 
-                expect(fix.spyVerbose).toHaveBeenCalledTimes(0)
-            })
+            expect(fix.spyVerbose).not.toHaveBeenCalled()
+        })
 
-            it('하위 경로의 요청은 기록한다', async () => {
-                await fix.httpClient
-                    .get('/exclude-path/sub')
-                    .ok({ expected: { result: 'success' } })
+        it('제외 경로의 하위 경로로 보낸 요청은 기록한다', async () => {
+            fix = await createSuccessLoggerInterceptorFixture([
+                { provide: 'LOGGING_EXCLUDE_HTTP_PATHS', useValue: ['/exclude-path'] }
+            ])
 
-                expect(fix.spyVerbose).toHaveBeenCalledTimes(1)
-            })
+            await fix.httpClient.get('/exclude-path/sub').ok({ expected: { result: 'success' } })
+
+            expect(fix.spyVerbose).toHaveBeenCalledTimes(1)
         })
 
         describe('제외 목록이 빈 배열이면', () => {
@@ -96,23 +98,6 @@ describe('HttpSuccessLoggerInterceptor', () => {
                 await fix.httpClient.get('/exclude-path').ok({ expected: { result: 'success' } })
 
                 expect(fix.spyVerbose).toHaveBeenCalledTimes(1)
-            })
-        })
-
-        describe('제외 목록에 두 경로가 있으면', () => {
-            beforeEach(async () => {
-                fix = await createSuccessLoggerInterceptorFixture([
-                    {
-                        provide: 'LOGGING_EXCLUDE_HTTP_PATHS',
-                        useValue: ['/never-matches', '/exclude-path']
-                    }
-                ])
-            })
-
-            it('목록의 두 번째 경로로 요청해도 로그를 남기지 않는다', async () => {
-                await fix.httpClient.get('/exclude-path').ok({ expected: { result: 'success' } })
-
-                expect(fix.spyVerbose).toHaveBeenCalledTimes(0)
             })
         })
     })

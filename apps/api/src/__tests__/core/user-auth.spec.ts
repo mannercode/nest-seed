@@ -1,4 +1,4 @@
-import { HttpStatus } from '@nestjs/common'
+import { HttpStatus, Logger } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import { Collection } from 'mongodb'
 import { AppConfigService, REDIS_CONNECTION_NAME } from '#config'
@@ -17,15 +17,16 @@ import {
     JwtAuthService,
     type JwtAuthTokens,
     PasswordHasher,
-    type RedisConnection,
-    TimeUtil
+    type RedisConnection
 } from '@mannercode/nest-common'
 
-// AppConfigModule을 import할 때 Nest가 환경 변수를 검증해 저장하므로 두 앱의 한도를 먼저 설정한다.
+// AppConfigModule을 import할 때 Nest가 환경 변수를 검증해 저장하므로 인증 설정을 먼저 지정한다.
 const IP_FAILURE_LIMIT = vi.hoisted(() => {
     const limit = 3
     vi.stubEnv('AUTH_LOGIN_IP_FAILURE_LIMIT', String(limit))
     vi.stubEnv('AUTH_LOGIN_FAILURE_WINDOW', '5m')
+    vi.stubEnv('AUTH_ACCESS_TOKEN_EXPIRATION', '3m')
+    vi.stubEnv('AUTH_REFRESH_TOKEN_EXPIRATION', '2h')
     return limit
 })
 const LOGIN_RATE_LIMITED_ERROR = {
@@ -147,12 +148,16 @@ describe('UserAuthentication', () => {
                 .ok({ schema: UserSchema, expected: mine.user })
         })
         describe.each(['id', 'userId'])('수정 본문의 %s에 타인 ID를 넣었으면', (field) => {
-            it('400을 반환하고 두 계정의 정보를 유지한다', async () => {
+            it('400과 허용하지 않은 필드 이름을 반환하고 두 계정의 정보를 유지한다', async () => {
                 await fix.httpClient
                     .patch('/users/me')
                     .headers(headers)
                     .body({ [field]: other.user.id, name: 'denied' })
-                    .badRequest()
+                    .badRequest({
+                        expected: expectedErrors.validationFailed([
+                            { field, constraints: { validation: expect.stringMatching(/\S/) } }
+                        ])
+                    })
                 await expectCurrentUser(fix, mine)
                 await expectCurrentUser(fix, other)
             })
@@ -241,22 +246,24 @@ describe('UserAuthentication', () => {
                     .ok()
             })
 
-            it('인증 토큰을 반환한다', async () => {
+            it('유효기간이 각각 3분과 2시간인 액세스 토큰과 리프레시 토큰을 반환한다', async () => {
                 const { body } = await fix.httpClient
                     .post('/users/login')
                     .body(credentials)
-                    .ok({
+                    .ok<JwtAuthTokens>({
                         expected: {
                             accessToken: expect.any(String),
                             refreshToken: expect.any(String)
                         }
                     })
 
-                const { exp, iat } = new JwtService().decode<{ exp: number; iat: number }>(
-                    body.accessToken
-                )
-                const { auth } = fix.module.get(AppConfigService)
-                expect(exp - iat).toBe(TimeUtil.toMs(auth.accessTokenExpiration) / 1000)
+                const jwt = new JwtService()
+                function lifetimeSeconds(token: string) {
+                    const { exp, iat } = jwt.decode<{ exp: number; iat: number }>(token)
+                    return exp - iat
+                }
+                expect(lifetimeSeconds(body.accessToken)).toBe(180)
+                expect(lifetimeSeconds(body.refreshToken)).toBe(7200)
             })
         })
 
@@ -282,8 +289,8 @@ describe('UserAuthentication', () => {
             })
         })
 
-        describe('한 IP의 로그인 실패 횟수가 한도에 도달했으면', () => {
-            const blockedIp = '198.51.100.1'
+        describe('한 IPv6 주소의 로그인 실패 횟수가 한도에 도달했으면', () => {
+            const blockedIp = '2001:db8::a'
             beforeEach(async () => {
                 for (let index = 0; index < IP_FAILURE_LIMIT; index++) {
                     await fix.httpClient
@@ -292,16 +299,16 @@ describe('UserAuthentication', () => {
                         .body({ ...credentials, password: 'incorrect password' })
                         .unauthorized({ expected: expectedErrors.unauthorized })
                 }
+            })
+            it('같은 주소를 대문자로 보내면 429를 반환하고 다른 주소에서는 로그인할 수 있다', async () => {
                 await fix.httpClient
                     .post('/users/login')
-                    .headers({ 'X-Forwarded-For': blockedIp })
+                    .headers({ 'X-Forwarded-For': blockedIp.toUpperCase() })
                     .body(credentials)
                     .tooManyRequests({ expected: LOGIN_RATE_LIMITED_ERROR })
-            })
-            it('다른 IP에서는 같은 계정으로 로그인할 수 있다', async () => {
                 await fix.httpClient
                     .post('/users/login')
-                    .headers({ 'X-Forwarded-For': '198.51.100.2' })
+                    .headers({ 'X-Forwarded-For': '2001:db8::b' })
                     .body(credentials)
                     .ok()
             })
@@ -346,6 +353,7 @@ describe('UserAuthentication', () => {
         })
 
         describe('경로 접두어가 다른 두 앱이 Redis를 공유할 때', () => {
+            const blockedIp = '203.0.113.2'
             let replica: AppTestContext | undefined
             beforeEach(async () => {
                 replica = undefined
@@ -357,18 +365,24 @@ describe('UserAuthentication', () => {
                 for (let index = 0; index < IP_FAILURE_LIMIT; index++) {
                     await fix.httpClient
                         .post('/users/login')
-                        .headers({ 'X-Forwarded-For': '203.0.113.2' })
+                        .headers({ 'X-Forwarded-For': blockedIp })
                         .body({ ...credentials, password: 'incorrect password' })
                         .unauthorized({ expected: expectedErrors.unauthorized })
                 }
             })
             afterEach(() => replica?.teardown())
-            it('한 앱에서 실패 한도에 도달한 IP는 다른 앱에서도 429를 받는다', async () => {
-                await ensure(replica)
-                    .httpClient.post('/replica/users/login')
-                    .headers({ 'X-Forwarded-For': '203.0.113.2' })
+            it('다른 앱에서도 한도에 도달한 IPv4 주소에만 429를 반환한다', async () => {
+                const { httpClient } = ensure(replica)
+                await httpClient
+                    .post('/replica/users/login')
+                    .headers({ 'X-Forwarded-For': blockedIp })
                     .body(credentials)
                     .tooManyRequests({ expected: LOGIN_RATE_LIMITED_ERROR })
+                await httpClient
+                    .post('/replica/users/login')
+                    .headers({ 'X-Forwarded-For': '203.0.113.3' })
+                    .body(credentials)
+                    .ok()
             })
         })
     })
@@ -470,7 +484,7 @@ describe('UserAuthentication', () => {
 
     describe('POST /users/refresh', () => {
         describe('리프레시 토큰이 유효하면', () => {
-            it('새 토큰을 반환하고 새 액세스 토큰으로 본인 정보를 조회할 수 있다', async () => {
+            it('새 토큰으로 본인 조회와 재갱신이 가능하고 이전 토큰을 재사용하면 409를 반환한다', async () => {
                 const tokens = await loginUser(fix, credentials)
                 const { body } = await fix.httpClient
                     .post('/users/refresh')
@@ -488,6 +502,19 @@ describe('UserAuthentication', () => {
                     accessToken: body.accessToken,
                     user: registeredUser
                 })
+                await fix.httpClient
+                    .post('/users/refresh')
+                    .body({ refreshToken: tokens.refreshToken })
+                    .conflict({
+                        expected: {
+                            code: 'ERR_JWT_AUTH_REFRESH_TOKEN_REPLACED',
+                            message: 'The refresh token has already been replaced'
+                        }
+                    })
+                await fix.httpClient
+                    .post('/users/refresh')
+                    .body({ refreshToken: body.refreshToken })
+                    .ok()
             })
         })
 
@@ -667,11 +694,11 @@ describe('UserAuthentication', () => {
                 .headers({ Authorization: `Bearer ${accessToken}` })
                 .notFound({ expected: expectedErrors.multipleDocumentsNotFound([user.id]) })
         })
-        it('본인 정보를 수정하면 404를 반환한다', async () => {
+        it('이름과 이메일을 수정하면 404를 반환한다', async () => {
             await fix.httpClient
                 .patch('/users/me')
                 .headers({ Authorization: `Bearer ${accessToken}` })
-                .body({ name: 'must-not-change' })
+                .body({ name: 'must-not-change', email: 'changed@mail.com' })
                 .notFound({ expected: expectedErrors.documentNotFound(user.id) })
         })
     })
@@ -737,24 +764,27 @@ describe('UserAuthentication', () => {
 
     describe('계정 변경 후 기존 세션 회수에 실패하면', () => {
         let session: Awaited<ReturnType<typeof loginUser>>
-        let failure: Error
+        let redis: RedisConnection
 
         beforeEach(async () => {
             session = await loginUser(fix, credentials)
-            failure = new Error('Redis session revocation failed')
-            const redis = fix.module.get<RedisConnection>(
-                getRedisConnectionToken(REDIS_CONNECTION_NAME)
-            )
-            vi.spyOn(redis, 'smembers').mockRejectedValueOnce(failure)
+            redis = fix.module.get<RedisConnection>(getRedisConnectionToken(REDIS_CONNECTION_NAME))
         })
 
-        it('비밀번호 변경은 200을 반환하고 새 비밀번호로 로그인한 세션만 갱신할 수 있다', async () => {
+        it('비밀번호 변경은 200을 반환하고 실패 사유를 기록하며 새 세션만 갱신할 수 있다', async () => {
+            const failure = new Error('Redis session revocation failed')
+            vi.spyOn(redis, 'smembers').mockRejectedValueOnce(failure)
+            using warnings = vi.spyOn(Logger.prototype, 'warn')
             const password = 'updated password'
             await fix.httpClient
                 .patch('/users/me')
                 .headers({ Authorization: `Bearer ${session.accessToken}` })
                 .body({ password })
                 .ok({ schema: UserSchema, expected: session.user })
+            expect(warnings).toHaveBeenCalledWith(expect.stringMatching(/\S/), {
+                userId: session.user.id,
+                reason: failure.message
+            })
 
             const { body: current } = await fix.httpClient
                 .post('/users/login')
@@ -772,7 +802,24 @@ describe('UserAuthentication', () => {
                 .ok()
         })
 
+        it('Redis가 오류 사유를 주지 않아도 비밀번호 변경은 200을 반환하고 경고에 사유를 남긴다', async () => {
+            vi.spyOn(redis, 'smembers').mockRejectedValueOnce(undefined)
+            using warnings = vi.spyOn(Logger.prototype, 'warn')
+
+            await fix.httpClient
+                .patch('/users/me')
+                .headers({ Authorization: `Bearer ${session.accessToken}` })
+                .body({ password: 'updated password' })
+                .ok()
+            expect(warnings).toHaveBeenCalledWith(expect.stringMatching(/\S/), {
+                userId: session.user.id,
+                reason: expect.stringMatching(/\S/)
+            })
+        })
+
         it('탈퇴 오류가 나도 해당 계정으로 로그인하거나 이전 세션을 갱신할 수 없다', async () => {
+            const failure = new Error('Redis session revocation failed')
+            vi.spyOn(redis, 'smembers').mockRejectedValueOnce(failure)
             const usersService = fix.module.get(UsersService)
             await expect(usersService.deleteMany([session.user.id])).rejects.toBe(failure)
             await fix.httpClient

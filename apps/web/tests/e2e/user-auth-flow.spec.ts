@@ -575,7 +575,7 @@ test.describe('로그인 후', () => {
             }
         })
 
-        test('서로 다른 사용자가 동시에 요청하면 각자 본인 정보와 서로 다른 새 토큰을 받는다', async ({
+        test('서로 다른 사용자가 동시에 요청하면 새 쿠키로 각자 본인 정보를 조회하고 다시 갱신할 수 있다', async ({
             otherPage,
             context,
             page,
@@ -596,10 +596,29 @@ test.describe('로그인 후', () => {
             expect(await mine!.json()).toMatchObject({ email })
             expect(await other!.json()).toMatchObject({ email: otherEmail })
 
-            const issued = await refreshedCookies(context, refreshToken)
-            const otherIssued = await refreshedCookies(otherContext, otherRefresh.value)
-            expect(issued.access === otherIssued.access, ACCESS_COOKIE).toBe(false)
-            expect(issued.refresh === otherIssued.refresh, REFRESH_COOKIE).toBe(false)
+            // 웹 서버의 자동 갱신이 잘못된 액세스 쿠키를 가리지 않도록 API에 직접 요청한다.
+            async function expectOwner(accessToken: string, expectedEmail: string) {
+                const profile = await fetch(`${API_BASE_URL}/users/me`, {
+                    headers: { Authorization: `Bearer ${accessToken}` }
+                })
+                expect(profile.status).toBe(200)
+                expect((await profile.json()).email).toBe(expectedEmail)
+            }
+
+            for (const [browserContext, previousRefresh, owner] of [
+                [context, refreshToken, email],
+                [otherContext, otherRefresh.value, otherEmail]
+            ] as const) {
+                const issued = await refreshedCookies(browserContext, previousRefresh)
+                await expectOwner(issued.access, owner)
+                const renewed = await fetch(`${API_BASE_URL}/users/refresh`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ refreshToken: issued.refresh })
+                })
+                expect(renewed.status).toBe(200)
+                await expectOwner((await renewed.json()).accessToken, owner)
+            }
         })
 
         test('서버에서 로그아웃한 세션은 401을 반환하고 두 인증 쿠키를 지운다', async ({
@@ -681,16 +700,19 @@ test.describe('API 프록시', () => {
     test('선언한 크기나 실제 본문이 1 MiB를 넘으면 전송 취소가 실패해도 413을 반환한다', async () => {
         const limit = 1024 * 1024
         const declared = await postUser('login', { 'content-length': String(limit + 1) })
+        let cancelled = false
         const body = new ReadableStream({
             start(controller) {
                 controller.enqueue(new Uint8Array(limit))
                 controller.enqueue(new Uint8Array(1))
             },
             cancel() {
+                cancelled = true
                 throw new Error('Upload cancellation failed')
             }
         })
         const streamed = await postUser('login', {}, body)
+        expect(cancelled).toBe(true)
         for (const response of [declared, streamed]) {
             expect(response.status).toBe(413)
             expect(await response.json()).toMatchObject({ code: 'ERR_BFF_PAYLOAD_TOO_LARGE' })

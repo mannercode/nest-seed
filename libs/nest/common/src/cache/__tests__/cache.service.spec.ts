@@ -1,6 +1,9 @@
 import { InternalServerErrorException } from '@nestjs/common'
 import { type CacheServiceFixture, createCacheServiceFixture } from './cache.service.fixture.js'
 import { sleep } from '@mannercode/utils'
+import { setTimeout as delay } from 'node:timers/promises'
+
+vi.mock('node:timers/promises', { spy: true })
 
 const jobLockKey = 'lock:job'
 
@@ -494,30 +497,34 @@ describe('CacheService', () => {
             })
 
             it.each([0, 20])(
-                'pollMs가 %i이면 기존 락이 만료된 뒤 새 락을 얻어 콜백을 실행한다',
+                '기존 락이 만료되면 pollMs로 지정한 %i밀리초 후 새 락을 얻어 콜백을 실행한다',
                 async (pollMs) => {
+                    let now = 0
+                    vi.spyOn(performance, 'now').mockImplementation(() => now)
+                    vi.mocked(delay).mockImplementationOnce(async (ms, value) => {
+                        now += ms!
+                        return value!
+                    })
                     const waiting = fix.cacheService.withLockBlocking(
                         'job',
                         5_000,
-                        () => fix.cacheService.get(jobLockKey),
+                        async () => ({
+                            elapsed: performance.now(),
+                            owner: await fix.cacheService.get(jobLockKey)
+                        }),
                         { pollMs, waitMs: 1000 }
                     )
-                    // 같은 Redis 연결에서 첫 획득 시도 뒤에 기존 락의 만료 기한을 앞당긴다.
-                    const expiring = fix.cacheService.executeScript<string>(
-                        `local owner = redis.call('GET', KEYS[1])
-                         redis.call('PEXPIRE', KEYS[1], 1)
-                         return owner`,
+                    // 같은 Redis 연결에서 첫 획득 시도 직후 기존 락을 만료시킨다.
+                    const expiring = fix.cacheService.executeScript<number>(
+                        "return redis.call('PEXPIRE', KEYS[1], 0)",
                         [jobLockKey],
                         []
                     )
-
-                    const [ownerDuringCallback, previousOwner] = await Promise.all([
-                        waiting,
-                        expiring
-                    ])
-                    expect(previousOwner).toBe('other')
-                    expect(ownerDuringCallback).toEqual(expect.any(String))
-                    expect(ownerDuringCallback).not.toBe(previousOwner)
+                    const [result, expired] = await Promise.all([waiting, expiring])
+                    expect(expired).toBe(1)
+                    expect(result.elapsed).toBe(pollMs)
+                    expect(result.owner).toEqual(expect.any(String))
+                    expect(result.owner).not.toBe('other')
                     expect(await fix.cacheService.get(jobLockKey)).toBeNull()
                 }
             )

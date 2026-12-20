@@ -25,6 +25,7 @@ async function downloadStatus(url: string) {
 }
 
 describe('UserRegistrationService', () => {
+    const cleanupJob = 'registration.cleanupExpiredPhotos'
     let fix: AppTestContext
     let applicant: CreateUserDto
     beforeEach(async () => {
@@ -32,6 +33,11 @@ describe('UserRegistrationService', () => {
         applicant = buildCreateUserDto()
     })
     afterEach(() => fix?.teardown())
+    it('만료 사진 정리 예약을 이미 삭제했으면 앱 종료 시 예외를 던지지 않는다', async () => {
+        fix.module.get(SchedulerRegistry).deleteCronJob(cleanupJob)
+        await expect(fix.teardown()).resolves.toBeUndefined()
+    })
+
     describe.each([
         {
             earlier: 'S3 정책',
@@ -361,9 +367,7 @@ describe('UserRegistrationService', () => {
 
             it('정리 도중 앱을 종료해도 사진 파일과 자산 기록을 삭제한다', async () => {
                 const assets = fix.module.get(AssetsService)
-                const job = fix.module
-                    .get(SchedulerRegistry)
-                    .getCronJob('registration.cleanupExpiredPhotos')
+                const job = fix.module.get(SchedulerRegistry).getCronJob(cleanupJob)
                 const stopping = Promise.withResolvers<void>()
                 const stop = job.stop.bind(job)
                 vi.spyOn(job, 'stop').mockImplementationOnce(() => {

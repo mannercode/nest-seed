@@ -1,7 +1,8 @@
 import { MongoConnection } from '@mannercode/nest-common'
 import { HttpTestClient, nullObjectId, plainDate } from '@mannercode/nest-testing'
 import { omit } from '@mannercode/utils'
-import { Collection } from 'mongodb'
+import { Collection, MongoClient } from 'mongodb'
+import { randomUUID } from 'node:crypto'
 import { type UserDto, UsersService, UserSchema } from '#core'
 import {
     buildCreateUserDto,
@@ -10,9 +11,34 @@ import {
     expectedErrors,
     loginUser,
     requestRegistrationPhotoUpload,
+    testConfig,
     type AppTestContext,
     createAppTestContext
 } from '#test-helpers'
+
+it('빈 DB에서 시작한 앱도 이미 가입한 이메일로 다시 가입하면 409를 반환한다', async () => {
+    // 워커 DB는 테스트마다 문서만 비우므로 이전에 생성한 고유 인덱스가 남는다.
+    const { dbName, uri } = testConfig().mongo
+    await using client = await MongoClient.connect(uri)
+    const db = client.db(`${dbName}-${randomUUID()}`)
+    await using cleanup = new AsyncDisposableStack()
+    cleanup.defer(async () => {
+        await db.dropDatabase()
+    })
+    const fix = await createAppTestContext({
+        overrideProviders: [
+            { original: MongoConnection, replacement: new MongoConnection(client, db, false) }
+        ]
+    })
+    cleanup.defer(fix.teardown)
+
+    const email = 'user@mail.com'
+    await createUser(fix, { email })
+    await fix.httpClient
+        .post('/users')
+        .body(buildCreateUserDto({ email: ` ${email.toUpperCase()} ` }))
+        .conflict({ expected: expectedErrors.emailAlreadyExists(email) })
+})
 
 describe('UsersService', () => {
     let fix: AppTestContext
@@ -44,8 +70,20 @@ describe('UsersService', () => {
         ])('$condition 비밀번호를 입력하면', ({ password }) => {
             const invalidSignupBody = buildCreateUserDto({ password })
 
-            it('400을 반환하고 비밀번호를 고치면 같은 이메일로 가입할 수 있다', async () => {
-                await fix.httpClient.post('/users').body(invalidSignupBody).badRequest()
+            it('400과 비밀번호 길이 제한을 반환하고 비밀번호를 고치면 같은 이메일로 가입할 수 있다', async () => {
+                await fix.httpClient
+                    .post('/users')
+                    .body(invalidSignupBody)
+                    .badRequest({
+                        expected: expectedErrors.validationFailed([
+                            {
+                                field: 'password',
+                                constraints: {
+                                    validation: expect.stringMatching(/\b15\b.*\b128\b/)
+                                }
+                            }
+                        ])
+                    })
                 await fix.httpClient
                     .post('/users')
                     .body(buildCreateUserDto())
@@ -131,21 +169,6 @@ describe('UsersService', () => {
         ])('$condition', ({ body }) => {
             it('400을 반환한다', async () => {
                 await fix.httpClient.post('/users').body(body).badRequest()
-            })
-        })
-
-        describe('가입할 이메일이 이미 등록되어 있으면', () => {
-            const email = 'user@mail.com'
-
-            beforeEach(async () => {
-                await createUser(fix, { email })
-            })
-
-            it('409를 반환한다', async () => {
-                await fix.httpClient
-                    .post('/users')
-                    .body(buildCreateUserDto({ email: ` ${email.toUpperCase()} ` }))
-                    .conflict({ expected: expectedErrors.emailAlreadyExists(email) })
             })
         })
 

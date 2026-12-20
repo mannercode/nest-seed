@@ -6,12 +6,14 @@ import {
 } from './request-validation.pipe.fixture.js'
 
 describe('RequestValidationPipe', () => {
-    describe('스키마 검증 오류에 필드 경로가 없으면', () => {
+    describe('필드 경로가 없고 keys가 배열이 아닌 스키마 검증 오류이면', () => {
         let schema: NonNullable<Parameters<RequestValidationPipe['transform']>[1]['schema']>
         beforeEach(() => {
             schema = {
                 '~standard': {
-                    validate: () => ({ issues: [{ message: 'root validation failed' }] }),
+                    validate: () => ({
+                        issues: [{ keys: 'metadata', message: 'root validation failed' }]
+                    }),
                     vendor: 'test',
                     version: 1 as const
                 }
@@ -39,10 +41,13 @@ describe('RequestValidationPipe', () => {
         afterEach(() => fix.teardown())
 
         // 응답을 만드는 함수로 예상값까지 만들면 같은 오류를 놓칠 수 있으므로, 기대하는 JSON을 직접 적는다.
-        function expectedValidationError(field: string) {
+        function expectedValidationError(...fields: string[]) {
             return {
                 code: 'ERR_REQUEST_VALIDATION_FAILED',
-                details: [{ constraints: { validation: expect.any(String) }, field }],
+                details: fields.map((field) => ({
+                    constraints: { validation: expect.any(String) },
+                    field
+                })),
                 message: 'Validation failed'
             }
         }
@@ -55,19 +60,19 @@ describe('RequestValidationPipe', () => {
                     .created({ expected: { date: '2026-01-01T00:00:00.123Z', sampleId: 'id' } })
             })
 
-            it('요청 본문에 정의하지 않은 필드가 있으면 400을 반환한다', async () => {
-                await fix.httpClient
-                    .post('/')
-                    .body({ date: nullDate, sampleId: 'id', unknown: 'x' })
-                    .badRequest({ expected: expectedValidationError('unknown') })
-            })
-
             it('필수 필드 하나가 빠지면 400을 반환한다', async () => {
                 await fix.httpClient
                     .post('/')
                     .body({ date: nullDate })
                     .badRequest({ expected: expectedValidationError('sampleId') })
             })
+        })
+
+        it('배열 항목에 정의하지 않은 필드가 있으면 400과 각 필드의 경로를 반환한다', async () => {
+            await fix.httpClient
+                .post('/array')
+                .body([{ date: nullDate, sampleId: 'id', unknown: 'x', extra: true }])
+                .badRequest({ expected: expectedValidationError('0.unknown', '0.extra') })
         })
 
         describe.each(['/array', '/nested'])('POST %s', (path) => {

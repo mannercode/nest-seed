@@ -7,52 +7,33 @@ describe('request-timing', () => {
         now = 0
         vi.spyOn(performance, 'now').mockImplementation(() => now)
     })
-    describe('두 요청이 서로 다른 시각에 시작하면', () => {
-        let reqA: Request
-        let reqB: Request
-        beforeEach(() => {
-            reqA = {} as Request
-            reqB = {} as Request
 
-            markRequestStart(reqA)
-            now = 50
-            markRequestStart(reqB)
-        })
-        it('두 경과 시간의 차이가 시작 시각 간격과 같다', () => {
-            const elapsedB = elapsedSinceRequestStart(reqB)
-            const elapsedA = elapsedSinceRequestStart(reqA)
+    it('두 요청이 서로 다른 시각에 시작하면 각 요청의 시작 시각부터 경과 시간을 계산한다', () => {
+        const reqA = {} as Request
+        const reqB = {} as Request
 
-            expect(elapsedA - elapsedB).toBe(50)
-        })
+        markRequestStart(reqA)
+        now = 50
+        markRequestStart(reqB)
+        now = 70
+
+        expect(elapsedSinceRequestStart(reqA)).toBe(70)
+        expect(elapsedSinceRequestStart(reqB)).toBe(20)
     })
 
-    describe('요청을 시작한 뒤 시간이 지나면', () => {
-        let req: Request
-        let elapsedBefore: number
-        beforeEach(() => {
-            req = {} as Request
+    it('같은 요청의 시작 시각을 다시 기록하면 마지막 기록부터 경과 시간을 계산한다', () => {
+        const req = {} as Request
 
-            markRequestStart(req)
-            now = 30
+        markRequestStart(req)
+        now = 30
+        markRequestStart(req)
+        now = 45
 
-            elapsedBefore = elapsedSinceRequestStart(req)
-            expect(elapsedBefore).toBe(30)
-        })
-        it('시작 시각을 다시 기록하면 경과 시간이 줄어든다', async () => {
-            markRequestStart(req)
-            const elapsedAfter = elapsedSinceRequestStart(req)
-            expect(elapsedAfter).toBeLessThan(elapsedBefore)
-        })
+        expect(elapsedSinceRequestStart(req)).toBe(15)
     })
 
-    describe('요청의 시작 시각을 기록하지 않았으면', () => {
-        let req: Request
-        beforeEach(() => {
-            req = {} as Request
-            now = 50
-        })
-        it('경과 시간을 조회하면 0을 반환한다', () => {
-            expect(elapsedSinceRequestStart(req)).toBe(0)
-        })
+    it('요청의 시작 시각을 기록하지 않았으면 경과 시간으로 0을 반환한다', () => {
+        now = 50
+        expect(elapsedSinceRequestStart({} as Request)).toBe(0)
     })
 })

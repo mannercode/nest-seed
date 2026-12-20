@@ -1,11 +1,17 @@
 import {
+    getNatsConnectionToken,
     JetStreamChannel,
+    TimeUtil,
     type DurableMessages,
-    type DurableMessage
+    type DurableMessage,
+    type NatsConnection
 } from '@mannercode/nest-common'
+import { jetstreamManager } from '@nats-io/jetstream'
+import { nanos } from '@nats-io/transport-node'
 import { Logger } from '@nestjs/common'
 import { Test, type TestingModule } from '@nestjs/testing'
 import { HttpTestClient } from '@mannercode/nest-testing'
+import { AppConfigService, NATS_CONNECTION_NAME } from '#config'
 import { EventDemoService, eventDemoResources, MessageConsumer } from '#infrastructure'
 import {
     createAppTestContext,
@@ -17,6 +23,47 @@ import {
     projectId,
     type AppTestContext
 } from '#test-helpers'
+
+it('같은 프로젝트의 이전 배포와 JetStream 스트림, 소비자, 발행 주소를 공유한다', () => {
+    // 이름이 바뀌면 기존 메시지와 소비 위치를 이어받을 수 없다.
+    expect(eventDemoResources('demo')).toEqual({
+        streamName: 'DEMO_EVENTS_2A97516C354B68848CDBD8F5',
+        consumerName: 'DEMO_MESSAGES_2A97516C354B68848CDBD8F5',
+        subjects: { queued: 'demo.event-demo.queued', received: 'demo.event-demo.received' }
+    })
+})
+
+describe('이벤트 서비스 수명 주기', () => {
+    let fix: AppTestContext
+    beforeEach(async () => {
+        fix = await createAppTestContext()
+    })
+    afterEach(() => fix?.teardown())
+
+    it('JetStream에 보관 기간 7일, 중복 제거 기간 10분, ACK 대기 시간 30초를 설정한다', async () => {
+        const connection = fix.module.get<NatsConnection>(
+            getNatsConnectionToken(NATS_CONNECTION_NAME)
+        )
+        const manager = await jetstreamManager(connection)
+        const { streamName, consumerName } = eventDemoResources(
+            fix.module.get(AppConfigService).projectId
+        )
+        const stream = await manager.streams.info(streamName)
+        const consumer = await manager.consumers.info(streamName, consumerName)
+        expect(stream.config).toMatchObject({
+            max_age: nanos(TimeUtil.toMs('7d')),
+            duplicate_window: nanos(TimeUtil.toMs('10m'))
+        })
+        expect(consumer.config.ack_wait).toBe(nanos(TimeUtil.toMs('30s')))
+    })
+
+    it('앱을 종료하면 대기 중인 이벤트 구독이 끝난다', async () => {
+        const subscription = fix.module.get(EventDemoService).observe('user').subscribe()
+        expect(subscription.closed).toBe(false)
+        await fix.teardown()
+        expect(subscription.closed).toBe(true)
+    })
+})
 
 describe('ownsEventStream', () => {
     const event = eventDemoResources(projectId('worker-1'))
@@ -32,6 +79,12 @@ describe('ownsEventStream', () => {
             condition: '다른 스트림이 테스트 subject를 사용하면',
             name: 'other',
             subjects: [event.subjects.queued],
+            owned: false
+        },
+        {
+            condition: '스트림 이름이 같아도 수신 전용 subject를 사용하면',
+            name: event.streamName,
+            subjects: [event.subjects.received],
             owned: false
         },
         {
@@ -205,17 +258,22 @@ describe('메시지 소비자의 입력과 종료', () => {
             expect(consumer.isRunning).toBe(false)
         })
     })
-    describe('다음 메시지를 기다리다가 구독 종료로 읽기에 실패하면', () => {
+    describe.each([
+        { condition: '구독 종료로 읽기가 끝나면', failed: false },
+        { condition: '구독 종료로 읽기에 실패하면', failed: true }
+    ])('다음 메시지를 기다리다가 $condition', ({ failed }) => {
         beforeEach(() => {
             const pending = Promise.withResolvers<IteratorResult<DurableMessage>>()
             next.mockReturnValue(pending.promise)
             messages.close = async () => {
-                pending.reject(new Error('closed'))
+                if (failed) pending.reject(new Error('closed'))
+                else pending.resolve({ done: true, value: undefined })
             }
         })
         it('소비 작업을 끝내고 종료 오류로 기록하지 않는다', async () => {
             await consumer.onModuleInit()
             await consumer.onModuleDestroy()
+            expect(consumer.isRunning).toBe(false)
             expect(errors).not.toHaveBeenCalled()
         })
     })
@@ -244,8 +302,9 @@ describe('메시지 소비자의 입력과 종료', () => {
         beforeEach(() => {
             consume.mockRejectedValue(new Error('cannot consume'))
         })
-        it('초기화 오류를 전달하고 시작한 자원을 정리할 수 있다', async () => {
+        it('초기화 오류를 던지고 소비 중단 상태를 유지하며 종료할 수 있다', async () => {
             await expect(consumer.onModuleInit()).rejects.toThrow('cannot consume')
+            expect(consumer.isRunning).toBe(false)
             await expect(consumer.onModuleDestroy()).resolves.toBeUndefined()
         })
     })
