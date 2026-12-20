@@ -15,6 +15,9 @@ updates:
       ignore:
           - dependency-name: typescript
       groups:
+          aws-sdk-minor-patch:
+              patterns: ['@aws-sdk/*']
+              update-types: ['minor', 'patch']
           next-minor-patch:
               patterns: ['next']
               update-types: ['minor', 'patch']
