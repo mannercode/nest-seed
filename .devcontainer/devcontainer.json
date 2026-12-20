@@ -27,6 +27,7 @@
         "codex-install": "CODEX_HOME=$HOME/.local/share/codex CODEX_NON_INTERACTIVE=1 bash -o pipefail -c 'curl -fsSL https://chatgpt.com/codex/install.sh | sh'",
         "codex-config": "ln -sfn ~/.codex-shared/config.toml ~/.codex-shared/auth.json ~/.codex-shared/skills ~/.codex/"
     },
+    "postStartCommand": "docker compose -f .devcontainer/compose.yml rm -fv mongo-setup redis-setup s3-setup",
     "customizations": {
         "vscode": {
             "extensions": [
