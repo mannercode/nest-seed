@@ -32,7 +32,7 @@ async function downloadStatus(url: string) {
 }
 
 describe('UserRegistrationService', () => {
-    const cleanupJob = 'registration.cleanupExpiredPhotos'
+    const assetDeletionJob = 'registration.processAssetDeletions'
     let fix: AppTestContext
     let applicant: CreateUserDto
     beforeEach(async () => {
@@ -41,7 +41,7 @@ describe('UserRegistrationService', () => {
     })
     afterEach(() => fix?.teardown())
     it('자산 정리 예약을 이미 삭제했으면 앱 종료 시 예외를 던지지 않는다', async () => {
-        fix.module.get(SchedulerRegistry).deleteCronJob(cleanupJob)
+        fix.module.get(SchedulerRegistry).deleteCronJob(assetDeletionJob)
         await expect(fix.teardown()).resolves.toBeUndefined()
     })
 
@@ -349,7 +349,7 @@ describe('UserRegistrationService', () => {
                     new Error('commit failed')
                 )
                 await fix.httpClient.delete('/users/me').headers(headers).internalServerError()
-                await fix.module.get(UserRegistrationService).runAssetCleanup()
+                await fix.module.get(UserRegistrationService).processAssetDeletions()
 
                 const user = await expectRegisteredProfile()
                 await fix.httpClient.post('/users/refresh').body({ refreshToken }).ok()
@@ -377,7 +377,7 @@ describe('UserRegistrationService', () => {
                 await fix.httpClient.get('/users/me').headers(headers).notFound()
                 expect(await downloadStatus(photoUrl)).toBe(200)
 
-                await fix.module.get(UserRegistrationService).runAssetCleanup()
+                await fix.module.get(UserRegistrationService).processAssetDeletions()
                 expect(await fix.module.get(AssetsService).findOwner(assetId)).toBeUndefined()
                 expect(await downloadStatus(photoUrl)).toBe(404)
             })
@@ -408,14 +408,14 @@ describe('UserRegistrationService', () => {
                 advancePastUploadDeadline(fix)
             })
             it('만료 정리를 실행하면 사진 파일과 자산 기록을 삭제한다', async () => {
-                await fix.module.get(UserRegistrationService).runAssetCleanup()
+                await fix.module.get(UserRegistrationService).processAssetDeletions()
                 expect(await fix.module.get(AssetsService).findOwner(assetId)).toBeUndefined()
                 expect(await downloadStatus(photoUrl)).toBe(404)
             })
 
             it('정리 도중 앱을 종료해도 사진 파일과 자산 기록을 삭제한다', async () => {
                 const assets = fix.module.get(AssetsService)
-                const job = fix.module.get(SchedulerRegistry).getCronJob(cleanupJob)
+                const job = fix.module.get(SchedulerRegistry).getCronJob(assetDeletionJob)
                 const stopping = Promise.withResolvers<void>()
                 const stop = job.stop.bind(job)
                 vi.spyOn(job, 'stop').mockImplementationOnce(() => {

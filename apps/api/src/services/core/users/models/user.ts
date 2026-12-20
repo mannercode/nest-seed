@@ -9,7 +9,7 @@ export class User extends CrudDocument {
 
     name: string
 
-    password: string
+    passwordHash: string
 
     photoAssetId: string | null
 }

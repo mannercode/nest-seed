@@ -12,7 +12,7 @@ import {
 } from './dtos/index.js'
 import { UserAuthenticationService } from './internal/index.js'
 import { User } from './models/index.js'
-import { UsersRepository } from './users.repository.js'
+import { type UserPatchDto, UsersRepository } from './users.repository.js'
 
 @Injectable()
 export class UsersService {
@@ -28,11 +28,11 @@ export class UsersService {
         photoAssetId: string | null = null,
         transaction?: TransactionContext
     ) {
-        createDto = CreateUserSchema.parse(createDto)
-        const passwordHash = await this.authenticationService.hashPassword(createDto.password)
+        const { password, ...fields } = CreateUserSchema.parse(createDto)
+        const passwordHash = await this.authenticationService.hashPassword(password)
 
         const user = await this.repository.create(
-            { ...createDto, password: passwordHash },
+            { ...fields, passwordHash },
             photoAssetId,
             transaction
         )
@@ -78,14 +78,13 @@ export class UsersService {
 
     async update(userId: string, updateDto: UpdateUserDto) {
         const { password, ...fields } = UpdateUserSchema.parse(updateDto)
-        const patch: UpdateUserDto = fields
+        const patch: UserPatchDto = fields
         if (typeof password === 'string') {
-            const passwordHash = await this.authenticationService.hashPassword(password)
-            patch.password = passwordHash
+            patch.passwordHash = await this.authenticationService.hashPassword(password)
         }
 
         const user = await this.repository.update(userId, patch)
-        if (patch.password !== undefined) {
+        if (patch.passwordHash !== undefined) {
             // 비밀번호와 함께 저장한 authVersion으로 이후 갱신을 차단한다.
             try {
                 await this.authenticationService.revokeAllForUser(userId)
@@ -99,7 +98,7 @@ export class UsersService {
         return this.toDto(user)
     }
 
-    private toDto(user: Omit<User, 'password'>) {
+    private toDto(user: Omit<User, 'passwordHash'>) {
         return mapDocToDto(user, UserSchema)
     }
 }

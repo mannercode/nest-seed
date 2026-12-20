@@ -478,10 +478,11 @@ describe('UsersService', () => {
         beforeEach(async () => {
             user = await createUser(fix)
         })
-        it('비밀번호를 제외한 사용자 정보를 반환한다', async () => {
+        it('비밀번호와 해시를 제외한 사용자 정보를 반환한다', async () => {
             const users = await fix.module.get(UsersService).getMany([user.id])
             expect(users).toEqual([user])
             expect(users[0]).not.toHaveProperty('password')
+            expect(users[0]).not.toHaveProperty('passwordHash')
         })
         describe('요청한 ID 중 일부가 존재하지 않으면', () => {
             it('누락된 ID를 담은 예외를 던진다', async () => {
