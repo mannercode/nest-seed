@@ -1,6 +1,6 @@
 import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common'
 import { metrics, type BatchObservableResult, type ObservableResult } from '@opentelemetry/api'
-import { EventDemoService, JobDemoService, MessageConsumer } from '#infrastructure'
+import { EventDemoService, JobDemoService, EventDemoConsumer } from '#infrastructure'
 
 @Injectable()
 export class OperationalMetrics implements OnModuleInit, OnModuleDestroy {
@@ -13,7 +13,7 @@ export class OperationalMetrics implements OnModuleInit, OnModuleDestroy {
     private readonly stream = [this.bytes, this.capacity, this.pending]
     constructor(
         private readonly events: EventDemoService,
-        private readonly consumer: MessageConsumer,
+        private readonly consumer: EventDemoConsumer,
         private readonly jobs: JobDemoService
     ) {}
     private readonly collectStream = async (result: BatchObservableResult) => {

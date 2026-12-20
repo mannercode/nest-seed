@@ -68,6 +68,10 @@ export abstract class MongoDocumentRepository<
         ]
     }
 
+    /**
+     * 호출자가 지정한 필터와 projection만 적용한다.
+     * 삭제된 문서를 제외하려면 activeFilter로 필터를 만든다. toDomainDocument는 호출하지 않는다.
+     */
     async findDocument<const P extends Document | undefined = undefined>(
         filter: Document,
         options: MongoReadOptions<P> = {}
@@ -80,6 +84,7 @@ export abstract class MongoDocumentRepository<
         return mongoToPublic<ProjectedDocument<VersionedDocument<Doc>, NoInfer<P>>>(doc)
     }
 
+    /** 여러 문서를 조회한다. 필터와 projection, 도메인 변환 규칙은 {@link findDocument}와 같다. */
     async findDocuments<const P extends Document | undefined = undefined>(
         filter: Document,
         options: MongoReadOptions<P> = {}
@@ -350,6 +355,7 @@ export abstract class MongoDocumentRepository<
         return { $and: [encoded, { deletedAt: null }] }
     }
 
+    /** 갱신 문서에 `updatedAt`을 현재 시각으로 설정하고 `__v`를 1 증가시키는 연산을 추가한다. */
     protected timestamped(update: Document) {
         return encodeMongoDocument({
             ...update,

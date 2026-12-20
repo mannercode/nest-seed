@@ -29,10 +29,10 @@ export class UsersService {
         transaction?: TransactionContext
     ) {
         createDto = CreateUserSchema.parse(createDto)
-        const password = await this.authenticationService.hash(createDto.password)
+        const passwordHash = await this.authenticationService.hashPassword(createDto.password)
 
         const user = await this.repository.create(
-            { ...createDto, password },
+            { ...createDto, password: passwordHash },
             photoAssetId,
             transaction
         )
@@ -67,14 +67,16 @@ export class UsersService {
         return this.authenticationService.refreshAuthTokens(refreshToken)
     }
 
-    async revokeRefreshToken(refreshToken: string): Promise<void> {
-        await this.authenticationService.revokeRefreshToken(refreshToken)
+    async revokeSession(refreshToken: string): Promise<void> {
+        await this.authenticationService.revokeSession(refreshToken)
     }
 
     async update(userId: string, updateDto: UpdateUserDto) {
-        const patch = UpdateUserSchema.parse(updateDto)
-        if (typeof patch.password === 'string') {
-            patch.password = await this.authenticationService.hash(patch.password)
+        const { password, ...fields } = UpdateUserSchema.parse(updateDto)
+        const patch: UpdateUserDto = fields
+        if (typeof password === 'string') {
+            const passwordHash = await this.authenticationService.hashPassword(password)
+            patch.password = passwordHash
         }
 
         const user = await this.repository.update(userId, patch)

@@ -4,7 +4,7 @@ import { getByPath } from '@mannercode/utils'
 
 @Injectable()
 export class RedisHealthIndicator {
-    async isHealthy(key: string, redis: RedisConnection) {
+    async check(key: string, redis: RedisConnection) {
         try {
             await redis.ping()
 
@@ -13,5 +13,10 @@ export class RedisHealthIndicator {
             const reason = getByPath(error, 'message', String(error))
             return { [key]: { reason, status: 'down' as const } }
         }
+    }
+
+    /** @deprecated check를 사용한다. */
+    isHealthy(key: string, redis: RedisConnection) {
+        return this.check(key, redis)
     }
 }

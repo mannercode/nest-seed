@@ -1,4 +1,4 @@
-import { MessageConsumer } from '#infrastructure'
+import { EventDemoConsumer } from '#infrastructure'
 import {
     getRedisConnectionToken,
     MongoConnection,
@@ -61,7 +61,7 @@ describe('Health', () => {
 
     describe('GET /health/ready', () => {
         it('JetStream 소비자가 종료됐어도 200을 반환한다', async () => {
-            await fix.module.get(MessageConsumer).onModuleDestroy()
+            await fix.module.get(EventDemoConsumer).onModuleDestroy()
             const { body } = await fix.httpClient.get('/health/ready').ok()
             expect(body).toEqual({ status: 'ok' })
         })
@@ -101,7 +101,7 @@ describe('Health', () => {
 
         describe('연결은 살아 있고 JetStream 소비자가 종료됐으면', () => {
             beforeEach(async () => {
-                await fix.module.get(MessageConsumer).onModuleDestroy()
+                await fix.module.get(EventDemoConsumer).onModuleDestroy()
             })
             it('503과 NATS 소비 중단 사유를 반환한다', async () => {
                 const { body } = await fix.httpClient.get('/health').serviceUnavailable()

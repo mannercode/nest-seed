@@ -2,7 +2,7 @@ import { propagation, context } from '@opentelemetry/api'
 import { Injectable } from '@nestjs/common'
 import { CreateTextJobSchema, type CreateTextJobDto, type TextJobDto } from './dtos.js'
 import { JobDemoRepository } from './job-demo.repository.js'
-import { TextJobWorkflowClient } from './worker.js'
+import { TextJobWorkflowClient } from './text-job.workflow.js'
 @Injectable()
 export class JobDemoService {
     constructor(

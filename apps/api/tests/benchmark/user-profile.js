@@ -149,12 +149,12 @@ export function setup() {
     const tokens = loggedIn.map((response) => {
         requireStatus(response, 200, '/users/login')
         const { accessToken, refreshToken } = response.json()
-        return { accessToken, refreshToken, expiresAt: tokenExpiresAt(accessToken) }
+        return { accessToken, refreshToken, expiresAt: tokenExpiresAtMs(accessToken) }
     })
     return { compression: tokens.slice(0, maxVus), profile: tokens.slice(maxVus) }
 }
 
-function tokenExpiresAt(token) {
+function tokenExpiresAtMs(token) {
     const { exp } = JSON.parse(encoding.b64decode(token.split('.')[1], 'rawurl', 's'))
     if (!Number.isFinite(exp)) throw new Error('Access token has no valid expiry')
     return exp * 1000
@@ -178,7 +178,7 @@ function authenticatedHeaders(metric, prepared) {
         )
         requireStatus(response, 200, '/users/refresh')
         const { accessToken, refreshToken } = response.json()
-        session = { accessToken, refreshToken, expiresAt: tokenExpiresAt(accessToken) }
+        session = { accessToken, refreshToken, expiresAt: tokenExpiresAtMs(accessToken) }
         sessions.set(pool, session)
         if (started < measurementEnd && Date.now() >= measurementStart) metric.renewals.add(1)
     }

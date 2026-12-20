@@ -84,7 +84,7 @@ export class UsersHttpController {
     @HttpCode(HttpStatus.OK)
     @Post('refresh')
     @Public()
-    async refreshToken(
+    async refreshAuthTokens(
         @Body({ schema: RefreshTokenBodySchema }) body: RefreshTokenBodyDto
     ): Promise<AuthTokens> {
         return this.usersService.refreshAuthTokens(body.refreshToken)
@@ -94,7 +94,7 @@ export class UsersHttpController {
     @Post('logout')
     @Public()
     async logout(@Body({ schema: RefreshTokenBodySchema }) body: RefreshTokenBodyDto) {
-        await this.usersService.revokeRefreshToken(body.refreshToken)
+        await this.usersService.revokeSession(body.refreshToken)
     }
 
     @Get('viewer')

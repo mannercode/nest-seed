@@ -1,22 +1,22 @@
 import { Checksum } from '@mannercode/nest-common'
 import { readFileSync } from 'fs'
-import p from 'path'
+import { join } from 'path'
 
 export type TestAsset = {
     checksum: Checksum
     mimeType: string
     originalName: string
-    path: string
+    filePath: string
     size: number
 }
 
 function loadAsset(filename: string, originalName: string, mimeType: string): TestAsset {
-    const path = p.join(__dirname, filename)
-    const buf = readFileSync(path)
+    const filePath = join(__dirname, filename)
+    const buf = readFileSync(filePath)
     const size = buf.length
     const checksum = Checksum.fromBuffer(buf)
 
-    return { checksum, mimeType, originalName, path, size }
+    return { checksum, mimeType, originalName, filePath, size }
 }
 
 export const testAssets = {

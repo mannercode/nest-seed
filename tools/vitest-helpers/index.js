@@ -17,7 +17,7 @@ async function waitForCleanup(operations) {
     if (failures.length > 1) throw new AggregateError(failures, 'Test resource cleanup failed')
 }
 
-function getVitestWorkerId() {
+function getVitestPoolId() {
     const id = process.env.VITEST_POOL_ID
     if (!id || !/^[1-9]\d*$/.test(id)) throw new Error('VITEST_POOL_ID must be a positive integer')
     return id
@@ -99,9 +99,9 @@ async function dropMatchingBuckets(s3Client, pattern) {
  * 이 도구는 Vitest 워커마다 같은 순서로 DB와 버킷을 준비하고 정리한다.
  *
  * @param {object} options
- * @param {(workerId: string) => Promise<WorkerMongoConnection>} options.connectMongo
+ * @param {(poolId: string) => Promise<WorkerMongoConnection>} options.connectMongo
  * @param {() => import('@aws-sdk/client-s3').S3Client} options.createS3Client
- * @param {(workerId: string) => string} options.bucketName
+ * @param {(poolId: string) => string} options.bucketName
  * @param {(client: MongoClient, dbName: string) => void | Promise<void>} [options.afterMongoConnect]
  * @param {(testId: string) => void | Promise<void>} [options.onBeforeEach]
  */
@@ -119,9 +119,9 @@ function setupVitestLifecycle({
     let bucket
 
     beforeAll(async () => {
-        const workerId = getVitestWorkerId()
+        const poolId = getVitestPoolId()
 
-        const m = await connectMongo(workerId)
+        const m = await connectMongo(poolId)
         mongoClient = m.client
         connections.defer(() => mongoClient.close())
         dbName = m.dbName
@@ -129,7 +129,7 @@ function setupVitestLifecycle({
 
         s3Client = createS3Client()
         connections.defer(() => s3Client.destroy())
-        bucket = bucketName(workerId)
+        bucket = bucketName(poolId)
         await ensureBucket(s3Client, bucket)
 
         await waitForCleanup([cleanCollections(mongoClient, dbName), emptyBucket(s3Client, bucket)])
@@ -248,4 +248,4 @@ async function deleteMatchingRedisKeys(redis, keyPattern) {
     } while (cursor !== '0')
 }
 
-module.exports = { createGlobalTeardown, getVitestWorkerId, setupVitestLifecycle, waitForCleanup }
+module.exports = { createGlobalTeardown, getVitestPoolId, setupVitestLifecycle, waitForCleanup }

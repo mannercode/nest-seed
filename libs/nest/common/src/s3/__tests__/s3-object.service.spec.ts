@@ -49,7 +49,7 @@ describe('S3ObjectModule.register', () => {
                 ]
             })
             try {
-                const service = ctx.module.get<S3ObjectService>(S3ObjectService.getName())
+                const service = ctx.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
                 const { fields } = await service.presignUploadPost({
                     key: 'photo',
                     expiresInSec: 60

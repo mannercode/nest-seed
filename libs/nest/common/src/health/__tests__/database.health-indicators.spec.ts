@@ -14,9 +14,9 @@ describe('RedisHealthIndicator', () => {
     })
     afterEach(() => fix.teardown())
 
-    describe('isHealthy', () => {
-        it('up을 반환한다', async () => {
-            const healthStatus = await fix.redisIndicator.isHealthy('key', fix.redis)
+    describe('상태 확인', () => {
+        it('Redis ping이 성공하면 up을 반환한다', async () => {
+            const healthStatus = await fix.redisIndicator.check('key', fix.redis)
             expect(healthStatus).toEqual({ key: { status: 'up' } })
         })
 
@@ -24,7 +24,7 @@ describe('RedisHealthIndicator', () => {
             beforeEach(() => {
                 vi.spyOn(fix.redis, 'ping').mockRejectedValueOnce(new Error('error'))
             })
-            it('오류 메시지와 down 상태를 반환한다', async () => {
+            it('기존 isHealthy 호출도 오류 메시지와 down 상태를 반환한다', async () => {
                 const healthStatus = await fix.redisIndicator.isHealthy('key', fix.redis)
                 expect(healthStatus).toEqual({ key: { reason: 'error', status: 'down' } })
             })
@@ -35,7 +35,7 @@ describe('RedisHealthIndicator', () => {
                 vi.spyOn(fix.redis, 'ping').mockRejectedValueOnce('unknown error')
             })
             it('그 문자열을 reason에 담아 down 상태를 반환한다', async () => {
-                const healthStatus = await fix.redisIndicator.isHealthy('key', fix.redis)
+                const healthStatus = await fix.redisIndicator.check('key', fix.redis)
                 expect(healthStatus).toEqual({ key: { reason: 'unknown error', status: 'down' } })
             })
         })
@@ -45,7 +45,7 @@ describe('RedisHealthIndicator', () => {
                 vi.spyOn(fix.redis, 'ping').mockRejectedValueOnce({ code: 'X' })
             })
             it('객체를 문자열로 변환해 reason에 담는다', async () => {
-                const healthStatus = await fix.redisIndicator.isHealthy('key', fix.redis)
+                const healthStatus = await fix.redisIndicator.check('key', fix.redis)
                 expect(healthStatus).toEqual({ key: { reason: '[object Object]', status: 'down' } })
             })
         })
@@ -61,8 +61,8 @@ describe('MongoHealthIndicator', () => {
                 { command: vi.fn().mockResolvedValue({ ok: 1 }) } as unknown as Db
             )
         })
-        it('up을 반환한다', async () => {
-            expect(await new MongoHealthIndicator().isHealthy('mongo', connection)).toEqual({
+        it('check는 up을 반환한다', async () => {
+            expect(await new MongoHealthIndicator().check('mongo', connection)).toEqual({
                 mongo: { status: 'up' }
             })
         })
@@ -75,7 +75,7 @@ describe('MongoHealthIndicator', () => {
                 { command: vi.fn().mockRejectedValue(new Error('offline')) } as unknown as Db
             )
         })
-        it('실패 원인과 down 상태를 반환한다', async () => {
+        it('기존 isHealthy 호출도 실패 원인과 down 상태를 반환한다', async () => {
             expect(await new MongoHealthIndicator().isHealthy('mongo', connection)).toEqual({
                 mongo: { status: 'down', reason: 'Error: offline' }
             })

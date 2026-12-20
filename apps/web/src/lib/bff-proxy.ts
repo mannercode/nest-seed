@@ -2,7 +2,7 @@ import { isIP } from 'node:net'
 
 type HeaderReader = Pick<Headers, 'get'>
 
-export function hasSameOrigin(
+export function isOriginAllowed(
     method: string,
     headers: HeaderReader,
     requestProtocol: string

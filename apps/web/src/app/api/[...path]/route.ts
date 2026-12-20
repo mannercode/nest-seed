@@ -3,7 +3,7 @@ import { isErrored } from 'node:stream'
 import { ReadableStream } from 'node:stream/web'
 import type { AuthTokens } from '@mannercode/contracts'
 import { type NextRequest, NextResponse } from 'next/server.js'
-import { hasSameOrigin, resolveForwardedClientIp } from '@/lib/bff-proxy'
+import { isOriginAllowed, resolveForwardedClientIp } from '@/lib/bff-proxy'
 
 const ACCESS_COOKIE = 'nest-seed-user-access'
 const REFRESH_COOKIE = 'nest-seed-user-refresh'
@@ -38,7 +38,7 @@ function getApiBaseUrl(): string {
 }
 
 async function proxy(request: NextRequest, context: RouteContext): Promise<NextResponse> {
-    if (!hasSameOrigin(request.method, request.headers, request.nextUrl.protocol)) {
+    if (!isOriginAllowed(request.method, request.headers, request.nextUrl.protocol)) {
         return jsonResponse({ message: 'Invalid request origin' }, 403)
     }
 
@@ -265,8 +265,8 @@ async function parseTokens(response: Response): Promise<AuthTokens | null> {
         return null
     }
     try {
-        tokenExpiry(value.accessToken)
-        tokenExpiry(value.refreshToken)
+        tokenExpiresAtSec(value.accessToken)
+        tokenExpiresAtSec(value.refreshToken)
         return { accessToken: value.accessToken, refreshToken: value.refreshToken }
     } catch {
         return null
@@ -296,11 +296,11 @@ function jsonResponse(body: unknown, status: number): NextResponse {
 function setAuthCookies(response: NextResponse, tokens: AuthTokens): void {
     response.cookies.set(ACCESS_COOKIE, tokens.accessToken, {
         ...COOKIE_OPTIONS,
-        expires: new Date(tokenExpiry(tokens.accessToken) * 1000)
+        expires: new Date(tokenExpiresAtSec(tokens.accessToken) * 1000)
     })
     response.cookies.set(REFRESH_COOKIE, tokens.refreshToken, {
         ...COOKIE_OPTIONS,
-        expires: new Date(tokenExpiry(tokens.refreshToken) * 1000)
+        expires: new Date(tokenExpiresAtSec(tokens.refreshToken) * 1000)
     })
 }
 
@@ -309,7 +309,7 @@ function clearAuthCookies(response: NextResponse): void {
     response.cookies.set(REFRESH_COOKIE, '', { ...COOKIE_OPTIONS, expires: new Date(0) })
 }
 
-function tokenExpiry(token: string): number {
+function tokenExpiresAtSec(token: string): number {
     const payload = JSON.parse(
         Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')
     ) as { exp?: number }

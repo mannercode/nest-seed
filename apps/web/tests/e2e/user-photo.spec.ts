@@ -8,7 +8,7 @@ import { NextRequest } from 'next/server.js'
 import { test } from '../instrumentation/test'
 import { S3_BUCKET, S3_ENDPOINT, WEB_BASE_URL, WEB_HTTP_BASE_URL } from '../playwright.config'
 import { GET as downloadPhoto } from '@/app/storage/route'
-import { photoUrl } from '@/lib/photos'
+import { storageProxyPath } from '@/lib/photos'
 
 const storage = new URL(S3_ENDPOINT)
 const basePath = storage.pathname.replace(/\/$/, '')
@@ -19,7 +19,7 @@ const storedPhoto = storagePhotoUrl(S3_BUCKET)
 
 for (const [name, value] of Object.entries({ S3_ENDPOINT, S3_BUCKET })) {
     test(`사진 프록시에 ${name} 설정이 없으면 해당 설정이 필요하다는 예외를 던진다`, async () => {
-        const request = new NextRequest(new URL(photoUrl(storedPhoto), WEB_BASE_URL))
+        const request = new NextRequest(new URL(storageProxyPath(storedPhoto), WEB_BASE_URL))
         delete process.env[name]
         try {
             await expect(downloadPhoto(request)).rejects.toThrow(`${name} is required`)
@@ -40,7 +40,7 @@ test.describe('버킷 이름이 호스트명에 있는 사진 주소로 다운�
             return fetchStorage(url, options)
         })
         const controller = new AbortController()
-        const request = new NextRequest(new URL(photoUrl(target), WEB_BASE_URL), {
+        const request = new NextRequest(new URL(storageProxyPath(target), WEB_BASE_URL), {
             signal: controller.signal
         })
         const download = downloadPhoto(request)
@@ -66,7 +66,7 @@ for (const [condition, target] of [
 ] as const) {
     test.describe(`사진 주소의 대상이 ${condition}이면`, () => {
         test('사진 프록시가 400을 반환한다', async ({ request }) => {
-            const url = new URL(photoUrl(target), WEB_HTTP_BASE_URL)
+            const url = new URL(storageProxyPath(target), WEB_HTTP_BASE_URL)
             const response = await request.get(url.href, { maxRedirects: 0 })
             expect(response.status()).toBe(400)
         })

@@ -26,7 +26,7 @@ login_user() {
         -H 'Content-Type: application/json' \
         -d '{ "email": "'"${USER_EMAIL}"'", "password": "'"${USER_PASSWORD}"'" }'
 
-    RESPONSE_BODY accessToken
+    RESPONSE_FIELD accessToken
 }
 
 create_and_login_user() {

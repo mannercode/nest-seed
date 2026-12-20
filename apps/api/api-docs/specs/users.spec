@@ -7,7 +7,7 @@ TEST "회원가입에 쓸 사진의 업로드 조건을 발급받는다" \
 
 PHOTO_UPLOAD="${BODY}"
 
-PHOTO_ASSET_ID=$(RESPONSE_BODY assetId)
+PHOTO_ASSET_ID=$(RESPONSE_FIELD assetId)
 
 SIGNUP_BODY='{
     "name": "사용자 이름",
@@ -38,15 +38,15 @@ TEST "이메일과 비밀번호로 로그인한다" \
     -H 'Content-Type: application/json' \
     -d '{ "email": "'"${USER_EMAIL}"'", "password": "'"${USER_PASSWORD}"'" }'
 
-USER_REFRESH_TOKEN=$(RESPONSE_BODY refreshToken)
+USER_REFRESH_TOKEN=$(RESPONSE_FIELD refreshToken)
 
 TEST "리프레시 토큰으로 새 액세스 토큰과 리프레시 토큰을 발급받는다" \
     200 POST /users/refresh \
     -H 'Content-Type: application/json' \
     -d '{ "refreshToken": "'${USER_REFRESH_TOKEN}'" }'
 
-USER_ACCESS_TOKEN=$(RESPONSE_BODY accessToken)
-USER_REFRESH_TOKEN=$(RESPONSE_BODY refreshToken)
+USER_ACCESS_TOKEN=$(RESPONSE_FIELD accessToken)
+USER_REFRESH_TOKEN=$(RESPONSE_FIELD refreshToken)
 
 TEST "토큰 없이 조회하면 200을 반환한다" \
     200 GET /users/viewer

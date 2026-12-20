@@ -6,7 +6,7 @@ import { CacheService } from './cache.service.js'
 import { CacheModuleOptions } from './cache.types.js'
 
 export function InjectCache(name?: string): ParameterDecorator {
-    return Inject(CacheService.getName(name))
+    return Inject(CacheService.getInjectionToken(name))
 }
 
 @Module({})
@@ -16,7 +16,7 @@ export class CacheModule {
 
         const provider = {
             inject: [getRedisConnectionToken(redisName), ...defaultTo(inject, [])],
-            provide: CacheService.getName(name),
+            provide: CacheService.getInjectionToken(name),
             useFactory: async (redis: Redis, ...args: any[]) => {
                 const resolvedPrefix = typeof prefix === 'function' ? await prefix(...args) : prefix
                 return new CacheService(redis, `${resolvedPrefix}:${defaultTo(name, 'default')}`)

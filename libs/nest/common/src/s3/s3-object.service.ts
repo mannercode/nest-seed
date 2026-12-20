@@ -25,7 +25,7 @@ import {
 } from './s3-object.types.js'
 
 // S3의 content-length-range에는 상한이 필수라서 하한만 지정하면 상한을 1 TiB로 둔다.
-const UNBOUNDED_CONTENT_LENGTH = 1024 * 1024 * 1024 * 1024
+const DEFAULT_MAX_UPLOAD_BYTES = 1024 * 1024 * 1024 * 1024
 
 @Injectable()
 export class S3ObjectService implements OnModuleDestroy {
@@ -34,9 +34,12 @@ export class S3ObjectService implements OnModuleDestroy {
         private readonly s3: S3Client
     ) {}
 
-    static getName(name?: string) {
+    static getInjectionToken(name?: string) {
         return `S3ObjectService_${defaultTo(name, 'default')}`
     }
+
+    /** @deprecated getInjectionToken을 사용한다. */
+    static getName = S3ObjectService.getInjectionToken
 
     async deleteObject(key: string): Promise<S3DeleteObjectResult> {
         const { $metadata } = await this.s3.send(
@@ -190,7 +193,7 @@ export class S3ObjectService implements OnModuleDestroy {
             conditions.push([
                 'content-length-range',
                 defaultTo(minContentLength, 0),
-                defaultTo(maxContentLength, UNBOUNDED_CONTENT_LENGTH)
+                defaultTo(maxContentLength, DEFAULT_MAX_UPLOAD_BYTES)
             ])
         }
 

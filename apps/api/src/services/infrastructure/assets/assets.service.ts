@@ -17,7 +17,7 @@ import { AssetsRepository } from './assets.repository.js'
 import {
     AssetPresignedUploadDto,
     CreateAssetDto,
-    FinalizeAssetDto,
+    ClaimAssetDto,
     AssetDto,
     AssetSchema
 } from './dtos/index.js'
@@ -45,7 +45,7 @@ export class AssetsService {
         private readonly config: AppConfigService
     ) {}
 
-    async cleanupExpiredUploads() {
+    async processDeletions() {
         // 모든 복제본이 실행하므로 한 복제본만 작업하도록 분산 락을 쓴다.
         await this.cache.withLock(CLEANUP_LOCK_KEY, CLEANUP_LOCK_TTL_MS, async () => {
             const attributes = { 'job.name': CLEANUP_LOCK_KEY }
@@ -53,10 +53,10 @@ export class AssetsService {
             try {
                 const now = DateUtil.now()
                 await this.repository.requestExpiredDeletion(now)
-                const expiredAssets = await this.repository.findPendingDeletion(now)
+                const pendingDeletions = await this.repository.findPendingDeletion(now)
 
-                if (0 < expiredAssets.length) {
-                    const assetIds = pickIds(expiredAssets)
+                if (0 < pendingDeletions.length) {
+                    const assetIds = pickIds(pendingDeletions)
                     await this.deleteStoredAssets(assetIds)
                     // 서명이 만료되기 전에 시작한 업로드가 파일을 지운 뒤에 끝날 수 있다.
                     // 첫 삭제 후에도 발급 당시 유효기간만큼 기다린다.
@@ -127,9 +127,9 @@ export class AssetsService {
         await this.repository.deleteMany({ ids: assetIds })
     }
 
-    async finalizeUpload(
+    async claim(
         assetId: string,
-        { owner }: FinalizeAssetDto,
+        { owner }: ClaimAssetDto,
         transaction?: TransactionContext
     ): Promise<void> {
         // 만료 확인과 소유권 부여를 나누면 그사이 정리 작업이 S3 객체를 지울 수 있다.
@@ -150,7 +150,7 @@ export class AssetsService {
             }
             // 소유자 등록에 실패해도 파일을 바로 지우지 않는다.
             // 기한이 지난 뒤에도 소유자가 없으면 정기 작업이 삭제한다.
-            throw new NotFoundException(AssetErrors.UploadExpired(assetId, asset.claimExpiresAt))
+            throw new NotFoundException(AssetErrors.ClaimExpired(assetId, asset.claimExpiresAt))
         }
     }
 

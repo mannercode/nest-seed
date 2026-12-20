@@ -319,7 +319,7 @@ describe('JwtAuthService', () => {
             })
 
             it('해당 세션을 폐기하면 갱신은 401 예외를 던지고 세션은 폐기된 채로 남는다', async () => {
-                await fix.jwtService.revokeRefreshToken(original.refreshToken)
+                await fix.jwtService.revokeSession(original.refreshToken)
                 pause.release()
 
                 await expect(rotating).rejects.toMatchObject({ status: 401 })
@@ -379,7 +379,7 @@ describe('JwtAuthService', () => {
             })
             it('로그아웃 시 Redis 자료형 오류를 원인으로 500 예외를 던진다', async () => {
                 await expect(
-                    fix.jwtService.revokeRefreshToken(tokens.refreshToken)
+                    fix.jwtService.revokeSession(tokens.refreshToken)
                 ).rejects.toMatchObject({
                     status: 500,
                     cause: expect.stringContaining('WRONGTYPE')
@@ -412,7 +412,7 @@ describe('JwtAuthService', () => {
                 first = await fix.jwtService.generateAuthTokens({ sub: 'u1' })
                 second = await fix.jwtService.generateAuthTokens({ sub: 'u1' })
             })
-            it('한 세션을 로그아웃하면 그 토큰만 갱신을 거부하고 다른 세션은 유지한다', async () => {
+            it('기존 revokeRefreshToken으로 한 세션을 종료하면 해당 세션의 갱신만 거부한다', async () => {
                 await fix.jwtService.revokeRefreshToken(first.refreshToken)
                 await expect(
                     fix.jwtService.refreshAuthTokens(first.refreshToken)
@@ -505,14 +505,16 @@ describe('JwtAuthService', () => {
             beforeEach(() => {
                 token = 'garbage'
             })
-            it.each(['refreshAuthTokens', 'revokeRefreshToken'] as const)(
-                '%s 메서드를 호출하면 401 예외를 던진다',
-                async (operation) => {
-                    await expect(fix.jwtService[operation](token)).rejects.toMatchObject({
-                        status: 401
-                    })
-                }
-            )
+            it('토큰 갱신을 요청하면 401 예외를 던진다', async () => {
+                await expect(fix.jwtService.refreshAuthTokens(token)).rejects.toMatchObject({
+                    status: 401
+                })
+            })
+            it('로그아웃을 요청하면 401 예외를 던진다', async () => {
+                await expect(fix.jwtService.revokeSession(token)).rejects.toMatchObject({
+                    status: 401
+                })
+            })
         })
 
         it('만료된 리프레시 토큰으로 로그아웃하면 401 예외를 던지고 활성 세션을 유지한다', async () => {
@@ -520,7 +522,7 @@ describe('JwtAuthService', () => {
             const { sub, sessionId } = decode(refreshToken)
             const expired = await signedRefresh({ sub, sessionId }, { expiresIn: '-1s' })
 
-            await expect(fix.jwtService.revokeRefreshToken(expired)).rejects.toMatchObject(
+            await expect(fix.jwtService.revokeSession(expired)).rejects.toMatchObject(
                 invalidTokenError
             )
             await expect(fix.jwtService.refreshAuthTokens(refreshToken)).resolves.toMatchObject({

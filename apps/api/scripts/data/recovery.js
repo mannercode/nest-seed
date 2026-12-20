@@ -70,6 +70,7 @@ function ownedPhotos(db) {
         .find({ deletedAt: null, ownerService: 'users', ownerEntityId: { $ne: null } })
 }
 
+/** source가 있으면 S3에서 사진을 복사한 뒤 검증하고, 없으면 기존 백업의 사진을 검증한다. */
 async function inventory(db, source) {
     const users = db.collection('users')
     const counts = {}

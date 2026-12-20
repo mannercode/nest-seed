@@ -58,7 +58,7 @@ async function signupByHttp(api: APIRequestContext) {
     return email
 }
 
-async function loginByHttp(page: Page, api: APIRequestContext, path: string) {
+async function createAndLoginUser(page: Page, api: APIRequestContext, path: string) {
     const email = await signupByHttp(api)
     // web.localhost의 Secure 쿠키는 실제 브라우저에서 받는다.
     await page.goto('/login')
@@ -73,7 +73,7 @@ async function expectRefreshBlocked(page: Page, path: string, refreshToken: stri
     expect(/"(?:accessToken|refreshToken)"\s*:/.test(response.body)).toBe(false)
 }
 
-async function sessionCookie(context: BrowserContext, name: string) {
+async function getCookie(context: BrowserContext, name: string) {
     const cookie = (await context.cookies(WEB_BASE_URL)).find((cookie) => cookie.name === name)
     expect(cookie, name).toBeDefined()
     return cookie!
@@ -87,7 +87,7 @@ async function cookieHeader(context: BrowserContext) {
 async function expectLoginCookies(context: BrowserContext, login: BrowserResponse) {
     const headers = await login.headerValues('set-cookie')
     for (const name of [ACCESS_COOKIE, REFRESH_COOKIE]) {
-        const cookie = await sessionCookie(context, name)
+        const cookie = await getCookie(context, name)
         expect(cookie.httpOnly, name).toBe(true)
         expect(cookie.sameSite, name).toBe('Lax')
 
@@ -101,13 +101,13 @@ async function expectLoginCookies(context: BrowserContext, login: BrowserRespons
     }
 }
 
-async function expectSignedOut(context: BrowserContext) {
+async function expectNoAuthCookies(context: BrowserContext) {
     const names = (await context.cookies(WEB_BASE_URL)).map((cookie) => cookie.name)
     expect(names).not.toContain(ACCESS_COOKIE)
     expect(names).not.toContain(REFRESH_COOKIE)
 }
 
-function requestApi(
+function callApiRoute(
     method: 'GET' | 'PATCH' | 'POST',
     path: string[],
     headers: HeadersInit,
@@ -119,7 +119,7 @@ function requestApi(
 }
 
 function requestMe(cookie: string) {
-    return requestApi('GET', ['users', 'me'], { cookie })
+    return callApiRoute('GET', ['users', 'me'], { cookie })
 }
 
 // fetch는 취소 사유를 그대로 전달하므로 문자열로 취소하면 Error 객체가 없는 경로를 거친다.
@@ -203,7 +203,7 @@ for (const cancelled of [false, true]) {
     })
 
     test(`로그아웃이 ${failure} 개인정보를 숨기고 오류를 표시한다`, async ({ page, request }) => {
-        const email = await loginByHttp(page, request, '/api/users/login')
+        const email = await createAndLoginUser(page, request, '/api/users/login')
         await failRequest(page, '/api/users/logout')
         await page.goto('/')
         await expect(page.getByText(email)).toBeVisible()
@@ -315,7 +315,10 @@ test('로그인 경로의 대소문자가 달라도 204를 반환하고 토큰�
     request: api
 }) => {
     const path = '/api/Users/Login'
-    const [login] = await Promise.all([page.waitForResponse(path), loginByHttp(page, api, path)])
+    const [login] = await Promise.all([
+        page.waitForResponse(path),
+        createAndLoginUser(page, api, path)
+    ])
     await expectLoginCookies(context, login)
 })
 
@@ -348,13 +351,13 @@ test.describe('보호 API가 401을 반환하고 토큰 갱신이 503을 반환�
 
 test.describe('로그인 후', () => {
     let email: string
-    let accessCookie: Awaited<ReturnType<typeof sessionCookie>>
+    let accessCookie: Awaited<ReturnType<typeof getCookie>>
     let refreshToken: string
 
     test.beforeEach(async ({ context, page, request: api }) => {
-        email = await loginByHttp(page, api, '/api/users/login')
-        accessCookie = await sessionCookie(context, ACCESS_COOKIE)
-        refreshToken = (await sessionCookie(context, REFRESH_COOKIE)).value
+        email = await createAndLoginUser(page, api, '/api/users/login')
+        accessCookie = await getCookie(context, ACCESS_COOKIE)
+        refreshToken = (await getCookie(context, REFRESH_COOKIE)).value
     })
 
     function refreshSession(api: APIRequestContext) {
@@ -362,8 +365,8 @@ test.describe('로그인 후', () => {
     }
 
     async function expectSessionPreserved(context: BrowserContext, api: APIRequestContext) {
-        const access = await sessionCookie(context, ACCESS_COOKIE)
-        const refresh = await sessionCookie(context, REFRESH_COOKIE)
+        const access = await getCookie(context, ACCESS_COOKIE)
+        const refresh = await getCookie(context, REFRESH_COOKIE)
         expect(access.value === accessCookie.value, ACCESS_COOKIE).toBe(true)
         expect(refresh.value === refreshToken, REFRESH_COOKIE).toBe(true)
         expect((await refreshSession(api)).status()).toBe(200)
@@ -405,7 +408,7 @@ test.describe('로그인 후', () => {
         ])
         expect(logout.status()).toBe(204)
         await expect(page.getByRole('link', { name: '로그인' })).toBeVisible()
-        await expectSignedOut(context)
+        await expectNoAuthCookies(context)
         expect((await page.goto('/api/users/me'))?.status()).toBe(401)
         expect((await refreshSession(api)).status()).toBe(401)
     })
@@ -449,8 +452,8 @@ test.describe('로그인 후', () => {
         const invalidAccess = 'invalid-access-token'
 
         async function refreshedCookies(context: BrowserContext, previousRefresh: string) {
-            const access = await sessionCookie(context, ACCESS_COOKIE)
-            const refresh = await sessionCookie(context, REFRESH_COOKIE)
+            const access = await getCookie(context, ACCESS_COOKIE)
+            const refresh = await getCookie(context, REFRESH_COOKIE)
             expect(access.value).toMatch(/\S/)
             expect(refresh.value).toMatch(/\S/)
             expect(access.value === invalidAccess, ACCESS_COOKIE).toBe(false)
@@ -541,12 +544,12 @@ test.describe('로그인 후', () => {
             }
             const upstream = mock.method(globalThis, 'fetch', fetchDuringRefresh)
             try {
-                const home = requestApi('GET', ['views', 'web', 'home'], { cookie })
+                const home = callApiRoute('GET', ['views', 'web', 'home'], { cookie })
                 const earlyHome = await Promise.race([refreshStarted.promise, home])
                 expect(earlyHome?.status, '토큰 갱신 전에 홈 조회가 끝났다').toBeUndefined()
 
                 const name = 'Updated User'
-                const update = requestApi(
+                const update = callApiRoute(
                     'PATCH',
                     ['users', 'me'],
                     { cookie, 'Content-Type': 'application/json' },
@@ -581,10 +584,10 @@ test.describe('로그인 후', () => {
             page,
             request: api
         }) => {
-            const otherEmail = await loginByHttp(otherPage, api, '/api/users/login')
+            const otherEmail = await createAndLoginUser(otherPage, api, '/api/users/login')
             const otherContext = otherPage.context()
-            const otherAccess = await sessionCookie(otherContext, ACCESS_COOKIE)
-            const otherRefresh = await sessionCookie(otherContext, REFRESH_COOKIE)
+            const otherAccess = await getCookie(otherContext, ACCESS_COOKIE)
+            const otherRefresh = await getCookie(otherContext, REFRESH_COOKIE)
             await otherContext.addCookies([{ ...otherAccess, value: invalidAccess }])
 
             const [mine, other] = await Promise.all([
@@ -632,7 +635,7 @@ test.describe('로그인 후', () => {
             expect(logout.status()).toBe(204)
             const response = await page.goto('/api/users/me')
             expect(response?.status()).toBe(401)
-            await expectSignedOut(context)
+            await expectNoAuthCookies(context)
         })
 
         test('다른 요청이 갱신 토큰을 먼저 교체하면 갱신 오류와 409를 반환하고 쿠키를 유지한다', async ({
@@ -659,10 +662,10 @@ test.describe('API 프록시', () => {
     })
 
     function postUser(operation: 'login' | 'logout', headers: HeadersInit = {}, body?: BodyInit) {
-        return requestApi('POST', ['users', operation], headers, body)
+        return callApiRoute('POST', ['users', operation], headers, body)
     }
 
-    test('요청 출처를 확인할 수 없거나 다른 출처이면 403을 반환한다', async () => {
+    test('로그인 요청에 명시된 Origin을 확인할 수 없거나 출처가 다르면 403을 반환한다', async () => {
         const { origin, host } = new URL(WEB_BASE_URL)
         const invalidOrigins: HeadersInit[] = [
             { origin },

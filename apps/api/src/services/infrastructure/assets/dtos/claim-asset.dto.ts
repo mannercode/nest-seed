@@ -1,5 +1,5 @@
 import type { AssetOwnerDto } from './asset-owner.dto.js'
 
-export class FinalizeAssetDto {
+export class ClaimAssetDto {
     owner: AssetOwnerDto
 }

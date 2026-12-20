@@ -20,7 +20,7 @@ export async function createS3ObjectServiceFixture() {
         providers: [TestInjectS3ObjectService]
     })
 
-    const s3Service = module.get(S3ObjectService.getName())
+    const s3Service = module.get(S3ObjectService.getInjectionToken())
 
     const teardown = async () => {
         await close()

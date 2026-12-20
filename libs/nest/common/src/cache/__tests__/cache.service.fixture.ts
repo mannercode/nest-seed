@@ -41,9 +41,9 @@ export async function createCacheServiceFixture() {
         providers: [TestInjectCacheService]
     })
 
-    const cacheService = module.get(CacheService.getName())
-    const cacheA = module.get(CacheService.getName('a'))
-    const cacheB = module.get(CacheService.getName('b'))
+    const cacheService = module.get(CacheService.getInjectionToken())
+    const cacheA = module.get(CacheService.getInjectionToken('a'))
+    const cacheB = module.get(CacheService.getInjectionToken('b'))
     const redis = module.get<RedisConnection>(getRedisConnectionToken('name'))
 
     const teardown = async () => {

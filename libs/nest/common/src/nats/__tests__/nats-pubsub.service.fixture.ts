@@ -47,8 +47,12 @@ export async function createNatsPubSubServiceFixture(): Promise<NatsPubSubServic
 
     contexts.push(contextB)
 
-    const pubSubA = contextA.module.get<NatsPubSubService>(NatsPubSubService.getName('replicaA'))
-    const pubSubB = contextB.module.get<NatsPubSubService>(NatsPubSubService.getName('replicaB'))
+    const pubSubA = contextA.module.get<NatsPubSubService>(
+        NatsPubSubService.getInjectionToken('replicaA')
+    )
+    const pubSubB = contextB.module.get<NatsPubSubService>(
+        NatsPubSubService.getInjectionToken('replicaB')
+    )
 
     const ncA = contextA.module.get<NatsConnection>(getNatsConnectionToken('replicaA'))
     const ncB = contextB.module.get<NatsConnection>(getNatsConnectionToken('replicaB'))

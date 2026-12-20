@@ -11,7 +11,7 @@ import {
     type AssetPresignedUploadDto,
     AssetPresignedUploadSchema,
     type CreateAssetDto,
-    type FinalizeAssetDto,
+    type ClaimAssetDto,
     AssetsService
 } from '#infrastructure'
 import { testAssets, type TestAsset } from '../assets/index.js'
@@ -31,9 +31,9 @@ export async function requestRegistrationPhotoUpload(
     return body
 }
 
-export function buildFinalizeAssetDto(
-    ownerOverrides: Partial<FinalizeAssetDto['owner']> = {}
-): FinalizeAssetDto {
+export function buildClaimAssetDto(
+    ownerOverrides: Partial<ClaimAssetDto['owner']> = {}
+): ClaimAssetDto {
     return { owner: { entityId: 'entity-id', service: 'service', ...ownerOverrides } }
 }
 
@@ -63,12 +63,12 @@ export async function downloadAsset({ download }: AssetDto) {
     return Buffer.from(arrayBuffer)
 }
 
-export async function uploadAndFinalizeAsset(ctx: TestContext, file: TestAsset) {
+export async function uploadAndClaimAsset(ctx: TestContext, file: TestAsset) {
     const { assetId } = await uploadFile(ctx, file)
 
     const assetsService = ctx.module.get(AssetsService)
 
-    await assetsService.finalizeUpload(assetId, buildFinalizeAssetDto())
+    await assetsService.claim(assetId, buildClaimAssetDto())
     return ensure((await assetsService.getMany([assetId]))[0])
 }
 
@@ -94,7 +94,7 @@ export async function uploadAsset(source: string | File, uploadDto: AssetPresign
 
 export async function uploadFile(ctx: TestContext, file: TestAsset) {
     const uploadRequest = await createAsset(ctx, file)
-    const uploadRes = await uploadAsset(file.path, uploadRequest)
+    const uploadRes = await uploadAsset(file.filePath, uploadRequest)
     expect(uploadRes.ok, `S3 upload failed (${uploadRes.status}): ${await uploadRes.text()}`).toBe(
         true
     )
@@ -118,7 +118,7 @@ export function pauseNextMongoFindOneAndUpdate() {
 }
 
 export function failNextMongoUpdateAfterStorageDelete(ctx: TestContext) {
-    const storage = ctx.module.get<S3ObjectService>(S3ObjectService.getName())
+    const storage = ctx.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
     const deleteObject = storage.deleteObject.bind(storage)
     const failure = new Error('asset DB update failed')
     vi.spyOn(storage, 'deleteObject').mockImplementationOnce(async (key) => {
@@ -130,7 +130,7 @@ export function failNextMongoUpdateAfterStorageDelete(ctx: TestContext) {
 }
 
 export function pauseNextStorageDelete(ctx: TestContext) {
-    const storage = ctx.module.get<S3ObjectService>(S3ObjectService.getName())
+    const storage = ctx.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
     const deleteObject = storage.deleteObject.bind(storage)
     const started = Promise.withResolvers<void>()
     const held = Promise.withResolvers<void>()

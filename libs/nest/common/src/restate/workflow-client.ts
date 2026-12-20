@@ -10,7 +10,7 @@ import { TemporalJsonSerde } from './temporal-json.serde.js'
 
 export type DurableWorkflowSubmission<Output> = WorkflowSubmission<Output>
 
-const SUBMIT_ATTEMPT_TIMEOUT_MS = 60_000
+const RPC_TIMEOUT_MS = 60_000
 
 export class RestateWorkflowClient<Input, Output> {
     private readonly ingress: Ingress
@@ -38,7 +38,7 @@ export class RestateWorkflowClient<Input, Output> {
                 this.definition,
                 workflowId
             )
-            .workflowSubmit(input, rpc.sendOpts({ timeout: SUBMIT_ATTEMPT_TIMEOUT_MS }))
+            .workflowSubmit(input, rpc.sendOpts({ timeout: RPC_TIMEOUT_MS }))
     }
 
     async output(workflowId: string) {
@@ -47,7 +47,7 @@ export class RestateWorkflowClient<Input, Output> {
                 this.definition,
                 workflowId
             )
-            .workflowOutput(rpc.opts({ timeout: SUBMIT_ATTEMPT_TIMEOUT_MS }))
+            .workflowOutput(rpc.opts({ timeout: RPC_TIMEOUT_MS }))
         return output.ready ? { ...output, result: this.outputSchema.parse(output.result) } : output
     }
 

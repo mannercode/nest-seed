@@ -83,11 +83,11 @@ export class AppConfigService extends BaseConfigService {
     get auth() {
         return {
             accessSecret: this.getString('AUTH_ACCESS_SECRET'),
-            accessTokenExpiration: this.getString('AUTH_ACCESS_TOKEN_EXPIRATION'),
+            accessTokenTtl: this.getString('AUTH_ACCESS_TOKEN_EXPIRATION'),
             audience: this.getString('AUTH_AUDIENCE'),
             issuer: this.getString('AUTH_ISSUER'),
             refreshSecret: this.getString('AUTH_REFRESH_SECRET'),
-            refreshTokenExpiration: this.getString('AUTH_REFRESH_TOKEN_EXPIRATION')
+            refreshTokenTtl: this.getString('AUTH_REFRESH_TOKEN_EXPIRATION')
         }
     }
 

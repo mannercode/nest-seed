@@ -114,15 +114,15 @@ export class QueryBuilder {
         return this
     }
 
-    addIn(field: string, ids?: string[]): this {
-        if (ids !== undefined) {
-            const uniqueIds = uniq(ids)
+    addIn(field: string, values?: string[]): this {
+        if (values !== undefined) {
+            const uniqueValues = uniq(values)
             Assume.equalLength(
-                uniqueIds,
-                ids,
-                `Duplicate ${String(field)} detected and removed: ${ids}`
+                uniqueValues,
+                values,
+                `Duplicate ${String(field)} detected and removed: ${values}`
             )
-            this.query[field] = { $in: uniqueIds }
+            this.query[field] = { $in: uniqueValues }
         }
         return this
     }
@@ -137,7 +137,7 @@ export class QueryBuilder {
         return this
     }
 
-    addRegex(
+    addLiteralMatch(
         field: string,
         value?: string,
         options?: { caseSensitive?: boolean; prefix?: boolean }
@@ -149,6 +149,11 @@ export class QueryBuilder {
                 : new RegExp(pattern, 'i')
         }
         return this
+    }
+
+    /** @deprecated addLiteralMatch를 사용한다. */
+    addRegex(...args: Parameters<QueryBuilder['addLiteralMatch']>): this {
+        return this.addLiteralMatch(...args)
     }
 
     build({ allowEmpty }: QueryBuilderOptions = {}): Filter<Document> {

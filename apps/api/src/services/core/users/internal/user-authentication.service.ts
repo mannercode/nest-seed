@@ -17,9 +17,9 @@ export class UserAuthenticationService {
 
     async authenticate({ email, password }: UserCredentialsDto) {
         const user = await this.repository.findForAuthentication({ email })
-        const targetHash = user?.password
+        const passwordHash = user?.password
 
-        const isValid = await this.validate(password, targetHash)
+        const isValid = await this.verifyPassword(password, passwordHash)
 
         return user && isValid ? user : null
     }
@@ -28,8 +28,8 @@ export class UserAuthenticationService {
         return this.jwtAuthService.generateAuthTokens(payload)
     }
 
-    async hash(rawPassword: string) {
-        return PasswordHasher.hash(rawPassword)
+    async hashPassword(password: string) {
+        return PasswordHasher.hash(password)
     }
 
     async refreshAuthTokens(refreshToken: string) {
@@ -48,11 +48,11 @@ export class UserAuthenticationService {
         await this.jwtAuthService.revokeAllSessions(userId)
     }
 
-    async revokeRefreshToken(refreshToken: string): Promise<void> {
-        await this.jwtAuthService.revokeRefreshToken(refreshToken)
+    async revokeSession(refreshToken: string): Promise<void> {
+        await this.jwtAuthService.revokeSession(refreshToken)
     }
 
-    async validate(rawPassword: string, hashedPassword: string | undefined) {
-        return PasswordHasher.verify(rawPassword, hashedPassword)
+    async verifyPassword(password: string, passwordHash: string | undefined) {
+        return PasswordHasher.verify(password, passwordHash)
     }
 }

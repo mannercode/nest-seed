@@ -9,7 +9,7 @@ import {
 import { SchedulerRegistry } from '@nestjs/schedule'
 import { DEMO_EVENTS_MAX_BYTES } from '#infrastructure'
 import { AppModule } from '#api/app.module'
-import { configureHttpApp, initializeApi } from '#api/bootstrap'
+import { configureHttpApp, registerRestateDeployment } from '#api/bootstrap'
 import { getSharedTestMongoConnection } from './shared-mongo-connection.js'
 
 const TEST_DEMO_EVENTS_MAX_BYTES = 1024 * 1024
@@ -45,7 +45,7 @@ export async function createAppTestContext({
     })
 
     setup.defer(ctx.close)
-    const deploymentUrl = await initializeApi(ctx.app)
+    const deploymentUrl = await registerRestateDeployment(ctx.app)
     setup.defer(async () => {
         await beforeDeploymentRemoval?.()
         await unregisterRestateDeployment(deploymentUrl)

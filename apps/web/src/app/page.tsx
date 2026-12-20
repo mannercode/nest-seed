@@ -6,7 +6,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { ApiError, getJson, postNoContent } from '@/lib/api-client'
-import { photoUrl } from '@/lib/photos'
+import { storageProxyPath } from '@/lib/photos'
 
 export default function HomePage() {
     const [home, setHome] = useState<HomeView | null>(null)
@@ -58,7 +58,7 @@ export default function HomePage() {
                 <section className="mt-6 rounded-xl bg-white p-6 shadow">
                     {home.photoUrl ? (
                         <Image
-                            src={photoUrl(home.photoUrl)}
+                            src={storageProxyPath(home.photoUrl)}
                             alt={home.user.name + '의 프로필 사진'}
                             width={128}
                             height={128}

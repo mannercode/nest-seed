@@ -66,7 +66,7 @@ describe('GET /views/web/home', () => {
             first = await registerWithPhoto(
                 fix,
                 'first@mail.com',
-                await readFile(testAssets.image.path)
+                await readFile(testAssets.image.filePath)
             )
             const pixel = Buffer.from(
                 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=',

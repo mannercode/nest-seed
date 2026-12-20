@@ -7,7 +7,7 @@ import { join } from 'node:path'
 
 const [action, revision, ...extra] = process.argv.slice(2)
 const {
-    KUBE_CONTEXT: cluster,
+    KUBE_CONTEXT: kubeContext,
     NAMESPACE: namespace,
     VALUES_PATH: valuesPath,
     API_IMAGE: api,
@@ -22,12 +22,12 @@ assert(
     revision && revision !== 'inactive' && /^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]$/.test(revision),
     'Invalid revision'
 )
-assert(cluster && namespace && admin, 'Set KUBE_CONTEXT, NAMESPACE and RESTATE_ADMIN_URL')
+assert(kubeContext && namespace && admin, 'Set KUBE_CONTEXT, NAMESPACE and RESTATE_ADMIN_URL')
 const label = 'nest-seed.io/release'
 const runtimeDir = join(import.meta.dirname, '../runtime')
 
 function kubectl(args, input) {
-    return execFileSync('kubectl', ['--context', cluster, '--namespace', namespace, ...args], {
+    return execFileSync('kubectl', ['--context', kubeContext, '--namespace', namespace, ...args], {
         encoding: 'utf8',
         input,
         stdio: ['pipe', 'pipe', 'inherit']
@@ -93,7 +93,7 @@ async function watchUntil(resources, timeout, ready) {
         'kubectl',
         [
             '--context',
-            cluster,
+            kubeContext,
             '--namespace',
             namespace,
             'get',
@@ -179,8 +179,8 @@ async function release() {
                 image && /^[a-z0-9./_:-]+@sha256:[0-9a-f]{64}$/.test(image),
                 'Use immutable images'
             )
-        const release = render('release')
-        console.log(kubectl(['create', '--dry-run=server', '-f', '-'], release))
+        const manifest = render('release')
+        console.log(kubectl(['create', '--dry-run=server', '-f', '-'], manifest))
         console.log(kubectl(['create', '-f', '-'], render('migration')))
         const job = 'nest-migrate-' + revision
         await watchUntil(['job/' + job], '10m', () => {
@@ -191,7 +191,7 @@ async function release() {
             assert(!conditions.includes('Failed'), 'Migration failed for ' + revision)
             return conditions.includes('Complete')
         })
-        console.log(kubectl(['create', '-f', '-'], release))
+        console.log(kubectl(['create', '-f', '-'], manifest))
     }
     await switchRelease(current, revision, {
         verify,

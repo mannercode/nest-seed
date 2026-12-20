@@ -109,7 +109,7 @@
         },
         {
             "id": 8,
-            "title": "SSE 연결 수",
+            "title": "진행 중인 SSE 요청",
             "type": "timeseries",
             "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
             "gridPos": { "x": 12, "y": 21, "w": 12, "h": 7 },
@@ -169,7 +169,7 @@
                 {
                     "refId": "A",
                     "expr": "sum(increase(nest_upload_failures_total[10m]))",
-                    "legendFormat": "사진 업로드"
+                    "legendFormat": "업로드 프록시 4xx·5xx"
                 },
                 {
                     "refId": "B",

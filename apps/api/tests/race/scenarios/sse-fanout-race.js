@@ -8,7 +8,7 @@ import {
     competingReplicas,
     createAndLoginUser,
     readPositiveInt,
-    refreshUserAccessTokens,
+    refreshAuthTokens,
     request,
     waitForAll,
     waitUntil
@@ -258,7 +258,7 @@ test('메시지를 발행하면 여러 복제본에 열린 본인의 SSE 연결�
         [0, 1].map((index) => createAndLoginUser({ prefix: 'sse-demo', index }))
     )
     for (let iteration = 1; iteration <= INNER_ITERATIONS; iteration++) {
-        await refreshUserAccessTokens(users)
+        await refreshAuthTokens(users)
         const replicas = await runInner(users[0], users[1], iteration)
         console.log(
             `[sse] ${iteration}/${INNER_ITERATIONS}: ${SSE_CLIENT_COUNT * MESSAGES_PER_INNER} sender deliveries across ${replicas} replicas, observer received its own event`

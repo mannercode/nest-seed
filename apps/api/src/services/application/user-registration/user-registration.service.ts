@@ -12,7 +12,7 @@ import {
 import { RegistrationErrors } from './errors.js'
 import { RegistrationTransactionRepository } from './registration-transaction.repository.js'
 
-const PHOTO_CLEANUP_JOB = 'registration.cleanupExpiredPhotos'
+const ASSET_CLEANUP_JOB = 'registration.cleanupExpiredPhotos'
 
 @Injectable()
 export class UserRegistrationService implements OnModuleDestroy {
@@ -38,7 +38,7 @@ export class UserRegistrationService implements OnModuleDestroy {
         // 계정과 사진 소유권을 한 트랜잭션에 저장한다.
         return this.transaction.withTransaction(async (transaction) => {
             const created = await this.users.create(user, photoAssetId, transaction)
-            await this.assets.finalizeUpload(
+            await this.assets.claim(
                 photoAssetId,
                 { owner: { service: 'users', entityId: created.id } },
                 transaction
@@ -53,13 +53,13 @@ export class UserRegistrationService implements OnModuleDestroy {
         await this.users.deleteMany([userId])
     }
 
-    @Cron(CronExpression.EVERY_10_MINUTES, { name: PHOTO_CLEANUP_JOB, waitForCompletion: true })
-    async cleanupExpiredPhotos() {
-        await this.assets.cleanupExpiredUploads()
+    @Cron(CronExpression.EVERY_10_MINUTES, { name: ASSET_CLEANUP_JOB, waitForCompletion: true })
+    async runAssetCleanup() {
+        await this.assets.processDeletions()
     }
 
     onModuleDestroy() {
         // 스케줄러의 종료 훅은 저장소 연결이 닫힌 뒤 실행된다.
-        return this.scheduler.getCronJobs().get(PHOTO_CLEANUP_JOB)?.stop()
+        return this.scheduler.getCronJobs().get(ASSET_CLEANUP_JOB)?.stop()
     }
 }

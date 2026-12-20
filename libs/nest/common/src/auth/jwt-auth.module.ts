@@ -7,7 +7,7 @@ import { JwtAuthService } from './jwt-auth.service.js'
 import { JwtAuthModuleOptions } from './jwt-auth.types.js'
 
 export function InjectJwtAuth(name?: string): ParameterDecorator {
-    return Inject(JwtAuthService.getName(name))
+    return Inject(JwtAuthService.getInjectionToken(name))
 }
 
 @Module({})
@@ -17,7 +17,7 @@ export class JwtAuthModule {
 
         const jwtAuthProvider = {
             inject: [JwtService, getRedisConnectionToken(redisName), ...defaultTo(inject, [])],
-            provide: JwtAuthService.getName(name),
+            provide: JwtAuthService.getInjectionToken(name),
             useFactory: async (jwtService: JwtService, redis: Redis, ...args: any[]) => {
                 const { auth } = await useFactory(...args)
                 const resolvedPrefix = typeof prefix === 'function' ? await prefix(...args) : prefix

@@ -33,7 +33,7 @@ describe('UserRegistrationService', () => {
         applicant = buildCreateUserDto()
     })
     afterEach(() => fix?.teardown())
-    it('만료 사진 정리 예약을 이미 삭제했으면 앱 종료 시 예외를 던지지 않는다', async () => {
+    it('자산 정리 예약을 이미 삭제했으면 앱 종료 시 예외를 던지지 않는다', async () => {
         fix.module.get(SchedulerRegistry).deleteCronJob(cleanupJob)
         await expect(fix.teardown()).resolves.toBeUndefined()
     })
@@ -67,9 +67,9 @@ describe('UserRegistrationService', () => {
         let assetId: string
         beforeEach(async () => {
             const upload = await requestRegistrationPhotoUpload(fix)
-            expect((await uploadAsset(testAssets.image.path, upload)).ok).toBe(true)
+            expect((await uploadAsset(testAssets.image.filePath, upload)).ok).toBe(true)
             assetId = upload.assetId
-            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
             const assets = fix.module.get(AssetsService)
             const { download } = ensure((await assets.getMany([assetId]))[0])
             const failure = new Error('photo delete failed')
@@ -112,7 +112,7 @@ describe('UserRegistrationService', () => {
             const clock = vi.spyOn(DateUtil, 'now')
             clock.mockReturnValue(Temporal.Instant.from('2026-01-01T12:00:00.750Z'))
             const upload = await requestRegistrationPhotoUpload(fix)
-            expect((await uploadAsset(testAssets.image.path, upload)).ok).toBe(true)
+            expect((await uploadAsset(testAssets.image.filePath, upload)).ok).toBe(true)
             assetId = upload.assetId
             clock.mockReturnValue(Temporal.Instant.from('2026-01-01T12:01:01Z'))
         })
@@ -135,14 +135,14 @@ describe('UserRegistrationService', () => {
         let assetId: string
         beforeEach(async () => {
             const upload = await requestRegistrationPhotoUpload(fix)
-            expect((await uploadAsset(testAssets.image.path, upload)).ok).toBe(true)
+            expect((await uploadAsset(testAssets.image.filePath, upload)).ok).toBe(true)
             assetId = upload.assetId
         })
         describe('발급 후 새 업로드의 유효기간을 줄이면', () => {
             beforeEach(async () => {
                 await overrideConfigGetter(fix.module, 'asset', { uploadExpiresInSec: 1 })
                 vi.spyOn(DateUtil, 'now').mockReturnValue(DateUtil.add({ seconds: 2 }))
-                await fix.module.get(AssetsService).cleanupExpiredUploads()
+                await fix.module.get(AssetsService).processDeletions()
             })
             it('기존 사진으로 가입할 수 있다', async () => {
                 const { body } = await fix.httpClient
@@ -225,7 +225,7 @@ describe('UserRegistrationService', () => {
         describe('다운로드 URL 발급이 실패하면', () => {
             beforeEach(() => {
                 vi.spyOn(
-                    fix.module.get<S3ObjectService>(S3ObjectService.getName()),
+                    fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken()),
                     'presignDownload'
                 ).mockRejectedValueOnce(new Error('signing failed'))
             })
@@ -360,7 +360,7 @@ describe('UserRegistrationService', () => {
                 advancePastUploadDeadline(fix)
             })
             it('만료 정리를 실행하면 사진 파일과 자산 기록을 삭제한다', async () => {
-                await fix.module.get(UserRegistrationService).cleanupExpiredPhotos()
+                await fix.module.get(UserRegistrationService).runAssetCleanup()
                 expect(await fix.module.get(AssetsService).findOwner(assetId)).toBeUndefined()
                 expect(await downloadStatus(photoUrl)).toBe(404)
             })
@@ -375,9 +375,9 @@ describe('UserRegistrationService', () => {
                     stopping.resolve()
                     return completion
                 })
-                const cleanup = assets.cleanupExpiredUploads.bind(assets)
+                const cleanup = assets.processDeletions.bind(assets)
                 // 앱 종료로 다음 실행 예약이 취소된 뒤에야 진행 중인 정리 작업이 Redis 락을 얻도록 한다.
-                vi.spyOn(assets, 'cleanupExpiredUploads').mockImplementationOnce(() =>
+                vi.spyOn(assets, 'processDeletions').mockImplementationOnce(() =>
                     stopping.promise.then(cleanup)
                 )
                 await Promise.all([job.fireOnTick(), fix.teardown()])

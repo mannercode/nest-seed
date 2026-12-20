@@ -4,7 +4,7 @@ import { S3ObjectService } from './s3-object.service.js'
 import { S3ObjectModuleOptions } from './s3-object.types.js'
 
 export function InjectS3Object(name?: string): ParameterDecorator {
-    return Inject(S3ObjectService.getName(name))
+    return Inject(S3ObjectService.getInjectionToken(name))
 }
 
 @Module({})
@@ -15,7 +15,7 @@ export class S3ObjectModule {
 
         const provider = {
             inject,
-            provide: S3ObjectService.getName(name),
+            provide: S3ObjectService.getInjectionToken(name),
             useFactory: async (...args: any[]) => {
                 const { bucket, ...s3Config } = await useFactory(...args)
 

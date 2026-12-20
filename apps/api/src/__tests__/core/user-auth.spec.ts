@@ -268,12 +268,12 @@ describe('UserAuthentication', () => {
         })
 
         describe('비밀번호가 틀리면', () => {
-            const credentialsWithWrongPassword = { ...credentials, password: 'incorrect password' }
+            const wrongCredentials = { ...credentials, password: 'incorrect password' }
 
             it('401을 반환한다', async () => {
                 await fix.httpClient
                     .post('/users/login')
-                    .body(credentialsWithWrongPassword)
+                    .body(wrongCredentials)
                     .unauthorized({ expected: expectedErrors.unauthorized })
             })
         })
@@ -337,17 +337,17 @@ describe('UserAuthentication', () => {
                     .ok()
             })
             it('같은 IP에서 틀린 비밀번호로 두 번 더 시도하면 차례로 401과 429를 반환한다', async () => {
-                const wrongPassword = { ...credentials, password: 'incorrect password' }
+                const wrongCredentials = { ...credentials, password: 'incorrect password' }
                 await fix.httpClient
                     .post('/users/login')
                     .headers({ 'X-Forwarded-For': ip })
-                    .body(wrongPassword)
+                    .body(wrongCredentials)
                     .unauthorized({ expected: expectedErrors.unauthorized })
 
                 await fix.httpClient
                     .post('/users/login')
                     .headers({ 'X-Forwarded-For': ip })
-                    .body(wrongPassword)
+                    .body(wrongCredentials)
                     .tooManyRequests({ expected: LOGIN_RATE_LIMITED_ERROR })
             })
         })
@@ -540,7 +540,7 @@ describe('UserAuthentication', () => {
             let refreshToken: string
             beforeEach(async () => {
                 const { user } = await loginUser(fix, credentials)
-                const jwt = fix.module.get<JwtAuthService>(JwtAuthService.getName())
+                const jwt = fix.module.get<JwtAuthService>(JwtAuthService.getInjectionToken())
                 ;({ refreshToken } = await jwt.generateAuthTokens({
                     sub: user.id,
                     email: user.email

@@ -29,9 +29,12 @@ export class NatsPubSubService implements OnModuleDestroy {
 
     constructor(private readonly connection: NatsConnection) {}
 
-    static getName(name?: string) {
+    static getInjectionToken(name?: string) {
         return `NatsPubSubService_${defaultTo(name, 'default')}`
     }
+
+    /** @deprecated getInjectionToken을 사용한다. */
+    static getName = NatsPubSubService.getInjectionToken
 
     async onModuleDestroy() {
         this.stopping = true
@@ -134,7 +137,7 @@ export class NatsPubSubService implements OnModuleDestroy {
 export type NatsPubSubModuleOptions = { name?: string; natsName?: string }
 
 export function InjectNatsPubSub(name?: string): ParameterDecorator {
-    return Inject(NatsPubSubService.getName(name))
+    return Inject(NatsPubSubService.getInjectionToken(name))
 }
 
 @Module({})
@@ -144,7 +147,7 @@ export class NatsPubSubModule {
 
         const provider = {
             inject: [getNatsConnectionToken(natsName)],
-            provide: NatsPubSubService.getName(name),
+            provide: NatsPubSubService.getInjectionToken(name),
             useFactory: (connection: NatsConnection) => new NatsPubSubService(connection)
         }
 

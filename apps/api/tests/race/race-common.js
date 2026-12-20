@@ -192,7 +192,7 @@ async function createAndLoginUser({ prefix, index }) {
 }
 
 // 인증 갱신은 경합을 시작하기 전에 끝낸다. 경합 중 401을 재시도로 숨기지 않는다.
-async function refreshUserAccessTokens(users) {
+async function refreshAuthTokens(users) {
     await waitForAll(
         users.map(async (user) => {
             const response = await request('POST', '/users/refresh', {
@@ -213,7 +213,7 @@ export {
     waitForAll,
     createAndLoginUser,
     readPositiveInt,
-    refreshUserAccessTokens,
+    refreshAuthTokens,
     request,
     secureRandomHex,
     secureRandomIndex,

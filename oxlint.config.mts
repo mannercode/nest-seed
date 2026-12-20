@@ -44,8 +44,6 @@ const integrationImportRestrictions = [
             'objectId',
             'objectIds',
             'newObjectId',
-            'encodeMongoFilter',
-            'encodeMongoUpdate',
             'mongoToPublic',
             'mongoArrayToPublic'
         ],

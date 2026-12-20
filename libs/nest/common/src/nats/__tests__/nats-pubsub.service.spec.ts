@@ -516,9 +516,11 @@ describe('InjectNatsPubSub', () => {
         afterEach(() => context.close())
         it('구독자를 조회하면 각 주입 이름에 맞는 서비스를 받는다', () => {
             const subscriber = context.module.get(Subscriber)
-            expect(subscriber.defaultBus).toBe(context.module.get(NatsPubSubService.getName()))
+            expect(subscriber.defaultBus).toBe(
+                context.module.get(NatsPubSubService.getInjectionToken())
+            )
             expect(subscriber.namedBus).toBe(
-                context.module.get(NatsPubSubService.getName('my-bus'))
+                context.module.get(NatsPubSubService.getInjectionToken('my-bus'))
             )
             expect(subscriber.defaultBus).not.toBe(subscriber.namedBus)
         })

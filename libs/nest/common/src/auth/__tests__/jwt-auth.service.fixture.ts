@@ -50,7 +50,7 @@ export async function createJwtAuthServiceFixture() {
         providers: [TestInjectJwtAuthService]
     })
 
-    const jwtService = module.get(JwtAuthService.getName())
+    const jwtService = module.get(JwtAuthService.getInjectionToken())
     const redis = module.get(getRedisConnectionToken())
 
     const teardown = async () => {
@@ -84,7 +84,7 @@ export async function createJwtAuthServiceFixtureWithShortTtl() {
         ]
     })
 
-    const jwtService = module.get(JwtAuthService.getName())
+    const jwtService = module.get(JwtAuthService.getInjectionToken())
     const redis = module.get(getRedisConnectionToken())
 
     const teardown = async () => {

@@ -5,8 +5,8 @@ import { DemoMessageSchema } from './dtos.js'
 import { EventDemoService } from './event-demo.service.js'
 
 @Injectable()
-export class MessageConsumer implements OnModuleInit, OnModuleDestroy {
-    private readonly logger = new Logger(MessageConsumer.name)
+export class EventDemoConsumer implements OnModuleInit, OnModuleDestroy {
+    private readonly logger = new Logger(EventDemoConsumer.name)
     private readonly retries = metrics.getMeter('nest.events').createCounter('nest.events.retries')
     private messages: DurableMessages | undefined
     private task: Promise<void> | undefined
@@ -50,7 +50,7 @@ export class MessageConsumer implements OnModuleInit, OnModuleDestroy {
         }
         try {
             // 발행 후 JetStream이 ACK를 받지 못하면 같은 ID의 이벤트가 다시 발행될 수 있다.
-            await this.events.deliver(event)
+            await this.events.broadcast(event)
             message.acknowledge()
         } catch (error) {
             this.logger.error('Demo message delivery failed', error)

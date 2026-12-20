@@ -1,6 +1,6 @@
 import { InternalServerErrorException, Logger } from '@nestjs/common'
 import { inspect } from 'node:util'
-import { isEqual } from './lodash.js'
+import { isEqual } from './is-equal.js'
 
 export class Assume {
     static equalLength(a: any[] | undefined, b: any[] | undefined, message: string) {

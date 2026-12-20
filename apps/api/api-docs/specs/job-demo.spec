@@ -9,7 +9,7 @@ TEST "대문자 변환 작업을 제출하면 202와 작업 ID를 반환한다" 
     -H "Authorization: Bearer ${USER_ACCESS_TOKEN}" \
     -H 'Content-Type: application/json' -d '{ "text": "Hello seed" }'
 
-JOB_ID=$(RESPONSE_BODY jobId)
+JOB_ID=$(RESPONSE_FIELD jobId)
 
 TEST "접수한 작업을 ID로 조회한다" \
     200 GET "/job-demo/jobs/${JOB_ID}" \

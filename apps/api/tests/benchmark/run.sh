@@ -28,7 +28,7 @@ docker compose run -w "$PWD" -u "$(id -u):$(id -g)" \
     -e "BENCHMARK_COMMIT=$commit" -e "BENCHMARK_DIRTY=$dirty" \
     -e "BENCHMARK_ENGINE=$engine" -e "BENCHMARK_IMAGES=$images" \
     -e "BENCHMARK_K6_IMAGE=$k6_image" \
-    k6 run crud.js
+    k6 run user-profile.js
 
 echo "HTML: $PWD/$htmlPath"
 echo "JSON: $PWD/$summaryPath"

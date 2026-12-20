@@ -6,8 +6,8 @@ export type WorkerMongoConnection = { client: MongoClient; dbName: string }
 
 export type VitestLifecycleOptions = {
     afterMongoConnect?: (client: MongoClient, dbName: string) => Promise<void> | void
-    bucketName: (workerId: string) => string
-    connectMongo: (workerId: string) => Promise<WorkerMongoConnection>
+    bucketName: (poolId: string) => string
+    connectMongo: (poolId: string) => Promise<WorkerMongoConnection>
     createS3Client: () => S3Client
     onBeforeEach?: (testId: string) => Promise<void> | void
 }
@@ -22,5 +22,5 @@ export function createGlobalTeardown(options: {
     redisKeyPattern: string
     redisKeyScope: string
 }): () => Promise<void>
-export function getVitestWorkerId(): string
+export function getVitestPoolId(): string
 export function waitForCleanup(operations: Iterable<Promise<unknown>>): Promise<void>

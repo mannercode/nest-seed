@@ -1,7 +1,7 @@
 import type { PhotoUpload } from '@mannercode/contracts'
 import { postJson } from './api-client'
 
-export function photoUrl(url: string): string {
+export function storageProxyPath(url: string): string {
     return `/storage?${new URLSearchParams({ url })}`
 }
 
@@ -17,7 +17,7 @@ export async function uploadRegistrationPhoto(file: File): Promise<string> {
     const body = new FormData()
     for (const [key, value] of Object.entries(upload.fields)) body.append(key, value)
     body.append('file', file)
-    const response = await fetch(photoUrl(upload.url), { method: upload.method, body })
+    const response = await fetch(storageProxyPath(upload.url), { method: upload.method, body })
     if (!response.ok) throw new Error('사진 업로드에 실패했습니다. 회원가입은 진행되지 않았습니다.')
     return upload.assetId
 }

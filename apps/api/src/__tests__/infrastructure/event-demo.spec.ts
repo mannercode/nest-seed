@@ -12,7 +12,7 @@ import { Logger } from '@nestjs/common'
 import { Test, type TestingModule } from '@nestjs/testing'
 import { HttpTestClient } from '@mannercode/nest-testing'
 import { AppConfigService, NATS_CONNECTION_NAME } from '#config'
-import { EventDemoService, eventDemoResources, MessageConsumer } from '#infrastructure'
+import { EventDemoService, eventDemoResources, EventDemoConsumer } from '#infrastructure'
 import {
     createAppTestContext,
     buildCreateUserDto,
@@ -199,7 +199,7 @@ describe('POST /event-demo/messages', () => {
                 .accepted()
             expectEvent(await other.firstMessage(), { id: body.id, message: 'other event' })
             if (failFirst)
-                vi.spyOn(fix.module.get(EventDemoService), 'deliver').mockRejectedValueOnce(
+                vi.spyOn(fix.module.get(EventDemoService), 'broadcast').mockRejectedValueOnce(
                     new Error('NATS temporarily unavailable')
                 )
         })
@@ -221,7 +221,7 @@ describe('POST /event-demo/messages', () => {
 describe('메시지 소비자의 입력과 종료', () => {
     let module: TestingModule
     const consume = vi.fn<EventDemoService['consume']>()
-    let consumer: MessageConsumer
+    let consumer: EventDemoConsumer
     let next: ReturnType<typeof vi.fn<() => Promise<IteratorResult<DurableMessage>>>>
     let messages: DurableMessages
     const spyErrors = () => vi.spyOn(Logger.prototype, 'error')
@@ -232,9 +232,9 @@ describe('메시지 소비자의 입력과 종료', () => {
         consume.mockResolvedValue(messages)
         errors = spyErrors().mockImplementation(() => undefined)
         module = await Test.createTestingModule({
-            providers: [MessageConsumer, { provide: EventDemoService, useValue: { consume } }]
+            providers: [EventDemoConsumer, { provide: EventDemoService, useValue: { consume } }]
         }).compile()
-        consumer = module.get(MessageConsumer)
+        consumer = module.get(EventDemoConsumer)
     })
     afterEach(() => module.close())
     describe('소비가 예기치 않게 끝나면', () => {

@@ -24,8 +24,8 @@ export class PathUtil {
         return p.sep
     }
 
-    static async copy(src: string, dest: string): Promise<void> {
-        await fs.cp(src, dest, { force: true, recursive: true })
+    static async copy(sourcePath: string, destinationPath: string): Promise<void> {
+        await fs.cp(sourcePath, destinationPath, { force: true, recursive: true })
     }
 
     static async createTempDirectory(): Promise<string> {
@@ -59,24 +59,26 @@ export class PathUtil {
         await fs.mkdir(targetDir, { recursive: true })
     }
 
-    static async move(src: string, dest: string): Promise<void> {
+    static async move(sourcePath: string, destinationPath: string): Promise<void> {
         // 두 경로가 서로 다른 파일 시스템에 있으면 `rename`이 EXDEV로 실패한다.
         try {
-            await fs.rename(src, dest)
+            await fs.rename(sourcePath, destinationPath)
         } catch (error: unknown) {
             const exdev = (error as NodeJS.ErrnoException).code === 'EXDEV'
             if (!exdev) throw error
 
             // 대상 파일시스템에서 rename해야 기존 디렉터리와 합쳐지지 않는다.
-            await using staging = await fs.mkdtempDisposable(p.join(p.dirname(dest), '.move-'))
+            await using staging = await fs.mkdtempDisposable(
+                p.join(p.dirname(destinationPath), '.move-')
+            )
             const stagedPath = p.join(staging.path, 'entry')
-            await fs.cp(src, stagedPath, {
+            await fs.cp(sourcePath, stagedPath, {
                 recursive: true,
                 preserveTimestamps: true,
                 verbatimSymlinks: true
             })
-            await fs.rename(stagedPath, dest)
-            await this.delete(src)
+            await fs.rename(stagedPath, destinationPath)
+            await this.delete(sourcePath)
         }
     }
 
@@ -88,7 +90,7 @@ export class PathUtil {
             .sort((left, right) => left.localeCompare(right))
     }
 
-    static async areEqual(firstFilePath: string, secondFilePath: string): Promise<boolean> {
+    static async sameContents(firstFilePath: string, secondFilePath: string): Promise<boolean> {
         const [firstSize, secondSize] = await Promise.all([
             this.getSize(firstFilePath),
             this.getSize(secondFilePath)
@@ -106,6 +108,9 @@ export class PathUtil {
             firstChecksum.base64 === secondChecksum.base64
         )
     }
+
+    /** @deprecated sameContents를 사용한다. */
+    static areEqual = PathUtil.sameContents
 
     static async getSize(filePath: string): Promise<number> {
         return (await fs.stat(filePath)).size

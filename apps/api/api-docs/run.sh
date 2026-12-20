@@ -39,7 +39,7 @@ CURL() {
     BODY="${response:0:-3}"
 }
 
-RESPONSE_BODY() {
+RESPONSE_FIELD() {
     if ! jq -er --arg path "$1" 'getpath($path | split("."))' <<<"$BODY"; then
         printf '%s SETUP 응답에서 %s 값을 읽을 수 없습니다.\n' "$FAIL" "$1" >&2
         exit 2
@@ -92,9 +92,9 @@ if ((${#specs[@]} == 0)); then
     echo '실행할 .spec 파일이 없습니다.' >&2
     exit 1
 fi
-for spec in "${specs[@]}"; do
-    if [[ ! -f "$spec" ]]; then
-        echo "실행할 수 없는 예제 파일: $spec" >&2
+for specPath in "${specs[@]}"; do
+    if [[ ! -f "$specPath" ]]; then
+        echo "실행할 수 없는 예제 파일: $specPath" >&2
         exit 1
     fi
 done
@@ -104,15 +104,15 @@ PASSED_TESTS=0
 FAILED_TESTS=0
 FAILED_SETUPS=0
 
-for spec in "${specs[@]}"; do
-    printf '\n%s\n' "$spec"
+for specPath in "${specs[@]}"; do
+    printf '\n%s\n' "$specPath"
     # 명령 치환에 ||를 붙이면 .spec 안에서도 set -e가 무시된다.
     set +e
     # 3번은 예제 출력용, 4번은 통과 건수 집계용이다.
     passes=$(
         set -e
         # shellcheck disable=SC1090 # spec 파일을 목록에서 받아 동적으로 source한다
-        source "./$spec" 4>&1 >&3
+        source "./$specPath" 4>&1 >&3
     )
     status=$?
     set -e
@@ -120,7 +120,7 @@ for spec in "${specs[@]}"; do
     case $status in
         0)
             if [[ -z $passes ]]; then
-                echo "검증을 한 건도 실행하지 않은 예제 파일: $spec" >&2
+                echo "검증을 한 건도 실행하지 않은 예제 파일: $specPath" >&2
                 exit 1
             fi
             ;;

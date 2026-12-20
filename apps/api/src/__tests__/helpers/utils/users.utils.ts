@@ -1,11 +1,11 @@
 import type { JwtAuthTokens } from '@mannercode/nest-common'
-import { nullPlainDate } from '@mannercode/nest-testing'
+import { epochPlainDate } from '@mannercode/nest-testing'
 import type { AppTestContext } from '#test-helpers'
 import { type CreateUserDto, type UserCredentialsDto, UserSchema } from '#core'
 
 export function buildCreateUserDto(overrides: Partial<CreateUserDto> = {}): CreateUserDto {
     return {
-        birthDate: nullPlainDate,
+        birthDate: epochPlainDate,
         email: 'name@mail.com',
         name: 'name',
         password: 'Example password 1!',

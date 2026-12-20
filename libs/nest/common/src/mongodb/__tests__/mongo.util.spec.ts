@@ -297,19 +297,18 @@ describe('QueryBuilder', () => {
             value: 'Text',
             options: { caseSensitive: true },
             expected: /Text/
-        },
-        {
-            condition: '접두어 일치와 대소문자 구분을 함께 적용한다',
-            value: 'Text',
-            options: { caseSensitive: true, prefix: true },
-            expected: /^Text/
         }
-    ])('정규식 검색에서 $condition', ({ value, options, expected }) => {
-        expect(builder.addRegex('name', value, options).build()).toEqual({ name: expected })
+    ])('문자열 검색에서 $condition', ({ value, options, expected }) => {
+        expect(builder.addLiteralMatch('name', value, options).build()).toEqual({ name: expected })
+    })
+
+    it('기존 addRegex에 두 옵션을 지정하면 접두어 일치와 대소문자 구분을 함께 적용한다', () => {
+        const options = { caseSensitive: true, prefix: true }
+        expect(builder.addRegex('name', 'Text', options).build()).toEqual({ name: /^Text/ })
     })
 
     it('검색어가 없으면 정규식 조건을 생략한다', () => {
-        expect(builder.addRegex('name').build({ allowEmpty: true })).toStrictEqual({})
+        expect(builder.addLiteralMatch('name').build({ allowEmpty: true })).toStrictEqual({})
     })
 
     it('빈 필터를 허용하지 않고 검색 조건이 비어 있으면 예외를 던진다', () => {

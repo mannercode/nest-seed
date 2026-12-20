@@ -15,11 +15,11 @@ import { UsersService } from './users.service.js'
             useFactory: ({ auth }: AppConfigService) => ({
                 auth: {
                     accessSecret: auth.accessSecret,
-                    accessTokenTtlMs: TimeUtil.toMs(auth.accessTokenExpiration),
+                    accessTokenTtlMs: TimeUtil.toMs(auth.accessTokenTtl),
                     audience: auth.audience,
                     issuer: auth.issuer,
                     refreshSecret: auth.refreshSecret,
-                    refreshTokenTtlMs: TimeUtil.toMs(auth.refreshTokenExpiration)
+                    refreshTokenTtlMs: TimeUtil.toMs(auth.refreshTokenTtl)
                 }
             })
         })

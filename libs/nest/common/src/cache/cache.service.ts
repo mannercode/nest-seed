@@ -16,9 +16,12 @@ export class CacheService {
         private readonly prefix: string
     ) {}
 
-    static getName(name?: string) {
+    static getInjectionToken(name?: string) {
         return `CacheService_${defaultTo(name, 'default')}`
     }
+
+    /** @deprecated getInjectionToken을 사용한다. */
+    static getName = CacheService.getInjectionToken
 
     async delete(key: string) {
         await this.redis.del(this.getKey(key))

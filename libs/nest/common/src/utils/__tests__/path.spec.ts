@@ -276,7 +276,7 @@ describe('PathUtil', () => {
             })
         })
 
-        describe('areEqual', () => {
+        describe('sameContents', () => {
             describe('내용이 같은 파일 두 개가 존재하면', () => {
                 let originalPath: string
                 let identicalPath: string
@@ -287,7 +287,7 @@ describe('PathUtil', () => {
                     await fs.writeFile(identicalPath, 'Hello, World!')
                 })
                 it('true를 반환한다', async () => {
-                    expect(await PathUtil.areEqual(originalPath, identicalPath)).toBe(true)
+                    expect(await PathUtil.sameContents(originalPath, identicalPath)).toBe(true)
                 })
             })
 
@@ -304,7 +304,7 @@ describe('PathUtil', () => {
                     await fs.writeFile(differentPath, contents)
                 })
                 it('false를 반환한다', async () => {
-                    expect(await PathUtil.areEqual(originalPath, differentPath)).toBe(false)
+                    expect(await PathUtil.sameContents(originalPath, differentPath)).toBe(false)
                 })
             })
         })

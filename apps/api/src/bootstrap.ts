@@ -66,7 +66,7 @@ export async function bootstrap(deployment?: z.infer<typeof AppConfigService.dep
     app.enableShutdownHooks()
 
     if (deployment?.RESTATE_REGISTRATION !== 'external') {
-        await initializeApi(app, deployment?.RESTATE_DEPLOYMENT_URI)
+        await registerRestateDeployment(app, deployment?.RESTATE_DEPLOYMENT_URI)
     }
     const server = await app.listen(http.port)
     // NGINX는 API 연결을 60초간 쓰지 않으면 닫는다. NGINX가 먼저 닫도록 Node의 대기 시간은 65초로 둔다.
@@ -90,7 +90,8 @@ export function configureHttpApp(app: INestApplication): void {
     app.use(express.json({ limit: requestPayloadLimit }))
 }
 
-export async function initializeApi(app: INestApplication, deploymentUri?: string) {
+/** `app.init()`으로 앱을 초기화한 뒤 Restate에 배포를 등록하고 관리 URL을 반환한다. */
+export async function registerRestateDeployment(app: INestApplication, deploymentUri?: string) {
     await app.init()
     const endpoint = app.get(RestateEndpoint)
     const { adminUrl } = app.get(AppConfigService).restate

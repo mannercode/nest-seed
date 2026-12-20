@@ -18,8 +18,8 @@ export function randomHex(byteLength = 8) {
 }
 
 export function summaryOutput(data) {
-    const path = __ENV.SUMMARY_PATH
-    if (!path) throw new Error('SUMMARY_PATH must be set')
+    const summaryPath = __ENV.SUMMARY_PATH
+    if (!summaryPath) throw new Error('SUMMARY_PATH must be set')
 
-    return { [path]: JSON.stringify(data, null, 2) }
+    return { [summaryPath]: JSON.stringify(data, null, 2) }
 }

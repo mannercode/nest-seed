@@ -4,7 +4,7 @@ export const AssetErrors = {
         message: 'The asset already belongs to another owner.',
         assetId
     }),
-    UploadExpired: (assetId: string, expiresAt: Temporal.Instant) => ({
+    ClaimExpired: (assetId: string, expiresAt: Temporal.Instant) => ({
         code: 'ERR_ASSET_UPLOAD_EXPIRED',
         message: 'The upload request for this asset has expired.',
         assetId,

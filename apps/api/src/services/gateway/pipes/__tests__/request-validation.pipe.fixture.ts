@@ -25,7 +25,7 @@ class SamplesController {
     }
 
     @Post()
-    async handleQuery(@Body({ schema: SampleSchema }) body: SampleDto) {
+    async handleSample(@Body({ schema: SampleSchema }) body: SampleDto) {
         return body
     }
 }

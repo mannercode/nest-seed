@@ -8,8 +8,8 @@ import {
     pickIds,
     S3ObjectService
 } from '@mannercode/nest-common'
-import { nullObjectId } from '@mannercode/nest-testing'
-import { getVitestWorkerId } from '@mannercode/tools/vitest-helpers'
+import { zeroObjectId } from '@mannercode/nest-testing'
+import { getVitestPoolId } from '@mannercode/tools/vitest-helpers'
 import { sleep } from '@mannercode/utils'
 import { HttpStatus, Logger } from '@nestjs/common'
 import { AppConfigService } from '#config'
@@ -22,7 +22,7 @@ import {
 import {
     advancePastUploadDeadline,
     buildCreateAssetDto,
-    buildFinalizeAssetDto,
+    buildClaimAssetDto,
     createAsset,
     downloadAsset,
     expectedErrors,
@@ -32,7 +32,7 @@ import {
     pauseNextMongoFindOneAndUpdate,
     pauseNextStorageDelete,
     testAssets,
-    uploadAndFinalizeAsset,
+    uploadAndClaimAsset,
     uploadAsset,
     uploadFile,
     workerBucket,
@@ -66,10 +66,8 @@ describe('AssetsService', () => {
         beforeEach(async () => {
             files = await Promise.all([uploadFile(fix, file), uploadFile(fix, file)])
             ids = files.map(({ assetId }) => assetId)
-            await Promise.all(
-                ids.map((id) => assetsService.finalizeUpload(id, buildFinalizeAssetDto()))
-            )
-            storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+            await Promise.all(ids.map((id) => assetsService.claim(id, buildClaimAssetDto())))
+            storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
             const failedKey = ensure(files[0]).key
             const failure = new Error('one S3 delete failed')
             const deleteObject = storage.deleteObject.bind(storage)
@@ -107,17 +105,17 @@ describe('AssetsService', () => {
         let uploaded: UploadedFile
         beforeEach(async () => {
             uploaded = await uploadFile(fix, file)
-            await assetsService.finalizeUpload(uploaded.assetId, buildFinalizeAssetDto())
+            await assetsService.claim(uploaded.assetId, buildClaimAssetDto())
             const failure = failNextMongoUpdateAfterStorageDelete(fix)
             await expect(assetsService.deleteMany([uploaded.assetId])).rejects.toBe(failure)
-            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
             await expect(storage.isUploadComplete({ key: uploaded.key })).resolves.toBe(false)
             await expect(assetsService.getMany([uploaded.assetId])).resolves.toHaveLength(1)
         })
         it('다시 삭제하면 남은 DB 기록을 제거한다', async () => {
             await assetsService.deleteMany([uploaded.assetId])
             await expect(assetsService.findMany([uploaded.assetId])).resolves.toEqual([])
-            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
             await expect(storage.isUploadComplete({ key: uploaded.key })).resolves.toBe(false)
         })
     })
@@ -127,21 +125,19 @@ describe('AssetsService', () => {
         let owned: AssetDto
         beforeEach(async () => {
             uploaded = await uploadFile(fix, file)
-            owned = await uploadAndFinalizeAsset(fix, file)
+            owned = await uploadAndClaimAsset(fix, file)
             advancePastUploadDeadline(fix)
-            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
             vi.spyOn(storage, 'deleteObject').mockRejectedValueOnce(
                 new Error('cleanup interrupted')
             )
-            await expect(assetsService.cleanupExpiredUploads()).rejects.toThrow(
-                'cleanup interrupted'
-            )
+            await expect(assetsService.processDeletions()).rejects.toThrow('cleanup interrupted')
             await expect(assetsService.getMany([uploaded.assetId])).resolves.toHaveLength(1)
         })
         it('정리를 재실행하면 미확정 파일만 삭제하고 소유권이 있는 파일은 보존한다', async () => {
-            await assetsService.cleanupExpiredUploads()
+            await assetsService.processDeletions()
             await expect(assetsService.findMany([uploaded.assetId])).resolves.toEqual([])
-            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
             await expect(storage.isUploadComplete({ key: uploaded.key })).resolves.toBe(false)
             await expect(assetsService.isUploadComplete(owned.id)).resolves.toBe(true)
             await expect(assetsService.findOwner(owned.id)).resolves.toEqual(owned.owner)
@@ -153,11 +149,11 @@ describe('AssetsService', () => {
         let owned: AssetDto
         beforeEach(async () => {
             uploaded = await uploadFile(fix, file)
-            owned = await uploadAndFinalizeAsset(fix, file)
+            owned = await uploadAndClaimAsset(fix, file)
             advancePastUploadDeadline(fix)
             const failure = failNextMongoUpdateAfterStorageDelete(fix)
-            await expect(assetsService.cleanupExpiredUploads()).rejects.toBe(failure)
-            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+            await expect(assetsService.processDeletions()).rejects.toBe(failure)
+            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
             await expect(storage.isUploadComplete({ key: uploaded.key })).resolves.toBe(false)
             await expect(assetsService.getMany([uploaded.assetId])).resolves.toHaveLength(1)
 
@@ -168,9 +164,9 @@ describe('AssetsService', () => {
             assetsService = fix.module.get(AssetsService)
         })
         it('정리 작업이 남은 삭제 요청을 처리하고 완료된 파일을 보존한다', async () => {
-            await assetsService.cleanupExpiredUploads()
+            await assetsService.processDeletions()
             await expect(assetsService.findOwner(uploaded.assetId)).resolves.toBeUndefined()
-            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
             await expect(storage.isUploadComplete({ key: uploaded.key })).resolves.toBe(false)
             await expect(assetsService.isUploadComplete(owned.id)).resolves.toBe(true)
         })
@@ -190,12 +186,12 @@ describe('AssetsService', () => {
             uploaded = await uploadFile(fix, file)
             ownerGate = pauseNextMongoFindOneAndUpdate()
             completion = Promise.allSettled([
-                assetsService.finalizeUpload(uploaded.assetId, buildFinalizeAssetDto())
+                assetsService.claim(uploaded.assetId, buildClaimAssetDto())
             ]).then((results) => ensure(results[0]))
             await ownerGate.started
             advancePastUploadDeadline(fix)
             storageGate = pauseNextStorageDelete(fix)
-            cleanup = assetsService.cleanupExpiredUploads()
+            cleanup = assetsService.processDeletions()
             await storageGate.started
         })
         afterEach(async () => {
@@ -215,7 +211,7 @@ describe('AssetsService', () => {
             ensure(storageGate).release()
             await cleanup
             await expect(assetsService.findOwner(uploaded.assetId)).resolves.toBeUndefined()
-            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+            const storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
             await expect(storage.isUploadComplete({ key: uploaded.key })).resolves.toBe(false)
         })
     })
@@ -227,7 +223,7 @@ describe('AssetsService', () => {
         let cleanup: Promise<void> | undefined
         let storage: S3ObjectService
         async function startCleanupUntilDelete() {
-            cleanup = assetsService.cleanupExpiredUploads()
+            cleanup = assetsService.processDeletions()
             await ensure(gate).started
         }
 
@@ -235,9 +231,9 @@ describe('AssetsService', () => {
             gate = undefined
             cleanup = undefined
             uploaded = await uploadFile(fix, file)
-            owned = await uploadAndFinalizeAsset(fix, file)
+            owned = await uploadAndClaimAsset(fix, file)
             advancePastUploadDeadline(fix)
-            storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+            storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
             gate = pauseNextStorageDelete(fix)
         })
         afterEach(async () => {
@@ -247,7 +243,7 @@ describe('AssetsService', () => {
         describe('첫 정리가 락을 보유한 채 파일 삭제를 기다리는 동안', () => {
             beforeEach(startCleanupUntilDelete)
             it('다른 정리가 끝나도 첫 정리가 재개될 때까지 파일과 기록이 남는다', async () => {
-                await assetsService.cleanupExpiredUploads()
+                await assetsService.processDeletions()
                 await expect(storage.isUploadComplete({ key: uploaded.key })).resolves.toBe(true)
                 await expect(assetsService.findOwner(uploaded.assetId)).resolves.toBeNull()
                 ensure(gate).release()
@@ -261,7 +257,7 @@ describe('AssetsService', () => {
         describe('첫 번째 정리가 파일 삭제를 기다리는 동안 락이 만료되면', () => {
             beforeEach(async () => {
                 const ttlMs = 1
-                const cache = fix.module.get<CacheService>(CacheService.getName('assets'))
+                const cache = fix.module.get<CacheService>(CacheService.getInjectionToken('assets'))
                 const withLock = cache.withLock.bind(cache)
                 using lock = vi.spyOn(cache, 'withLock')
                 lock.mockImplementationOnce((key, _ttl, work) => withLock(key, ttlMs, work))
@@ -269,7 +265,7 @@ describe('AssetsService', () => {
                 await sleep(ttlMs)
             })
             it('두 번째 정리가 먼저 만료 파일과 기록을 제거하고 두 정리 모두 완료 파일을 보존한다', async () => {
-                await assetsService.cleanupExpiredUploads()
+                await assetsService.processDeletions()
                 await expect(storage.isUploadComplete({ key: uploaded.key })).resolves.toBe(false)
                 await expect(assetsService.findOwner(uploaded.assetId)).resolves.toBeUndefined()
                 ensure(gate).release()
@@ -289,7 +285,7 @@ describe('AssetsService', () => {
         let storage: S3ObjectService
 
         beforeEach(async () => {
-            storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+            storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
             await overrideConfigGetter(fix.module, 'asset', { uploadExpiresInSec })
             const createdAt = DateUtil.add({ seconds: -5 })
             vi.spyOn(DateUtil, 'now').mockReturnValue(createdAt)
@@ -299,32 +295,32 @@ describe('AssetsService', () => {
                 Buffer.from(ensure(upload.fields.Policy), 'base64').toString()
             )
             signedExpiresAt = Temporal.Instant.from(policy.expiration)
-            expect((await uploadAsset(file.path, upload)).ok).toBe(true)
+            expect((await uploadAsset(file.filePath, upload)).ok).toBe(true)
             await overrideConfigGetter(fix.module, 'asset', { uploadExpiresInSec: 0 })
         })
 
         describe('삭제 유예기간이 서명보다 먼저 끝나면', () => {
             beforeEach(async () => {
-                await assetsService.finalizeUpload(upload.assetId, buildFinalizeAssetDto())
+                await assetsService.claim(upload.assetId, buildClaimAssetDto())
                 await assetsService.deleteMany([upload.assetId])
                 await expect(storage.isUploadComplete({ key })).resolves.toBe(false)
                 vi.mocked(DateUtil.now).mockReturnValue(upload.expiresAt)
-                await assetsService.cleanupExpiredUploads()
-                expect((await uploadAsset(file.path, upload)).ok).toBe(true)
+                await assetsService.processDeletions()
+                expect((await uploadAsset(file.filePath, upload)).ok).toBe(true)
             })
             it('서명이 만료될 때까지 파일을 보존한 뒤 삭제하고 정리를 마친다', async () => {
                 vi.mocked(DateUtil.now).mockReturnValue(
                     signedExpiresAt.subtract({ milliseconds: 1 })
                 )
-                await assetsService.cleanupExpiredUploads()
+                await assetsService.processDeletions()
                 await expect(storage.isUploadComplete({ key })).resolves.toBe(true)
                 vi.mocked(DateUtil.now).mockReturnValue(signedExpiresAt)
-                await assetsService.cleanupExpiredUploads()
+                await assetsService.processDeletions()
                 await expect(storage.isUploadComplete({ key })).resolves.toBe(false)
                 vi.spyOn(storage, 'deleteObject').mockRejectedValue(
                     new Error('S3 delete unavailable')
                 )
-                await expect(assetsService.cleanupExpiredUploads()).resolves.toBeUndefined()
+                await expect(assetsService.processDeletions()).resolves.toBeUndefined()
             })
         })
 
@@ -333,18 +329,18 @@ describe('AssetsService', () => {
             beforeEach(async () => {
                 const deletedAt = signedExpiresAt.add({ seconds: 1 })
                 vi.mocked(DateUtil.now).mockReturnValue(deletedAt)
-                await assetsService.cleanupExpiredUploads()
+                await assetsService.processDeletions()
                 await expect(storage.isUploadComplete({ key })).resolves.toBe(false)
-                expect((await uploadAsset(file.path, upload)).ok).toBe(true)
+                expect((await uploadAsset(file.filePath, upload)).ok).toBe(true)
 
                 cleanupAt = deletedAt.add({ seconds: uploadExpiresInSec })
             })
             it('늦게 올라온 파일을 발급 당시 유효기간만큼 보존한 뒤 삭제한다', async () => {
                 vi.mocked(DateUtil.now).mockReturnValue(cleanupAt.subtract({ milliseconds: 1 }))
-                await assetsService.cleanupExpiredUploads()
+                await assetsService.processDeletions()
                 await expect(storage.isUploadComplete({ key })).resolves.toBe(true)
                 vi.mocked(DateUtil.now).mockReturnValue(cleanupAt)
-                await assetsService.cleanupExpiredUploads()
+                await assetsService.processDeletions()
                 await expect(storage.isUploadComplete({ key })).resolves.toBe(false)
             })
         })
@@ -361,16 +357,16 @@ describe('AssetsService', () => {
             })
         })
         it('발급받은 주소로 사진을 올리면 현재 워커의 DB에서 자산을, 버킷에서 파일을 조회할 수 있다', async () => {
-            const workerId = getVitestWorkerId()
-            const bucket = workerBucket.name(workerId)
+            const poolId = getVitestPoolId()
+            const bucket = workerBucket.name(poolId)
             const { mongo, s3 } = fix.module.get(AppConfigService)
-            expect(mongo.dbName).toBe(workerDatabase.name(workerId))
+            expect(mongo.dbName).toBe(workerDatabase.name(poolId))
             expect(fix.module.get(MongoConnection).db.databaseName).toBe(mongo.dbName)
             expect(s3.bucket).toBe(bucket)
             expect(s3.forcePathStyle).toBe(workerBucket.forcePathStyle)
 
             const upload = await requestRegistrationPhotoUpload(fix)
-            expect((await uploadAsset(testAssets.image.path, upload)).ok).toBe(true)
+            expect((await uploadAsset(testAssets.image.filePath, upload)).ok).toBe(true)
             await expect(assetsService.findOwner(upload.assetId)).resolves.toBeNull()
 
             const client = new S3Client(s3)
@@ -452,7 +448,7 @@ describe('AssetsService', () => {
             })
 
             it('업로드하면 403과 정책 만료 사유를 반환한다', async () => {
-                const uploadRes = await uploadAsset(file.path, uploadRequest)
+                const uploadRes = await uploadAsset(file.filePath, uploadRequest)
                 expect(uploadRes.status).toBe(403)
                 expect(await uploadRes.text()).toContain('Policy expired')
             })
@@ -469,7 +465,7 @@ describe('AssetsService', () => {
         })
     })
 
-    describe('finalizeUpload', () => {
+    describe('claim', () => {
         describe('업로드한 파일에 소유자가 없으면', () => {
             let assetId: string
 
@@ -479,11 +475,11 @@ describe('AssetsService', () => {
             })
 
             it('완료 처리 시 지정한 소유자를 등록한다', async () => {
-                const finalizeDto = buildFinalizeAssetDto({ entityId: 'new-owner' })
+                const claimDto = buildClaimAssetDto({ entityId: 'new-owner' })
 
-                await assetsService.finalizeUpload(assetId, finalizeDto)
+                await assetsService.claim(assetId, claimDto)
 
-                await expect(assetsService.findOwner(assetId)).resolves.toEqual(finalizeDto.owner)
+                await expect(assetsService.findOwner(assetId)).resolves.toEqual(claimDto.owner)
             })
         })
 
@@ -499,14 +495,14 @@ describe('AssetsService', () => {
             })
 
             it('404 예외를 던지고 남은 기록은 만료 정리로 삭제한다', async () => {
-                const finalizeDto = buildFinalizeAssetDto()
-                await expect(
-                    assetsService.finalizeUpload(assetId, finalizeDto)
-                ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND })
+                const claimDto = buildClaimAssetDto()
+                await expect(assetsService.claim(assetId, claimDto)).rejects.toMatchObject({
+                    status: HttpStatus.NOT_FOUND
+                })
                 await expect(assetsService.getMany([assetId])).resolves.toMatchObject([
                     { id: assetId, owner: null }
                 ])
-                await assetsService.cleanupExpiredUploads()
+                await assetsService.processDeletions()
                 await expect(assetsService.getMany([assetId])).rejects.toMatchObject({
                     status: HttpStatus.NOT_FOUND
                 })
@@ -515,35 +511,35 @@ describe('AssetsService', () => {
 
         describe('소유자가 확정된 에셋의 업로드 기한이 지났으면', () => {
             let assetId: string
-            let finalizeDto: ReturnType<typeof buildFinalizeAssetDto>
+            let claimDto: ReturnType<typeof buildClaimAssetDto>
             beforeEach(async () => {
                 assetId = (await uploadFile(fix, file)).assetId
-                finalizeDto = buildFinalizeAssetDto()
-                await assetsService.finalizeUpload(assetId, finalizeDto)
+                claimDto = buildClaimAssetDto()
+                await assetsService.claim(assetId, claimDto)
                 advancePastUploadDeadline(fix)
             })
             it('같은 소유자로 완료 처리를 재요청해도 소유권을 유지하고 만료 정리에서 파일을 보존한다', async () => {
-                await assetsService.finalizeUpload(assetId, finalizeDto)
-                expect(await assetsService.findOwner(assetId)).toEqual(finalizeDto.owner)
-                await assetsService.cleanupExpiredUploads()
+                await assetsService.claim(assetId, claimDto)
+                expect(await assetsService.findOwner(assetId)).toEqual(claimDto.owner)
+                await assetsService.processDeletions()
                 await expect(assetsService.isUploadComplete(assetId)).resolves.toBe(true)
             })
         })
 
         describe.each([
-            { difference: '엔티티 ID만', change: { entityId: nullObjectId } },
+            { difference: '엔티티 ID만', change: { entityId: zeroObjectId } },
             { difference: '서비스만', change: { service: 'other-service' } }
         ])('기존 소유자와 $difference 다르면', ({ change }) => {
             let assetId: string
-            let original: ReturnType<typeof buildFinalizeAssetDto>
+            let original: ReturnType<typeof buildClaimAssetDto>
             beforeEach(async () => {
                 assetId = (await uploadFile(fix, file)).assetId
-                original = buildFinalizeAssetDto()
-                await assetsService.finalizeUpload(assetId, original)
+                original = buildClaimAssetDto()
+                await assetsService.claim(assetId, original)
             })
             it('409 예외를 던지고 기존 소유권과 파일을 유지한다', async () => {
-                const other = buildFinalizeAssetDto(change)
-                await expect(assetsService.finalizeUpload(assetId, other)).rejects.toMatchObject({
+                const other = buildClaimAssetDto(change)
+                await expect(assetsService.claim(assetId, other)).rejects.toMatchObject({
                     status: HttpStatus.CONFLICT
                 })
                 await expect(assetsService.findOwner(assetId)).resolves.toEqual(original.owner)
@@ -552,13 +548,13 @@ describe('AssetsService', () => {
         })
 
         describe('ID에 해당하는 에셋이 없으면', () => {
-            let assetId: Parameters<typeof assetsService.finalizeUpload>[0]
+            let assetId: Parameters<typeof assetsService.claim>[0]
             beforeEach(() => {
-                assetId = nullObjectId
+                assetId = zeroObjectId
             })
             it('404 예외를 던진다', async () => {
                 await expect(
-                    assetsService.finalizeUpload(assetId, buildFinalizeAssetDto())
+                    assetsService.claim(assetId, buildClaimAssetDto())
                 ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND })
             })
         })
@@ -572,7 +568,7 @@ describe('AssetsService', () => {
                 assets = await Promise.all(
                     [testAssets.small, testAssets.json].map(async (source) => {
                         const { assetId } = await uploadFile(fix, source)
-                        await assetsService.finalizeUpload(assetId, buildFinalizeAssetDto())
+                        await assetsService.claim(assetId, buildClaimAssetDto())
                         return { id: assetId, source }
                     })
                 )
@@ -580,7 +576,7 @@ describe('AssetsService', () => {
 
             it('findMany는 요청한 ID 중 존재하는 파일의 다운로드 정보만 반환한다', async () => {
                 const { id, source } = ensure(assets[1])
-                const found = await assetsService.findMany([nullObjectId, id])
+                const found = await assetsService.findMany([zeroObjectId, id])
 
                 expect(pickIds(found)).toEqual([id])
                 const buffer = await downloadAsset(ensure(found[0]))
@@ -596,7 +592,7 @@ describe('AssetsService', () => {
                     expect(asset).toEqual({
                         ...buildCreateAssetDto(source),
                         id,
-                        owner: buildFinalizeAssetDto().owner,
+                        owner: buildClaimAssetDto().owner,
                         download: {
                             expiresAt: expect.any(Temporal.Instant),
                             url: expect.any(String)
@@ -610,7 +606,7 @@ describe('AssetsService', () => {
         describe('ID에 해당하는 에셋이 없으면', () => {
             let assetIds: Parameters<typeof assetsService.getMany>[0]
             beforeEach(() => {
-                assetIds = [nullObjectId]
+                assetIds = [zeroObjectId]
             })
             it('getMany는 404 예외를 던진다', async () => {
                 await expect(assetsService.getMany(assetIds)).rejects.toMatchObject({
@@ -626,9 +622,9 @@ describe('AssetsService', () => {
 
             beforeEach(async () => {
                 assets = await Promise.all([
-                    uploadAndFinalizeAsset(fix, file),
-                    uploadAndFinalizeAsset(fix, file),
-                    uploadAndFinalizeAsset(fix, file)
+                    uploadAndClaimAsset(fix, file),
+                    uploadAndClaimAsset(fix, file),
+                    uploadAndClaimAsset(fix, file)
                 ])
             })
 
@@ -648,7 +644,7 @@ describe('AssetsService', () => {
                 it('목록에 있는 두 에셋의 기록과 파일만 삭제한다', async () => {
                     const [first, second, remaining] = assets
 
-                    await assetsService.deleteMany([first.id, nullObjectId, second.id])
+                    await assetsService.deleteMany([first.id, zeroObjectId, second.id])
 
                     for (const asset of [first, second]) {
                         await expect(assetsService.findOwner(asset.id)).resolves.toBeUndefined()
@@ -670,7 +666,9 @@ describe('AssetsService', () => {
                 let assetIds: string[]
                 beforeEach(() => {
                     assetIds = pickIds(assets)
-                    const storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+                    const storage = fix.module.get<S3ObjectService>(
+                        S3ObjectService.getInjectionToken()
+                    )
                     vi.spyOn(storage, 'deleteObject')
                         .mockRejectedValueOnce(firstError)
                         .mockRejectedValueOnce(secondError)
@@ -708,8 +706,10 @@ describe('AssetsService', () => {
         describe('에셋의 S3 객체를 삭제하는 중 오류가 발생하면', () => {
             let asset: AssetDto
             beforeEach(async () => {
-                asset = await uploadAndFinalizeAsset(fix, file)
-                const s3Service = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+                asset = await uploadAndClaimAsset(fix, file)
+                const s3Service = fix.module.get<S3ObjectService>(
+                    S3ObjectService.getInjectionToken()
+                )
                 vi.spyOn(s3Service, 'deleteObject').mockRejectedValueOnce(new Error('s3 down'))
             })
             it('S3 오류를 던지고 기존 파일은 계속 내려받을 수 있다', async () => {
@@ -722,11 +722,11 @@ describe('AssetsService', () => {
         })
     })
 
-    describe('cleanupExpiredUploads', () => {
+    describe('processDeletions', () => {
         describe('미완료 에셋의 업로드 기한이 남아 있으면', () => {
             it('에셋을 유지한다', async () => {
                 const { assetId } = await createAsset(fix, file)
-                await assetsService.cleanupExpiredUploads()
+                await assetsService.processDeletions()
 
                 await expect(assetsService.getMany([assetId])).resolves.toHaveLength(1)
             })
@@ -735,18 +735,16 @@ describe('AssetsService', () => {
         describe('미완료 에셋과 완료된 에셋의 업로드 기한이 지났으면', () => {
             it('미완료 에셋만 삭제하고 완료된 에셋의 소유권과 파일을 유지한다', async () => {
                 const pending = await createAsset(fix, file)
-                const finalized = await uploadAndFinalizeAsset(fix, file)
+                const claimed = await uploadAndClaimAsset(fix, file)
                 advancePastUploadDeadline(fix)
 
-                await assetsService.cleanupExpiredUploads()
+                await assetsService.processDeletions()
 
                 await expect(assetsService.getMany([pending.assetId])).rejects.toMatchObject({
                     status: HttpStatus.NOT_FOUND
                 })
-                await expect(assetsService.findOwner(finalized.id)).resolves.toEqual(
-                    finalized.owner
-                )
-                await expect(assetsService.isUploadComplete(finalized.id)).resolves.toBe(true)
+                await expect(assetsService.findOwner(claimed.id)).resolves.toEqual(claimed.owner)
+                await expect(assetsService.isUploadComplete(claimed.id)).resolves.toBe(true)
             })
         })
 
@@ -757,13 +755,13 @@ describe('AssetsService', () => {
                 uploaded = await uploadFile(fix, file)
                 advancePastUploadDeadline(fix)
                 await expect(
-                    assetsService.finalizeUpload(uploaded.assetId, buildFinalizeAssetDto())
+                    assetsService.claim(uploaded.assetId, buildClaimAssetDto())
                 ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND })
-                s3Service = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+                s3Service = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
                 await expect(s3Service.isUploadComplete({ key: uploaded.key })).resolves.toBe(true)
             })
             it('S3 객체와 DB 기록을 모두 삭제한다', async () => {
-                await assetsService.cleanupExpiredUploads()
+                await assetsService.processDeletions()
                 await expect(s3Service.isUploadComplete({ key: uploaded.key })).resolves.toBe(false)
                 await expect(assetsService.getMany([uploaded.assetId])).rejects.toMatchObject({
                     status: HttpStatus.NOT_FOUND

@@ -16,7 +16,7 @@ import {
     testAssets,
     uploadFile
 } from '#test-helpers'
-import { AssetsService, EventDemoService, MessageConsumer } from '#infrastructure'
+import { AssetsService, EventDemoService, EventDemoConsumer } from '#infrastructure'
 
 describe('운영 지표', () => {
     let fix: AppTestContext
@@ -63,7 +63,7 @@ describe('운영 지표', () => {
     it('소비자가 멈춘 사이 발행한 메시지를 미처리 수와 저장 용량에 반영한다', async () => {
         const before = await collect()
         expect(before['nest.events.running']).toMatchObject({ scope: 'nest.operations', value: 1 })
-        await fix.module.get(MessageConsumer).onModuleDestroy()
+        await fix.module.get(EventDemoConsumer).onModuleDestroy()
         await fix.module.get(EventDemoService).publish('user', { message: 'waiting' })
         const exported = await collect()
         expect(exported).toMatchObject({
@@ -81,7 +81,7 @@ describe('운영 지표', () => {
         const { accessToken, user } = await createAndLoginUser(fix)
         const events = fix.module.get(EventDemoService)
         const failure = new Error('NATS offline')
-        vi.spyOn(events, 'deliver').mockRejectedValueOnce(failure)
+        vi.spyOn(events, 'broadcast').mockRejectedValueOnce(failure)
         using errors = vi.spyOn(Logger.prototype, 'error')
         const received = firstValueFrom(events.observe(user.id))
         await fix.httpClient
@@ -140,7 +140,7 @@ describe('운영 지표', () => {
         advancePastUploadDeadline(fix)
         const assets = fix.module.get(AssetsService)
         const started = Date.now() / 1000
-        await assets.cleanupExpiredUploads()
+        await assets.processDeletions()
         await expect(assets.findMany([assetId])).resolves.toEqual([])
         const exported = await collect()
         const success = exported['nest.cron.last_success']
@@ -157,7 +157,7 @@ describe('운영 지표', () => {
         await uploadFile(fix, testAssets.small)
         await uploadFile(fix, testAssets.small)
         advancePastUploadDeadline(fix)
-        const storage = fix.module.get<S3ObjectService>(S3ObjectService.getName())
+        const storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
         const deleteObject = storage.deleteObject.bind(storage)
         using clock = vi.spyOn(performance, 'now').mockReturnValue(1000)
         vi.spyOn(storage, 'deleteObject').mockImplementation(async (key) => {
@@ -165,7 +165,7 @@ describe('운영 지표', () => {
             clock.mockReturnValue(2500)
             throw new Error('S3 unavailable')
         })
-        await expect(fix.module.get(AssetsService).cleanupExpiredUploads()).rejects.toBeInstanceOf(
+        await expect(fix.module.get(AssetsService).processDeletions()).rejects.toBeInstanceOf(
             AggregateError
         )
 

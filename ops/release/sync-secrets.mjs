@@ -40,8 +40,8 @@ function secretData(name, values) {
 }
 
 if (import.meta.main) {
-    const { KUBE_CONTEXT: cluster, NAMESPACE: namespace } = process.env
-    assert(cluster && namespace, 'Set KUBE_CONTEXT and NAMESPACE')
+    const { KUBE_CONTEXT: kubeContext, NAMESPACE: namespace } = process.env
+    assert(kubeContext && namespace, 'Set KUBE_CONTEXT and NAMESPACE')
     const [name, ...extra] = process.argv.slice(2)
     assert(
         ['nest-api', 'nest-migrate'].includes(name) && !extra.length,
@@ -56,7 +56,7 @@ if (import.meta.main) {
         'kubectl',
         [
             '--context',
-            cluster,
+            kubeContext,
             '--namespace',
             namespace,
             'apply',

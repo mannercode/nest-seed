@@ -45,12 +45,15 @@ export class JwtAuthService {
         public readonly prefix: string
     ) {}
 
-    static getName(name?: string) {
+    static getInjectionToken(name?: string) {
         return `JwtAuthService_${defaultTo(name, 'default')}`
     }
 
+    /** @deprecated getInjectionToken을 사용한다. */
+    static getName = JwtAuthService.getInjectionToken
+
     async generateAuthTokens(payload: object): Promise<JwtAuthTokens> {
-        const userId = this.getUserId(payload)
+        const userId = this.getSubjectId(payload)
         const sessionId = generateShortId(30)
         const tokens = await this.createTokens(payload, sessionId)
         const ttlMs = this.config.refreshTokenTtlMs
@@ -79,7 +82,7 @@ export class JwtAuthService {
             payload: Readonly<Record<string, unknown>>
         ) => Promise<void>
     ): Promise<JwtAuthTokens> {
-        const payload = await this.getAuthTokenPayload(refreshToken)
+        const payload = await this.verifyRefreshToken(refreshToken)
         const { userId, sessionId } = this.getSession(payload)
         await validateSession?.(userId, payload)
         const tokens = await this.createTokens(omit(payload, ['sessionId']), sessionId)
@@ -107,8 +110,9 @@ export class JwtAuthService {
         return tokens
     }
 
-    async revokeRefreshToken(refreshToken: string): Promise<void> {
-        const payload = await this.getAuthTokenPayload(refreshToken)
+    /** 이미 교체된 갱신 토큰도 JWT 검증을 통과하면 해당 세션을 종료한다. */
+    async revokeSession(refreshToken: string): Promise<void> {
+        const payload = await this.verifyRefreshToken(refreshToken)
         const { userId, sessionId } = this.getSession(payload)
         const keys = userSessionKeys(this.prefix, userId)
         const results = await this.redis
@@ -118,6 +122,11 @@ export class JwtAuthService {
             .exec()
         this.assertTransactionSucceeded(results)
         this.logger.log('session.revoked', { userId, sessionId })
+    }
+
+    /** @deprecated revokeSession을 사용한다. */
+    revokeRefreshToken(refreshToken: string): Promise<void> {
+        return this.revokeSession(refreshToken)
     }
 
     async revokeAllSessions(subjectId: string): Promise<void> {
@@ -172,7 +181,7 @@ export class JwtAuthService {
         )
     }
 
-    private async getAuthTokenPayload(token: string) {
+    private async verifyRefreshToken(token: string) {
         try {
             const decoded = await this.jwtService.verifyAsync(token, {
                 algorithms: [JWT_ALGORITHM],
@@ -188,7 +197,7 @@ export class JwtAuthService {
     }
 
     private getSession(payload: Record<string, unknown>) {
-        const userId = this.getUserId(payload)
+        const userId = this.getSubjectId(payload)
         const { sessionId } = payload
         if (typeof sessionId !== 'string' || !sessionId) {
             throw new UnauthorizedException(JwtAuthErrors.RefreshTokenInvalid())
@@ -196,7 +205,7 @@ export class JwtAuthService {
         return { userId, sessionId }
     }
 
-    private getUserId({ sub }: { sub?: unknown }): string {
+    private getSubjectId({ sub }: { sub?: unknown }): string {
         if (typeof sub !== 'string' || !sub) {
             throw new UnauthorizedException(JwtAuthErrors.RefreshTokenInvalid())
         }

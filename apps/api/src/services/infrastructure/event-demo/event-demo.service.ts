@@ -60,7 +60,7 @@ export class EventDemoService implements OnModuleInit, OnModuleDestroy {
     consume() {
         return this.channel.consume()
     }
-    async deliver(event: DemoMessage) {
+    async broadcast(event: DemoMessage) {
         await this.pubsub.publish(this.subjects.received, JsonUtil.stringify(event))
     }
     observe(userId: string) {

@@ -18,8 +18,8 @@ beforeAll(() => {
 })
 
 setupVitestLifecycle({
-    connectMongo: async (workerId) => {
-        const dbName = `mongo-w${workerId}`
+    connectMongo: async (poolId) => {
+        const dbName = `mongo-w${poolId}`
         process.env.TESTLIB_MONGO_DATABASE = dbName
 
         const client = new MongoClient(requiredEnvironment('TESTLIB_MONGO_URI'))
@@ -27,8 +27,8 @@ setupVitestLifecycle({
         return { client, dbName }
     },
     createS3Client: () => new S3Client(JSON.parse(requiredEnvironment('TESTLIB_S3_OPTIONS'))),
-    bucketName: (workerId) => {
-        const bucket = `s3bucket-w${workerId}`
+    bucketName: (poolId) => {
+        const bucket = `s3bucket-w${poolId}`
         process.env.TESTLIB_S3_BUCKET = bucket
         return bucket
     }

@@ -9,7 +9,7 @@ const testProjectPattern = new RegExp(escapeRegExp(projectId('')) + '[A-Za-z0-9_
 
 function workerResource(prefix: string) {
     return {
-        name: (workerId: string) => prefix + workerId,
+        name: (poolId: string) => prefix + poolId,
         pattern: new RegExp(`^${escapeRegExp(prefix)}\\d+$`)
     }
 }
