@@ -10,5 +10,3 @@ next-env.d.ts
 desktop.ini
 scheduled_tasks.lock
 /.devcontainer/.env
-
-/ops/stateful/charts/

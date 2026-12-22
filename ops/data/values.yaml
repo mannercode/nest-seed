@@ -1,7 +1,0 @@
-mode: ''
-apiImage: ''
-mongoImage: ''
-backupPvc: ''
-schedule: ''
-snapshot: ''
-deadlineSeconds: ''

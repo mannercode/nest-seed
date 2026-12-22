@@ -12,7 +12,7 @@
 
 ## 실행 환경
 
-빌드한 API는 `RESTATE_DEPLOYMENT_URI`에 지정한 워크플로 주소(HTTP 또는 HTTPS)를 시작 시 Restate에 등록한다. [운영 배포](../../ops/README.md)에서 `RESTATE_REGISTRATION=external`을 지정하면 이 주소를 생략하고 배포 도구가 준비된 워커를 등록한다.
+빌드한 API는 시작할 때 `RESTATE_DEPLOYMENT_URI`에 지정한 워크플로 주소(HTTP 또는 HTTPS)를 Restate에 등록한다. `RESTATE_REGISTRATION=external`을 지정하면 이 주소를 생략할 수 있다. 이때는 워커가 준비된 뒤 외부에서 등록해야 한다.
 
 같은 버전의 복제본은 주소를 공유한다. 새 버전은 다른 주소로 등록한다. 이전 버전은 맡은 작업이 모두 끝날 때까지 원래 주소에서 실행해야 Restate가 작업을 복구할 수 있다.
 
