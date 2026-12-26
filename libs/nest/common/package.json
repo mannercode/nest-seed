@@ -65,7 +65,7 @@
         "@mannercode/nest-testing": "workspace:*",
         "@mannercode/tools": "workspace:*",
         "@nats-io/jetstream": "3.5.0",
-        "@nestjs/testing": "12.7.2",
+        "@nestjs/testing": "12.7.6",
         "@restatedev/restate-sdk": "1.19.0",
         "@restatedev/restate-sdk-clients": "1.19.0",
         "@testcontainers/mongodb": "12.2.3",
