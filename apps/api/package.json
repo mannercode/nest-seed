@@ -32,9 +32,9 @@
         "test:data": "node --test tests/infra/data-operations.test.js"
     },
     "dependencies": {
-        "@aws-sdk/client-s3": "3.1194.0",
-        "@aws-sdk/s3-presigned-post": "3.1194.0",
-        "@aws-sdk/s3-request-presigner": "3.1194.0",
+        "@aws-sdk/client-s3": "3.1196.0",
+        "@aws-sdk/s3-presigned-post": "3.1196.0",
+        "@aws-sdk/s3-request-presigner": "3.1196.0",
         "@mannercode/contracts": "workspace:*",
         "@mannercode/nest-common": "workspace:*",
         "@mannercode/utils": "workspace:*",
