@@ -41,16 +41,12 @@ export class SseDecoder {
             let value = colon === -1 ? '' : line.slice(colon + 1)
             if (value.startsWith(' ')) value = value.slice(1)
 
-            switch (field) {
-                case 'data':
-                    message.data = message.data === undefined ? value : `${message.data}\n${value}`
-                    break
-                case 'event':
-                    message.event = value
-                    break
-                case 'id':
-                    message.id = value
-                    break
+            if (field === 'data') {
+                message.data = message.data === undefined ? value : `${message.data}\n${value}`
+            } else if (field === 'event') {
+                message.event = value
+            } else if (field === 'id') {
+                message.id = value
             }
         }
         this.onMessage(message)
