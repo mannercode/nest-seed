@@ -41,6 +41,15 @@ describe('SseDecoder', () => {
         expect(messages).toEqual([{ data: 'first' }, { data: 'second' }])
     })
 
+    it('한 이벤트에서 필드가 반복되면 data는 이어 붙이고 event와 id는 마지막 값을 전달한다', () => {
+        const messages: unknown[] = []
+        const decoder = new SseDecoder((message) => messages.push(message))
+
+        decoder.write('event: start\nid: 1\ndata: first\nevent: done\nid: 2\ndata: second\n\n')
+
+        expect(messages).toEqual([{ event: 'done', id: '2', data: 'first\nsecond' }])
+    })
+
     it('마지막 이벤트가 미완성이면 다음 스트림으로 넘기지 않는다', () => {
         const messages: unknown[] = []
         const decoder = new SseDecoder((message) => messages.push(message))
