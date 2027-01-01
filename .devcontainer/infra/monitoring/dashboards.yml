@@ -1,0 +1,5 @@
+apiVersion: 1
+providers:
+    - name: nest-seed
+      type: file
+      options: { path: /etc/grafana/dashboards }

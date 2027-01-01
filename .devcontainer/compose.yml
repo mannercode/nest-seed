@@ -7,6 +7,7 @@ include:
           - ./infra/compose.s3.yml
           - ./infra/compose.nats.yml
           - ./infra/compose.restate.yml
+          - ./infra/compose.monitoring.yml
       env_file: ./infra/.env.infra
 
 services:

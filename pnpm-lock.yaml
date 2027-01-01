@@ -370,6 +370,9 @@ importers:
       '@mannercode/nest-testing':
         specifier: workspace:*
         version: link:../../libs/nest/testing
+      '@mannercode/telemetry':
+        specifier: workspace:*
+        version: link:../libs/telemetry
       '@mannercode/tools':
         specifier: workspace:*
         version: link:../../tools
@@ -482,6 +485,9 @@ importers:
         specifier: 19.3.1
         version: 19.3.1(react@19.3.1)
     devDependencies:
+      '@mannercode/telemetry':
+        specifier: workspace:*
+        version: link:../libs/telemetry
       '@mannercode/tools':
         specifier: workspace:*
         version: link:../../tools

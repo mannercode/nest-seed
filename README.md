@@ -14,6 +14,7 @@ VS Code의 Remote SSH로 Linux 호스트에 접속한다. [루트리스 Docker](
 
 - **API** — 다른 터미널에서 `curl -ifsS "http://localhost:${API_PORT:?}/health"`로 HTTP 200과 `"status":"ok"`를 확인한다.
 - **웹** — `echo "$WEB_PORT"`로 포트 번호를 확인한다. VS Code 포트 패널에서 해당 포트를 전달한 뒤 브라우저로 연다.
+- **Grafana** — 같은 패널에서 `grafana:3000`을 전달한다. 초기 사용자 이름과 비밀번호는 모두 `admin`이다. `nest-seed` 대시보드에서 API와 웹 서버의 HTTP 응답 수와 로그를 확인한다.
 
 `pnpm dev`는 시작할 때만 공유 패키지를 빌드한다. `libs/`나 `apps/libs/`를 수정했다면 `pnpm dev`를 다시 시작한다.
 
@@ -57,7 +58,7 @@ Dev Container를 열 때 폴더명과 Testcontainers 설정을 `.devcontainer/.e
 
 Compose는 다음 파일을 읽어 Dev Container에 전달한다. Dev Container 안의 모든 프로세스가 개발용 인증 키를 포함한 환경 변수를 읽을 수 있다. 인프라와 앱 컨테이너에는 각 서비스에 필요한 값만 전달한다.
 
-- [`.env.infra`](.devcontainer/infra/.env.infra) — 인프라 주소·포트와 이미지 버전, [사진 프록시의 S3 설정](apps/web/README.md#사진-프록시)
+- [`.env.infra`](.devcontainer/infra/.env.infra) — 인프라 주소·포트와 이미지 버전, [사진 프록시의 S3 설정](apps/web/README.md#사진-프록시). `MONITORING_REPLICAS=0`으로 설정하면 모니터링 서비스와 `pnpm dev`의 계측이 함께 꺼진다.
 - [`.env.api`](apps/api/.env.api) — [웹에서도 쓰는 `API_PORT`](apps/web/.env), 인증과 로그 설정
 - [`.env.web`](apps/web/.env.web) — 웹 서버와 웹 테스트가 공유하는 `WEB_PORT`
 

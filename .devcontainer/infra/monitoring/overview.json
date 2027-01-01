@@ -1,0 +1,106 @@
+{
+    "title": "nest-seed",
+    "uid": "nest-seed",
+    "schemaVersion": 41,
+    "version": 1,
+    "refresh": "30s",
+    "time": { "from": "now-1h", "to": "now" },
+    "panels": [
+        {
+            "id": 1,
+            "title": "상태 코드별 HTTP 응답 수",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 0, "y": 0, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "short", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "sum by(job, http_response_status_code) (http_server_request_duration_seconds_count{job=~\"api|web\"})",
+                    "legendFormat": "{{job}} · {{http_response_status_code}}"
+                }
+            ]
+        },
+        {
+            "id": 2,
+            "title": "HTTP 응답 시간 · 최근 5분 p95",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 12, "y": 0, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "s", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "histogram_quantile(0.95, sum by(le, job) (rate(http_server_request_duration_seconds_bucket{job=~\"api|web\"}[5m])))",
+                    "legendFormat": "{{job}}"
+                }
+            ]
+        },
+        {
+            "id": 3,
+            "title": "CPU 사용률 · 코어 1개 기준",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 0, "y": 7, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0 } },
+            "targets": [{ "refId": "A", "expr": "nest_process_cpu", "legendFormat": "{{job}}" }]
+        },
+        {
+            "id": 4,
+            "title": "프로세스 메모리",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 12, "y": 7, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "bytes", "min": 0 } },
+            "targets": [{ "refId": "A", "expr": "nest_process_memory", "legendFormat": "{{job}}" }]
+        },
+        {
+            "id": 5,
+            "title": "미완료 작업과 미처리 메시지",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 0, "y": 14, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "short", "min": 0 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "max(nest_job_pending)",
+                    "legendFormat": "결과가 없는 MongoDB 작업"
+                },
+                {
+                    "refId": "B",
+                    "expr": "max(nest_events_pending)",
+                    "legendFormat": "JetStream 메시지"
+                }
+            ]
+        },
+        {
+            "id": 6,
+            "title": "수집기 연결 상태 · Prometheus",
+            "type": "timeseries",
+            "datasource": { "type": "prometheus", "uid": "nest-prometheus" },
+            "gridPos": { "x": 12, "y": 14, "w": 12, "h": 7 },
+            "fieldConfig": { "defaults": { "unit": "short", "min": 0, "max": 1 } },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "up{job=~\"collector|pipeline\"}",
+                    "legendFormat": "{{instance}}"
+                }
+            ]
+        },
+        {
+            "id": 7,
+            "title": "API 및 웹 로그",
+            "type": "logs",
+            "datasource": { "type": "loki", "uid": "nest-loki" },
+            "gridPos": { "x": 0, "y": 21, "w": 24, "h": 10 },
+            "targets": [
+                {
+                    "refId": "A",
+                    "expr": "{service_name=~\"api|web\"} | line_format `{{.service_name}} {{if .http_route}}{{.http_response_status_code}} {{.http_route}}{{else}}{{ __line__ }}{{end}}`"
+                }
+            ]
+        }
+    ]
+}

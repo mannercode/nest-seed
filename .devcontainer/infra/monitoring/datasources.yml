@@ -1,0 +1,32 @@
+apiVersion: 1
+datasources:
+    - name: Prometheus
+      uid: nest-prometheus
+      type: prometheus
+      access: proxy
+      url: http://prometheus:9090
+      isDefault: true
+      jsonData: { httpMethod: POST, timeInterval: 15s }
+    - name: Loki
+      uid: nest-loki
+      type: loki
+      access: proxy
+      url: http://loki:3100
+      jsonData:
+          derivedFields:
+              - name: Trace
+                datasourceUid: nest-tempo
+                matcherType: label
+                matcherRegex: trace_id
+                url: '$${__value.raw}'
+    - name: Tempo
+      uid: nest-tempo
+      type: tempo
+      access: proxy
+      url: http://tempo:3200
+      jsonData:
+          tracesToLogsV2:
+              datasourceUid: nest-loki
+              tags: [{ key: service.name, value: service_name }]
+              customQuery: true
+              query: '{$${__tags}} | trace_id = "$${__span.traceId}"'

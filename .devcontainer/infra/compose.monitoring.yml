@@ -1,0 +1,55 @@
+x-monitoring: &monitoring
+    extends: { file: ./compose.common.yml, service: common-options }
+    scale: ${MONITORING_REPLICAS:?}
+
+services:
+    collector:
+        <<: *monitoring
+        image: ${OTEL_COLLECTOR_IMAGE:?}
+        command: ['--config=/etc/collector.yml']
+        volumes:
+            - ./monitoring/collector.yml:/etc/collector.yml:ro
+
+    prometheus:
+        <<: *monitoring
+        image: ${PROMETHEUS_IMAGE:?}
+        command: ['--config.file=/etc/prometheus/prometheus.yml', '--storage.tsdb.path=/prometheus']
+        volumes:
+            - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+            - prometheus_data:/prometheus
+
+    loki:
+        <<: *monitoring
+        image: ${LOKI_IMAGE:?}
+        command: ['-config.file=/etc/loki.yml']
+        volumes:
+            - ./monitoring/loki.yml:/etc/loki.yml:ro
+            - loki_data:/loki
+
+    tempo:
+        <<: *monitoring
+        image: ${TEMPO_IMAGE:?}
+        command: ['-config.file=/etc/tempo.yml']
+        volumes:
+            - ./monitoring/tempo.yml:/etc/tempo.yml:ro
+            - tempo_data:/var/tempo
+
+    grafana:
+        <<: *monitoring
+        image: ${GRAFANA_IMAGE:?}
+        environment:
+            GF_ANALYTICS_REPORTING_ENABLED: 'false'
+            GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+            GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+            GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+        volumes:
+            - ./monitoring/datasources.yml:/etc/grafana/provisioning/datasources/nest.yml:ro
+            - ./monitoring/dashboards.yml:/etc/grafana/provisioning/dashboards/nest.yml:ro
+            - ./monitoring/overview.json:/etc/grafana/dashboards/overview.json:ro
+            - grafana_data:/var/lib/grafana
+
+volumes:
+    prometheus_data: {}
+    loki_data: {}
+    tempo_data: {}
+    grafana_data: {}

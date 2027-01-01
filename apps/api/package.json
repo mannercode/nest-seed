@@ -9,7 +9,7 @@
         "build": "nest build -b rspack --rspackPath rspack.config.cjs",
         "start": "node --enable-source-maps _output/dist/index.js",
         "dev": "pnpm build:deps && pnpm dev:server",
-        "dev:server": "nest start -w",
+        "dev:server": "OTEL_SERVICE_NAME=api nest start -w --exec 'node --import=@mannercode/telemetry/development.mjs'",
         "test": "run-s test:vitest test:data test:restate test:api-docs",
         "pretest:vitest": "pnpm build:deps",
         "test:vitest": "vitest run --coverage",
@@ -60,6 +60,7 @@
     },
     "devDependencies": {
         "@mannercode/nest-testing": "workspace:*",
+        "@mannercode/telemetry": "workspace:*",
         "@mannercode/tools": "workspace:*",
         "@nestjs/cli": "12.1.0",
         "@nestjs/schematics": "12.1.0",
