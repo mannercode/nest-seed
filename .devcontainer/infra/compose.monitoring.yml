@@ -1,6 +1,5 @@
 x-monitoring: &monitoring
     extends: { file: ./compose.common.yml, service: common-options }
-    scale: ${MONITORING_REPLICAS:?}
 
 services:
     collector:

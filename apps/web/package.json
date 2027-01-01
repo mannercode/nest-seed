@@ -8,7 +8,7 @@
         "prebuild": "pnpm build:deps",
         "build": "next build",
         "dev": "pnpm build:deps && pnpm dev:server",
-        "dev:server": "OTEL_SERVICE_NAME=web NODE_OPTIONS=\"${NODE_OPTIONS:+$NODE_OPTIONS }--import=@mannercode/telemetry/development.mjs\" next dev -p \"${WEB_PORT:?}\"",
+        "dev:server": "OTEL_SERVICE_NAME=web next dev -p \"${WEB_PORT:?}\"",
         "start": "next start -p \"${WEB_PORT:?}\"",
         "app:up": "docker compose up -d --build --wait web",
         "app:down": "docker compose down -v --rmi local",
