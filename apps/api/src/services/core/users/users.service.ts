@@ -1,14 +1,14 @@
 import { mapDocToDto, type TransactionContext } from '@mannercode/nest-common'
 import { errorMessageOr } from '@mannercode/utils'
 import { Injectable, Logger } from '@nestjs/common'
+import { UserSchema } from '#dtos'
 import {
     CreateUserDto,
     CreateUserSchema,
     UserCredentialsDto,
     UpdateUserDto,
     UpdateUserSchema,
-    UserCredentialsSchema,
-    UserSchema
+    UserCredentialsSchema
 } from './dtos/index.js'
 import { UserAuthenticationService } from './internal/index.js'
 import { User } from './models/index.js'

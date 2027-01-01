@@ -6,10 +6,9 @@ import { readFile } from 'fs/promises'
 import { Collection } from 'mongodb'
 import { basename } from 'path'
 import { AppConfigService } from '#config'
+import { type AssetPresignedUploadDto, AssetPresignedUploadSchema } from '#dtos'
 import {
     type AssetDto,
-    type AssetPresignedUploadDto,
-    AssetPresignedUploadSchema,
     type CreateAssetDto,
     type ClaimAssetDto,
     AssetsService

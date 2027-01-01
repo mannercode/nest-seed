@@ -2,6 +2,8 @@
 
 브라우저는 웹 페이지와 같은 출처로 요청을 보낸다. Next.js는 `/api` 요청을 API로, `/storage` 요청을 설정한 S3 엔드포인트로 전달한다.
 
+브라우저는 `Temporal`을 지원해야 한다. `getJson`과 `postJson`에 [공개 응답 스키마](../../README.md#프로젝트-구조)를 넘기면 생년월일은 `Temporal.PlainDate`로, 업로드 만료 시각은 `Temporal.Instant`로 복원한다.
+
 `/api`는 본문이 1 MiB를 넘으면 413을 반환한다. API의 `HTTP_REQUEST_PAYLOAD_LIMIT`를 늘려도 이 제한은 그대로다.
 
 ## 인증 쿠키와 토큰 갱신

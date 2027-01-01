@@ -2,7 +2,8 @@ import { HttpStatus, Logger } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import { Collection } from 'mongodb'
 import { AppConfigService, REDIS_CONNECTION_NAME } from '#config'
-import { type UserDto, UsersService, UserSchema } from '#core'
+import { UsersService } from '#core'
+import { type UserDto, UserSchema } from '#dtos'
 import {
     buildCreateUserDto,
     createUser,

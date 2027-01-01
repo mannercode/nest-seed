@@ -15,7 +15,7 @@ const apiDependencyOptions = {
     ignore: [
         '^\\.',
         `^(?:node:)?(?:${nodeBuiltinModules.join('|')})(?:/.*)?$`,
-        `^#(?:${[...layers, 'config'].join('|')})$`
+        `^#(?:${[...layers, 'config', 'dtos'].join('|')})$`
     ]
 }
 const integrationImports = [
@@ -87,6 +87,7 @@ export default defineConfig({
         'boundaries/files': [{ category: 'app', pattern: ['src/*.ts', 'src/modules/**/*.ts'] }],
         'boundaries/elements': [
             { type: 'config', pattern: 'src/config' },
+            { type: 'dtos', pattern: 'src/dtos' },
             { type: 'gateway', pattern: 'src/services/gateway' },
             { type: 'view', pattern: 'src/services/view/*/*', capture: ['client', 'domain'] },
             ...domainLayers.map((layer) => ({
@@ -164,7 +165,10 @@ export default defineConfig({
                                 from: { element: { type: layers.flatMap(layerTypes) } },
                                 allow: {
                                     to: {
-                                        element: { type: 'config', fileInternalPath: 'index.ts' }
+                                        element: {
+                                            type: ['config', 'dtos'],
+                                            fileInternalPath: 'index.ts'
+                                        }
                                     }
                                 }
                             },

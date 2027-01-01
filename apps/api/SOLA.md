@@ -44,11 +44,13 @@ S3 쓰기와 메시지 발행은 [트랜잭션 콜백](../../libs/README.md#저�
 
 ## 도메인 모듈을 연결하는 방법
 
-한 도메인의 서비스, Repository, 모델, DTO를 한 모듈에 둔다. 각 모듈은 자신의 컬렉션만 직접 읽고 쓴다. 다른 모듈의 데이터가 필요하면 그 모듈의 공개 서비스를 호출한다.
+한 도메인의 서비스, Repository, 모델, 내부 DTO를 한 모듈에 둔다. 각 모듈은 자신의 컬렉션만 직접 읽고 쓴다. 다른 모듈의 데이터가 필요하면 그 모듈의 공개 서비스를 호출한다.
 
 파일 소유권과 업로드 상태는 Infrastructure가 관리한다. S3 요청 서명과 SDK 호출은 [`@mannercode/nest-common`](../../libs/README.md)이 맡는다.
 
 ### 공개 진입점과 의존성 주입
+
+웹과 공유하는 응답 DTO는 `#dtos`에서 가져온다. 스키마에서 DTO 타입을 추론하고 [날짜를 복원할 필드](../../libs/README.md#json과-dto-복원)를 지정한다. 웹은 `api/dtos`로 같은 스키마를 사용한다.
 
 Application, Core, Infrastructure의 모듈은 `src/services/<계층>/<도메인>`에 둔다. View는 클라이언트별로 나눠 `src/services/view/web/home`처럼 구성한다.
 

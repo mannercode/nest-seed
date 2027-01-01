@@ -300,9 +300,6 @@ importers:
       '@aws-sdk/s3-request-presigner':
         specifier: 3.1196.0
         version: 3.1196.0
-      '@mannercode/contracts':
-        specifier: workspace:*
-        version: link:../libs/contracts
       '@mannercode/nest-common':
         specifier: workspace:*
         version: link:../../libs/nest/common
@@ -431,15 +428,6 @@ importers:
         specifier: 3.0.0
         version: 3.0.0
 
-  apps/libs/contracts:
-    devDependencies:
-      '@mannercode/tools':
-        specifier: workspace:*
-        version: link:../../../tools
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
-
   apps/libs/telemetry:
     dependencies:
       '@opentelemetry/api':
@@ -469,12 +457,12 @@ importers:
 
   apps/web:
     dependencies:
-      '@mannercode/contracts':
-        specifier: workspace:*
-        version: link:../libs/contracts
       '@mannercode/utils':
         specifier: workspace:*
         version: link:../../libs/utils
+      api:
+        specifier: workspace:*
+        version: link:../api
       next:
         specifier: 16.5.3
         version: 16.5.3(@babel/core@7.29.20(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@playwright/test@1.66.0)(@types/node@26.6.12)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

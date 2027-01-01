@@ -7,7 +7,7 @@ if (process.env.WEB_COVERAGE === '1') {
     nextConfig.turbopack = {
         rules: {
             '*.{ts,tsx}': {
-                condition: { all: [{ not: 'foreign' }, { path: /(^|\/)src\// }] },
+                condition: { all: [{ not: 'foreign' }, { path: /(^|\/)apps\/web\/src\// }] },
                 loaders: ['./tests/instrumentation/loader.cjs']
             }
         }

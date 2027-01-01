@@ -1,4 +1,4 @@
-import { REGISTRATION_PHOTO } from '@mannercode/contracts'
+import { REGISTRATION_PHOTO } from '#dtos'
 import { z } from 'zod'
 import { CreateUserSchema } from '#core'
 import { CreateAssetSchema } from '#infrastructure'

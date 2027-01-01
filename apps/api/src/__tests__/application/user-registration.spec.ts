@@ -9,9 +9,9 @@ import { SchedulerRegistry } from '@nestjs/schedule'
 import { ClientSession } from 'mongodb'
 import { UserRegistrationService } from '#application'
 import { REDIS_CONNECTION_NAME } from '#config'
-import { type CreateUserDto, UserSchema } from '#core'
+import type { CreateUserDto } from '#core'
+import { HomeViewSchema, UserSchema } from '#dtos'
 import { AssetsService } from '#infrastructure'
-import { WebHomeViewSchema } from '#view'
 import {
     buildCreateUserDto,
     advancePastUploadDeadline,
@@ -139,7 +139,7 @@ describe('UserRegistrationService', () => {
             const { body } = await fix.httpClient
                 .get('/views/web/home')
                 .headers(headers)
-                .ok({ schema: WebHomeViewSchema })
+                .ok({ schema: HomeViewSchema })
             const photoUrl = ensure(body.photoUrl)
             expect(await downloadStatus(photoUrl)).toBe(200)
             return photoUrl

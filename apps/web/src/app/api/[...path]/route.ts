@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { isErrored } from 'node:stream'
 import { ReadableStream } from 'node:stream/web'
-import type { AuthTokens } from '@mannercode/contracts'
+import { type AuthTokensDto, AuthTokensSchema } from 'api/dtos'
 import { type NextRequest, NextResponse } from 'next/server.js'
 import { isOriginAllowed, resolveForwardedClientIp } from '@/lib/bff-proxy'
 
@@ -22,7 +22,7 @@ const COOKIE_OPTIONS = {
 
 type RouteContext = { params: Promise<{ path: string[] }> }
 type RefreshResult =
-    | { kind: 'success'; tokens: AuthTokens }
+    | { kind: 'success'; tokens: AuthTokensDto }
     | { kind: 'invalid' }
     | { kind: 'conflict'; error: { code: string; message: string } }
     | { kind: 'unavailable' }
@@ -255,15 +255,13 @@ async function performRefresh(authPath: string, refreshToken: string): Promise<R
     }
 }
 
-async function parseTokens(response: Response): Promise<AuthTokens | null> {
-    const value = (await response.json().catch(() => null)) as Partial<AuthTokens> | null
-    if (!value || typeof value.accessToken !== 'string' || typeof value.refreshToken !== 'string') {
-        return null
-    }
+async function parseTokens(response: Response): Promise<AuthTokensDto | null> {
+    const result = AuthTokensSchema.safeParse(await response.json().catch(() => null))
+    if (!result.success) return null
     try {
-        tokenExpiresAtSec(value.accessToken)
-        tokenExpiresAtSec(value.refreshToken)
-        return { accessToken: value.accessToken, refreshToken: value.refreshToken }
+        tokenExpiresAtSec(result.data.accessToken)
+        tokenExpiresAtSec(result.data.refreshToken)
+        return result.data
     } catch {
         return null
     }
@@ -289,7 +287,7 @@ function jsonResponse(body: unknown, status: number): NextResponse {
     return NextResponse.json(body, { headers: PRIVATE_RESPONSE_HEADERS, status })
 }
 
-function setAuthCookies(response: NextResponse, tokens: AuthTokens): void {
+function setAuthCookies(response: NextResponse, tokens: AuthTokensDto): void {
     response.cookies.set(ACCESS_COOKIE, tokens.accessToken, {
         ...COOKIE_OPTIONS,
         expires: new Date(tokenExpiresAtSec(tokens.accessToken) * 1000)

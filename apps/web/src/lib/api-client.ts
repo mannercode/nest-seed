@@ -29,12 +29,26 @@ async function request(method: string, path: string, body?: unknown): Promise<Re
     return response
 }
 
-export async function getJson<T>(path: string): Promise<T> {
-    return (await request('GET', path)).json()
+type ResponseSchema<T> = {
+    safeParse(value: unknown): { success: true; data: T } | { success: false }
 }
 
-export async function postJson<T>(path: string, body: unknown): Promise<T> {
-    return (await request('POST', path, body)).json()
+async function readJson<T>(response: Response, schema: ResponseSchema<T>): Promise<T> {
+    const result = schema.safeParse(await response.json())
+    if (!result.success) throw new Error('서버 응답 형식이 올바르지 않습니다.')
+    return result.data
+}
+
+export async function getJson<T>(path: string, schema: ResponseSchema<T>): Promise<T> {
+    return readJson(await request('GET', path), schema)
+}
+
+export async function postJson<T>(
+    path: string,
+    body: unknown,
+    schema: ResponseSchema<T>
+): Promise<T> {
+    return readJson(await request('POST', path, body), schema)
 }
 
 export async function postNoContent(path: string, body: unknown): Promise<void> {

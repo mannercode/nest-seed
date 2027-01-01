@@ -11,7 +11,6 @@ COPY package.json ./
 RUN npm install -g "$(node -p 'require("./package.json").packageManager')"
 COPY pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/api/package.json apps/api/
-COPY apps/libs/contracts/package.json apps/libs/contracts/
 COPY libs/nest/common/package.json libs/nest/common/
 COPY libs/nest/testing/package.json libs/nest/testing/
 COPY libs/utils/package.json libs/utils/
@@ -25,7 +24,6 @@ COPY apps/libs/telemetry/telemetry.mjs apps/libs/telemetry/
 RUN --mount=type=cache,id=nest-seed-pnpm,target=$pnpm_config_store_dir,sharing=locked \
     HUSKY=0 pnpm --filter @mannercode/telemetry --fail-if-no-match deploy --prod --legacy /telemetry
 
-COPY apps/libs/contracts/ apps/libs/contracts/
 COPY libs/nest/common/ libs/nest/common/
 COPY libs/utils/ libs/utils/
 COPY apps/api/nest-cli.json apps/api/rspack.config.cjs apps/api/tsconfig*.json apps/api/

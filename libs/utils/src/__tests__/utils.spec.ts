@@ -9,6 +9,8 @@ import {
     minBy,
     omit,
     orderBy,
+    parseIsoDate,
+    parseUtcInstant,
     pick,
     pickBy,
     sleep,
@@ -16,6 +18,32 @@ import {
     sumBy,
     uniq
 } from '#utils'
+
+describe('parseIsoDate', () => {
+    it('네 자리를 넘는 연도도 같은 달력 날짜로 복원한다', () => {
+        expect(parseIsoDate('+010000-01-02').equals({ year: 10000, month: 1, day: 2 })).toBe(true)
+    })
+
+    it('시각이 포함된 날짜이면 SyntaxError를 던진다', () => {
+        expect(() => parseIsoDate('2024-02-29T00:00:00')).toThrow(SyntaxError)
+    })
+
+    it('달력에 없는 날짜이면 RangeError를 던진다', () => {
+        expect(() => parseIsoDate('2023-02-29')).toThrow(RangeError)
+    })
+})
+
+describe('parseUtcInstant', () => {
+    it('UTC 시각에서 밀리초 미만을 버린다', () => {
+        expect(parseUtcInstant('1970-01-01T00:00:00.123999999Z').epochNanoseconds).toBe(
+            123_000_000n
+        )
+    })
+
+    it('UTC를 나타내는 Z 대신 오프셋이 있으면 SyntaxError를 던진다', () => {
+        expect(() => parseUtcInstant('1970-01-01T00:00:00+09:00')).toThrow(SyntaxError)
+    })
+})
 
 describe('sleep', () => {
     beforeEach(() => {

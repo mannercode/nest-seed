@@ -1,4 +1,4 @@
-import { PASSWORD_LENGTH } from '@mannercode/contracts'
+import { PASSWORD_LENGTH } from 'api/dtos'
 
 export const passwordInput = {
     pattern: `[\\s\\S]{${PASSWORD_LENGTH.min},${PASSWORD_LENGTH.max}}`,

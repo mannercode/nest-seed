@@ -14,12 +14,8 @@ import { sleep } from '@mannercode/utils'
 import { HttpStatus, Logger } from '@nestjs/common'
 import { Collection } from 'mongodb'
 import { AppConfigService } from '#config'
-import {
-    type AssetDto,
-    type AssetPresignedUploadDto,
-    AssetsService,
-    CreateAssetSchema
-} from '#infrastructure'
+import type { AssetPresignedUploadDto } from '#dtos'
+import { type AssetDto, AssetsService, CreateAssetSchema } from '#infrastructure'
 import {
     advancePastUploadDeadline,
     buildCreateAssetDto,

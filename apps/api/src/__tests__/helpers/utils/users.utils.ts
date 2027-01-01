@@ -1,7 +1,7 @@
-import type { JwtAuthTokens } from '@mannercode/nest-common'
 import { nullPlainDate } from '@mannercode/nest-testing'
 import type { AppTestContext } from '#test-helpers'
-import { type CreateUserDto, type UserCredentialsDto, UserSchema } from '#core'
+import type { CreateUserDto, UserCredentialsDto } from '#core'
+import { AuthTokensSchema, UserSchema } from '#dtos'
 
 export function buildCreateUserDto(overrides: Partial<CreateUserDto> = {}): CreateUserDto {
     return {
@@ -32,7 +32,7 @@ export async function loginUser(ctx: AppTestContext, credentials: UserCredential
     const { body: tokens } = await ctx.httpClient
         .post('/users/login')
         .body(credentials)
-        .ok<JwtAuthTokens>()
+        .ok({ schema: AuthTokensSchema })
     const { body: user } = await ctx.httpClient
         .get('/users/me')
         .headers({ Authorization: 'Bearer ' + tokens.accessToken })

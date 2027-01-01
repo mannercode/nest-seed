@@ -13,9 +13,9 @@ import { getByPath } from '@mannercode/utils'
 import { metrics } from '@opentelemetry/api'
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common'
 import { AppConfigService } from '#config'
+import type { AssetPresignedUploadDto } from '#dtos'
 import { AssetsRepository } from './assets.repository.js'
 import {
-    AssetPresignedUploadDto,
     CreateAssetDto,
     ClaimAssetSchema,
     type ClaimAssetDto,

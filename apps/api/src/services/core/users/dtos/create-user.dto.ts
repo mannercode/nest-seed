@@ -1,4 +1,4 @@
-import { PASSWORD_LENGTH } from '@mannercode/contracts'
+import { PASSWORD_LENGTH } from '#dtos'
 import { PlainDateFromInputSchema } from '@mannercode/nest-common'
 import { z } from 'zod'
 

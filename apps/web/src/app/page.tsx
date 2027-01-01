@@ -1,6 +1,6 @@
 'use client'
 
-import type { HomeView } from '@mannercode/contracts'
+import { type HomeViewDto, HomeViewSchema } from 'api/dtos'
 import { errorMessageOr } from '@mannercode/utils'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -9,7 +9,7 @@ import { ApiError, getJson, postNoContent } from '@/lib/api-client'
 import { storageProxyPath } from '@/lib/photos'
 
 export default function HomePage() {
-    const [home, setHome] = useState<HomeView | null>(null)
+    const [home, setHome] = useState<HomeViewDto | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
     const [loggingOut, setLoggingOut] = useState(false)
@@ -18,7 +18,7 @@ export default function HomePage() {
         let cancelled = false
         async function load() {
             try {
-                const result = await getJson<HomeView>('/views/web/home')
+                const result = await getJson('/views/web/home', HomeViewSchema)
                 if (!cancelled) setHome(result)
             } catch (err) {
                 if (!cancelled && !(err instanceof ApiError && err.status === 401))
@@ -85,7 +85,7 @@ export default function HomePage() {
                     <dt>이메일</dt>
                     <dd>{user.email}</dd>
                     <dt>생년월일</dt>
-                    <dd>{user.birthDate}</dd>
+                    <dd>{user.birthDate.toString()}</dd>
                 </dl>
                 <button
                     type="button"

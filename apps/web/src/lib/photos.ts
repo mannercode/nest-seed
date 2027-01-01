@@ -1,4 +1,4 @@
-import type { PhotoUpload } from '@mannercode/contracts'
+import { AssetPresignedUploadSchema } from 'api/dtos'
 import { postJson } from './api-client'
 
 export function storageProxyPath(url: string): string {
@@ -8,12 +8,16 @@ export function storageProxyPath(url: string): string {
 export async function uploadRegistrationPhoto(file: File): Promise<string> {
     const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
     const hash = btoa(String.fromCharCode(...new Uint8Array(digest)))
-    const upload = await postJson<PhotoUpload>('/users/photo-upload', {
-        originalName: file.name,
-        mimeType: file.type,
-        size: file.size,
-        checksum: { algorithm: 'sha256', base64: hash }
-    })
+    const upload = await postJson(
+        '/users/photo-upload',
+        {
+            originalName: file.name,
+            mimeType: file.type,
+            size: file.size,
+            checksum: { algorithm: 'sha256', base64: hash }
+        },
+        AssetPresignedUploadSchema
+    )
     const body = new FormData()
     for (const [key, value] of Object.entries(upload.fields)) body.append(key, value)
     body.append('file', file)

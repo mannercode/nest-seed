@@ -1,7 +1,6 @@
 import { Checksum } from '@mannercode/nest-common'
 import { readFile } from 'node:fs/promises'
-import { UserSchema } from '#core'
-import { WebHomeViewSchema } from '#view'
+import { HomeViewSchema, UserSchema } from '#dtos'
 import {
     buildCreateUserDto,
     createAppTestContext,
@@ -32,6 +31,20 @@ async function registerWithPhoto(fix: AppTestContext, email: string, photo: Buff
     return { accessToken, photo, user }
 }
 
+it('홈 응답의 생년월일이 달력에 없는 날짜이면 해당 필드의 검증에 실패한다', () => {
+    const result = HomeViewSchema.safeParse({
+        user: {
+            id: 'user',
+            name: '사용자',
+            email: 'user@example.com',
+            birthDate: '2023-02-29',
+            photoAssetId: null
+        },
+        photoUrl: null
+    })
+    expect(result.error?.issues).toMatchObject([{ path: ['user', 'birthDate'] }])
+})
+
 describe('GET /views/web/home', () => {
     let fix: AppTestContext
     beforeEach(async () => {
@@ -56,7 +69,7 @@ describe('GET /views/web/home', () => {
                 .get('/views/web/home')
                 .headers({ Authorization: 'Bearer ' + session.accessToken })
                 .query({ userId: otherUserId })
-                .ok({ schema: WebHomeViewSchema, expected: { user: session.user, photoUrl: null } })
+                .ok({ schema: HomeViewSchema, expected: { user: session.user, photoUrl: null } })
         })
     })
     describe('두 사용자가 서로 다른 사진을 첨부해 가입했으면', () => {
@@ -83,7 +96,7 @@ describe('GET /views/web/home', () => {
                     .get('/views/web/home')
                     .headers({ Authorization: 'Bearer ' + session.accessToken })
                     .query({ userId: other.user.id })
-                    .ok({ schema: WebHomeViewSchema })
+                    .ok({ schema: HomeViewSchema })
                 expect(body.user).toEqual(session.user)
                 const response = await fetch(body.photoUrl!)
                 expect(response.status).toBe(200)

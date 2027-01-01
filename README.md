@@ -66,7 +66,7 @@ Compose는 다음 파일을 읽어 Dev Container에 전달한다. Dev Container 
 
 ## 프로젝트 구조
 
-API와 웹은 `apps/libs/contracts`(`@mannercode/contracts`)에서 응답 타입과 입력 제약을 공유한다. 브라우저에서도 쓰므로 이 패키지는 NestJS나 Node.js에 의존하지 않는다.
+웹은 `api/dtos`에서 API의 공개 응답 스키마와 타입, 입력 제약을 가져온다. [공개 DTO](apps/api/SOLA.md#공개-진입점과-의존성-주입)는 브라우저에서도 실행하므로 NestJS와 Node.js에 의존하지 않는다.
 
 `libs/` 패키지는 다른 프로젝트에서도 쓸 수 있도록 `apps/`에 의존하지 않는다.
 

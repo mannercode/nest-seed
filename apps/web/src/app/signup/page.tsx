@@ -1,6 +1,6 @@
 'use client'
 
-import { REGISTRATION_PHOTO } from '@mannercode/contracts'
+import { REGISTRATION_PHOTO, UserSchema } from 'api/dtos'
 import { errorMessageOr } from '@mannercode/utils'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -25,7 +25,7 @@ export default function SignupPage() {
         setBusy(true)
         try {
             const photoAssetId = photo ? await uploadRegistrationPhoto(photo) : undefined
-            await postJson('/users', { name, email, password, birthDate, photoAssetId })
+            await postJson('/users', { name, email, password, birthDate, photoAssetId }, UserSchema)
             router.push('/login')
         } catch (err) {
             setError(errorMessageOr(err, '회원가입 실패'))

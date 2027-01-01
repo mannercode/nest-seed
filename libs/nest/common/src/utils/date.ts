@@ -1,3 +1,4 @@
+import { parseIsoDate, parseUtcInstant } from '@mannercode/utils'
 import { InternalServerErrorException } from '@nestjs/common'
 
 export type DateAddOptions = {
@@ -9,8 +10,14 @@ export type DateAddOptions = {
     seconds?: number
 }
 
-const ISO_UTC_INSTANT = /^(?:[+-]\d{6}|\d{4})-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/
-const ISO_PLAIN_DATE = /^(?:[+-]\d{6}|\d{4})-\d{2}-\d{2}$/
+function parseIso<T>(value: string, parse: (value: string) => T): T {
+    try {
+        return parse(value)
+    } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error
+        throw new InternalServerErrorException('Internal server error', { cause: error.message })
+    }
+}
 
 export class DateUtil {
     static add({
@@ -54,12 +61,7 @@ export class DateUtil {
     }
 
     static fromISOString(value: string): Temporal.Instant {
-        if (!ISO_UTC_INSTANT.test(value)) {
-            throw new InternalServerErrorException('Internal server error', {
-                cause: 'Expected an ISO 8601 UTC instant.'
-            })
-        }
-        return this.toMillisecondPrecision(Temporal.Instant.from(value))
+        return parseIso(value, parseUtcInstant)
     }
 
     static instantFromInput(value: Date | string | Temporal.Instant): Temporal.Instant {
@@ -174,12 +176,7 @@ export class DateUtil {
             return value.calendarId === 'iso8601' ? value : value.withCalendar('iso8601')
         }
         if (value instanceof Date) return this.toPlainDate(value)
-        if (!ISO_PLAIN_DATE.test(value)) {
-            throw new InternalServerErrorException('Internal server error', {
-                cause: 'Expected an ISO calendar date.'
-            })
-        }
-        return Temporal.PlainDate.from(value)
+        return parseIso(value, parseIsoDate)
     }
 
     static toYMD(date: Temporal.PlainDate | Temporal.PlainDateTime): string {

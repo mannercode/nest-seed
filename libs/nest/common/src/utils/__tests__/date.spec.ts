@@ -207,7 +207,7 @@ describe('DateUtil', () => {
             })
 
             function expectInvalidInstant(input: string) {
-                expect(() => DateUtil.instantFromInput(input)).toThrow()
+                expect(() => DateUtil.instantFromInput(input)).toThrow(InternalServerErrorException)
             }
 
             it('UTC가 아닌 시각 문자열을 입력하면 예외를 던진다', () => {
@@ -219,6 +219,10 @@ describe('DateUtil', () => {
             })
         })
         describe('plainDateFromInput', () => {
+            it('형식은 맞지만 존재하지 않는 날짜이면 RangeError를 던진다', () => {
+                expect(() => DateUtil.plainDateFromInput('2023-02-29')).toThrow(RangeError)
+            })
+
             describe('입력이 ISO 달력의 PlainDate 객체이면', () => {
                 let date: Temporal.PlainDate
                 beforeEach(() => {
@@ -243,7 +247,9 @@ describe('DateUtil', () => {
                         value = input
                     })
                     it('예외를 던진다', () => {
-                        expect(() => DateUtil.plainDateFromInput(value)).toThrow()
+                        expect(() => DateUtil.plainDateFromInput(value)).toThrow(
+                            InternalServerErrorException
+                        )
                     })
                 }
             )

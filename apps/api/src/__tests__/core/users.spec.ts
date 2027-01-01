@@ -3,7 +3,8 @@ import { HttpTestClient, nullObjectId, plainDate } from '@mannercode/nest-testin
 import { omit } from '@mannercode/utils'
 import { Collection, MongoClient } from 'mongodb'
 import { randomUUID } from 'node:crypto'
-import { type UserDto, UsersService, UserSchema } from '#core'
+import { UsersService } from '#core'
+import { type UserDto, UserSchema } from '#dtos'
 import {
     buildCreateUserDto,
     createAndLoginUser,

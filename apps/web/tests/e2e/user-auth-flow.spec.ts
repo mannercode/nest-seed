@@ -218,6 +218,23 @@ test('홈 조회가 취소되면 조회 실패 안내와 로그인 링크를 표
     await expectHomeError(page, '내 정보를 불러올 수 없습니다.')
 })
 
+function homeResponse(name: string, birthDate: string) {
+    return {
+        user: { id: 'user', name, email: 'user@example.com', birthDate, photoAssetId: null },
+        photoUrl: null
+    }
+}
+
+test('홈 응답의 생년월일이 유효하지 않으면 사용자 정보를 숨기고 오류를 표시한다', async ({
+    page
+}) => {
+    await page.route('/api/views/web/home', (route) =>
+        route.fulfill({ json: homeResponse('테스트 사용자', '2023-02-29') })
+    )
+    await expectHomeError(page, '서버 응답 형식이 올바르지 않습니다.')
+    await expect(page.getByText('테스트 사용자')).toHaveCount(0)
+})
+
 async function expectLogoutError(page: Page, email: string, message: string) {
     await page.goto('/')
     await expect(page.getByText(email)).toBeVisible()
@@ -265,7 +282,7 @@ test('홈을 떠난 뒤 이전 조회가 성공해도 다시 연 홈에서 받�
     await expect(login).toBeVisible()
     const [late] = await Promise.all([
         page.waitForResponse(path),
-        pending.fulfill({ json: { user: { name: '이전 사용자' }, photoUrl: null } })
+        pending.fulfill({ json: homeResponse('이전 사용자', '2000-01-01') })
     ])
     expect(late.status()).toBe(200)
     await late.finished()

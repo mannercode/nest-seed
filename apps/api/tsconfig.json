@@ -13,6 +13,7 @@
             "#application": ["./src/services/application/index.ts"],
             "#config": ["./src/config/index.ts"],
             "#core": ["./src/services/core/index.ts"],
+            "#dtos": ["./src/dtos/index.ts"],
             "#gateway": ["./src/services/gateway/index.ts"],
             "#infrastructure": ["./src/services/infrastructure/index.ts"],
             "#view": ["./src/services/view/index.ts"],
