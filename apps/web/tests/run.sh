@@ -3,9 +3,11 @@ set -euo pipefail
 
 cd -- "$(dirname -- "$0")"
 
+mode=e2e
 options=()
 if [[ ${1-} == --monkey ]]; then
     shift
+    mode=monkey
     options=(-e MONKEY=1)
     if [[ $# -gt 0 && ($1 != -* || $1 =~ ^-[0-9]) ]]; then
         if [[ ! $1 =~ ^[0-9]+$ || ! ${2-} =~ ^[1-9][0-9]*$ ]]; then
@@ -39,12 +41,13 @@ trap ':' INT
 status=0
 unset WEB_COVERAGE_DIR WEB_SERVER_COVERAGE_PATH
 if printf '%s\n' "$@" | grep -Fxq -- --ui; then
+    mode=ui
     uiHost=127.0.0.1
     uiPort=$(jq -er '.portsAttributes | to_entries[] | select(.value.label == "Playwright UI").key' \
         "${WORKSPACE_ROOT:?}/.devcontainer/devcontainer.json")
     "${run[@]}" e2e-ui "$@" --ui-host="$uiHost" --ui-port="$uiPort" | print_ui_urls || status=$?
 else
-    if [[ ${#options[@]} == 0 ]] && ! printf '%s\n' "$@" | grep -Exq -- '--list|--help|-h'; then
+    if [[ $mode == e2e ]] && ! printf '%s\n' "$@" | grep -Exq -- '--list|--help|-h'; then
         mkdir -p _output
         WEB_COVERAGE_DIR=$(mktemp -d _output/coverage-XXXXXXXX)
         # 실패한 실행에서 남은 서버의 카운터가 다음 실행에 섞이지 않게 한다.
@@ -60,7 +63,7 @@ else
         rm -r "$WEB_COVERAGE_DIR"
     fi
 fi
-if [[ $status == 130 && (-n ${uiPort-} || ${#options[@]} -gt 0) ]]; then
+if [[ $status == 130 && $mode != e2e ]]; then
     docker compose ps -aq --status running e2e e2e-ui | xargs -r docker wait >/dev/null
 elif [[ $status != 0 ]]; then
     exit "$status"

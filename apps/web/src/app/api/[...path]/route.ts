@@ -21,11 +21,11 @@ const COOKIE_OPTIONS = {
 }
 
 type RouteContext = { params: Promise<{ path: string[] }> }
-type RefreshResult = {
-    status: number
-    tokens: AuthTokens | null
-    conflict?: { code: string; message: string }
-}
+type RefreshResult =
+    | { kind: 'success'; tokens: AuthTokens }
+    | { kind: 'invalid' }
+    | { kind: 'conflict'; error: { code: string; message: string } }
+    | { kind: 'unavailable' }
 
 const refreshFlights = new Map<string, Promise<RefreshResult>>()
 
@@ -89,7 +89,8 @@ async function proxy(request: NextRequest, context: RouteContext): Promise<NextR
         return jsonResponse({ message: 'Upstream service unavailable' }, 502)
     }
 
-    if (isLogin && upstream.ok) {
+    if (isLogin) {
+        if (!upstream.ok) return copyResponse(upstream)
         const tokens = await parseTokens(upstream)
         if (!tokens) {
             return jsonResponse({ message: 'Invalid authentication response' }, 502)
@@ -99,36 +100,31 @@ async function proxy(request: NextRequest, context: RouteContext): Promise<NextR
         return response
     }
 
-    if (upstream.status === 401 && refreshToken && !isLogin) {
-        const refreshed = await refreshAuthTokens(authPath, refreshToken)
-        if (!refreshed.tokens && !refreshed.conflict && refreshed.status < 500) {
-            const response = await copyResponse(upstream)
-            clearAuthCookies(response)
-            return response
-        }
+    if (upstream.status !== 401 || !refreshToken) return copyResponse(upstream)
 
-        await discardResponseBody(upstream)
-        if (refreshed.tokens) {
-            const tokens = refreshed.tokens
-            let response: NextResponse
-            try {
-                const retried = await callApi(request, pathname, tokens.accessToken, body)
-                response = await copyResponse(retried)
-            } catch {
-                response = jsonResponse({ message: 'Upstream service unavailable' }, 502)
-            }
-            setAuthCookies(response, tokens)
-            return response
-        }
+    const refreshed = await refreshAuthTokens(authPath, refreshToken)
+    if (refreshed.kind === 'invalid') {
+        const response = await copyResponse(upstream)
+        clearAuthCookies(response)
+        return response
+    }
 
-        // 늦게 도착한 실패 응답이 다른 BFF 인스턴스가 발급한 새 쿠키를 지우면 안 된다.
-        if (refreshed.conflict) {
-            return jsonResponse(refreshed.conflict, refreshed.status)
-        }
+    await discardResponseBody(upstream)
+    // 늦게 도착한 실패 응답이 다른 BFF 인스턴스가 발급한 새 쿠키를 지우면 안 된다.
+    if (refreshed.kind === 'conflict') return jsonResponse(refreshed.error, 409)
+    if (refreshed.kind === 'unavailable') {
         return jsonResponse({ message: 'Authentication service unavailable' }, 502)
     }
 
-    return copyResponse(upstream)
+    let response: NextResponse
+    try {
+        const retried = await callApi(request, pathname, refreshed.tokens.accessToken, body)
+        response = await copyResponse(retried)
+    } catch {
+        response = jsonResponse({ message: 'Upstream service unavailable' }, 502)
+    }
+    setAuthCookies(response, refreshed.tokens)
+    return response
 }
 
 function isBlockedAuthEndpoint(path: string[], method: string): boolean {
@@ -223,7 +219,7 @@ async function refreshAuthTokens(authPath: string, refreshToken: string): Promis
     const flight = performRefresh(authPath, refreshToken)
     refreshFlights.set(key, flight)
     void flight.then((result) => {
-        if (result.tokens) {
+        if (result.kind === 'success') {
             // 이전 쿠키로 늦게 도착한 요청에도 새 토큰을 쓸 수 있도록 갱신 결과를 잠시 보관한다.
             setTimeout(() => refreshFlights.delete(key), REFRESH_RESULT_GRACE_MS)
         } else {
@@ -244,18 +240,18 @@ async function performRefresh(authPath: string, refreshToken: string): Promise<R
         if (response.status === 409) {
             const { code, message } = await response.json()
             if (typeof code !== 'string' || typeof message !== 'string')
-                return { status: 502, tokens: null }
-            return { status: response.status, tokens: null, conflict: { code, message } }
+                return { kind: 'unavailable' }
+            return { kind: 'conflict', error: { code, message } }
         }
         if (!response.ok) {
             await discardResponseBody(response)
-            return { status: response.status, tokens: null }
+            return response.status < 500 ? { kind: 'invalid' } : { kind: 'unavailable' }
         }
 
         const tokens = await parseTokens(response)
-        return tokens ? { status: response.status, tokens } : { status: 502, tokens: null }
+        return tokens ? { kind: 'success', tokens } : { kind: 'unavailable' }
     } catch {
-        return { status: 502, tokens: null }
+        return { kind: 'unavailable' }
     }
 }
 
