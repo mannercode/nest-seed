@@ -57,6 +57,7 @@ test('웹 요청과 내부 호출의 추적 정보를 OTLP에 연결하고 URL �
         assert.ok(traces.includes(Buffer.from(`2208${id}`, 'hex')), `parent_span_id ${id}`)
     }
     assert.ok(received['/v1/metrics'].includes('http.server.request.duration'))
+    assert.ok(received['/v1/logs'].includes('web request'))
     assert.ok(received['/v1/logs'].includes(JSON.stringify(record)))
     for (const body of Object.values(received))
         assert.equal(body.includes('private-signature'), false)

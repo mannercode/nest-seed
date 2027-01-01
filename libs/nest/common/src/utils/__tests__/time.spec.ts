@@ -37,6 +37,10 @@ describe('TimeUtil', () => {
             })
         })
 
+        it('두 시간 값 사이에 쉼표가 있으면 예외를 던진다', () => {
+            expect(() => TimeUtil.toMs('1m,500ms')).toThrow(InternalServerErrorException)
+        })
+
         describe('시간 문자열의 값이 소수이면', () => {
             let input: string
             beforeEach(() => {

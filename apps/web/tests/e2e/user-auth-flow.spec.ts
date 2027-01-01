@@ -141,16 +141,10 @@ test('서버에서 렌더링한 문서는 한국어로 설정되고 본문에 �
     await expect(page.getByRole('main')).toHaveText('내 정보')
 })
 
-for (const { path, action, endpoint, status, nextPath } of [
-    {
-        path: '/signup',
-        action: '회원가입',
-        endpoint: '/api/users',
-        status: 201,
-        nextPath: '/login'
-    },
-    { path: '/login', action: '로그인', endpoint: '/api/users/login', status: 204, nextPath: '/' }
-] as const) {
+for (const { path, action } of [
+    { path: '/signup', action: '회원가입' },
+    { path: '/login', action: '로그인' }
+]) {
     test(`${action} 화면은 14자와 129자 비밀번호를 그대로 두고 유효하지 않은 값으로 판정한다`, async ({
         page
     }) => {
@@ -163,25 +157,43 @@ for (const { path, action, endpoint, status, nextPath } of [
             expect(await input.evaluate((element) => element.matches(':invalid'))).toBe(true)
         }
     })
-
-    test(`${action} 요청이 취소되면 오류를 표시하고 다시 제출하면 다음 화면으로 이동한다`, async ({
-        page,
-        request
-    }) => {
-        const email = path === '/login' ? await signupByHttp(request) : userEmail()
-        await cancelNextRequest(page, endpoint)
-        await page.goto(path)
-        if (path === '/signup') await page.getByLabel('이름').fill('Seed Tester')
-        await fillCredentials(page, email, PASSWORD)
-        const submit = page.getByRole('button', { name: action })
-        await submit.click()
-        await expect(page.getByRole('main').getByRole('alert')).toHaveText(action + ' 실패')
-
-        const [response] = await Promise.all([page.waitForResponse(endpoint), submit.click()])
-        expect(response.status()).toBe(status)
-        await expect(page).toHaveURL(nextPath)
-    })
 }
+
+async function resubmitAfterCancellation(page: Page, action: string, endpoint: string) {
+    const submit = page.getByRole('button', { name: action })
+    await submit.click()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(action + ' 실패')
+
+    const [response] = await Promise.all([page.waitForResponse(endpoint), submit.click()])
+    return response.status()
+}
+
+test('회원가입 요청이 취소되면 오류를 표시하고 다시 제출하면 로그인 화면으로 이동한다', async ({
+    page
+}) => {
+    const endpoint = '/api/users'
+    await cancelNextRequest(page, endpoint)
+    await page.goto('/signup')
+    await page.getByLabel('이름').fill('Seed Tester')
+    await fillCredentials(page, userEmail(), PASSWORD)
+
+    expect(await resubmitAfterCancellation(page, '회원가입', endpoint)).toBe(201)
+    await expect(page).toHaveURL('/login')
+})
+
+test('로그인 요청이 취소되면 오류를 표시하고 다시 제출하면 홈으로 이동한다', async ({
+    page,
+    request
+}) => {
+    const email = await signupByHttp(request)
+    const endpoint = '/api/users/login'
+    await cancelNextRequest(page, endpoint)
+    await page.goto('/login')
+    await fillCredentials(page, email, PASSWORD)
+
+    expect(await resubmitAfterCancellation(page, '로그인', endpoint)).toBe(204)
+    await expect(page).toHaveURL('/')
+})
 
 async function respondUnavailable(page: Page, path: string, message: string) {
     await page.route(path, (route) =>
@@ -309,20 +321,24 @@ test('사진 없이 가입하고 앞뒤 공백을 포함한 128자 비밀번호�
     await expect(page.getByText('등록한 사진이 없습니다.')).toBeVisible()
 })
 
-for (const { condition, status, body } of [
-    { condition: '빈 HTTP 200', status: 200, body: '' },
-    { condition: 'HTML 본문이 있는 HTTP 503', status: 503, body: '<h1>Unavailable</h1>' }
+for (const { condition, response } of [
+    { condition: '빈 HTTP 200', response: { status: 200, contentType: 'text/html', body: '' } },
+    {
+        condition: 'HTML 본문이 있는 HTTP 503',
+        response: { status: 503, contentType: 'text/html', body: '<h1>Unavailable</h1>' }
+    },
+    { condition: '오류 코드와 메시지가 빠진 HTTP 502', response: { status: 502, json: {} } }
 ]) {
     test(`로그인 API가 ${condition}을 반환하면 로그인 화면에 HTTP 상태를 표시한다`, async ({
         page
     }) => {
-        await page.route('**/api/users/login', (route) =>
-            route.fulfill({ status, contentType: 'text/html', body })
-        )
+        await page.route('**/api/users/login', (route) => route.fulfill(response))
         await page.goto('/login')
         await fillCredentials(page, 'login@example.com', PASSWORD)
         await page.getByRole('button', { name: '로그인' }).click()
-        await expect(page.getByRole('main').getByRole('alert')).toContainText(String(status))
+        await expect(page.getByRole('main').getByRole('alert')).toContainText(
+            String(response.status)
+        )
         await expect(page).toHaveURL('/login')
     })
 }

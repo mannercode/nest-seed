@@ -60,6 +60,13 @@ class ServiceTraceExporter extends OTLPTraceExporter {
     }
 }
 
+function routeForPath(path) {
+    if (path.startsWith('/api/')) return '/api/*'
+    if (path === '/storage') return '/storage'
+    return 'other'
+}
+
+const isWeb = service === 'web'
 const sdk = new NodeSDK({
     autoDetectResources: false,
     resource: resourceFromAttributes({
@@ -74,7 +81,7 @@ const sdk = new NodeSDK({
             ignoreIncomingRequestHook: (req) => /^\/health(?:\/|$)/.test(req.url),
             responseHook(_span, res) {
                 if (!res.req || !res.setHeader) return
-                if (service === 'web' && version) res.setHeader('X-Nest-Release', version)
+                if (isWeb && version) res.setHeader('X-Nest-Release', version)
                 const req = res.req
                 const metadata = getRPCMetadata(context.active())
                 const path = req.url.split('?')[0]
@@ -82,17 +89,12 @@ const sdk = new NodeSDK({
                 if (stream) connections.add(1)
                 res.once('close', () => {
                     if (stream) connections.add(-1)
-                    const route =
-                        req.route?.path ??
-                        (path.startsWith('/api/')
-                            ? '/api/*'
-                            : path === '/storage'
-                              ? '/storage'
-                              : 'other')
+                    const route = req.route?.path ?? routeForPath(path)
                     if (metadata) metadata.route = route
-                    if (path === '/storage' && req.method === 'POST' && res.statusCode >= 400)
+                    if (path === '/storage' && req.method === 'POST' && res.statusCode >= 400) {
                         uploadFailures.add(1)
-                    if (service === 'web')
+                    }
+                    if (isWeb) {
                         logger.emit({
                             severityText: res.statusCode >= 500 ? 'error' : 'info',
                             body: 'web request',
@@ -101,6 +103,7 @@ const sdk = new NodeSDK({
                                 'http.response.status_code': res.statusCode
                             }
                         })
+                    }
                 })
             }
         }),

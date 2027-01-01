@@ -1,4 +1,5 @@
 import { ByteUtil } from '#common/utils'
+import { InternalServerErrorException } from '@nestjs/common'
 
 describe('ByteUtil', () => {
     describe('fromString', () => {
@@ -67,6 +68,10 @@ describe('ByteUtil', () => {
         })
 
         describe('잘못된 입력', () => {
+            it('여러 크기를 공백 없이 이어 쓰면 예외를 던진다', () => {
+                expect(() => ByteUtil.fromString('1KB512B')).toThrow(InternalServerErrorException)
+            })
+
             describe('입력이 알 수 없는 단어이면', () => {
                 let input: string
                 beforeEach(() => {

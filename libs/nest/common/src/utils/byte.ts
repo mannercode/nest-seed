@@ -1,44 +1,27 @@
 import { InternalServerErrorException } from '@nestjs/common'
 import { ensure } from './validator.js'
 
+const largerUnits = { TB: 1024 ** 4, GB: 1024 ** 3, MB: 1024 ** 2, KB: 1024 }
+const bytesPerUnit: Record<string, number> = { ...largerUnits, B: 1 }
+const sizeToken = /^(-?\d+(?:\.\d+)?(?:E[+-]?\d+)?)(B|KB|MB|GB|TB)$/
+
 export class ByteUtil {
     /**
      * `10MB`, `2GB`, `-500KB` 같은 크기 표현식을 바이트 수로 변환한다.
-     * 여러 단위는 공백으로 구분할 수 있고, 형식이 맞지 않으면 예외를 던진다.
+     * 여러 단위는 공백으로 구분한다. 형식이 맞지 않으면 예외를 던진다.
      */
     static fromString(sizeExpression: string): number {
-        const validFormatRegex =
-            /^(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(B|KB|MB|GB|TB)(\s+(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(B|KB|MB|GB|TB))*$/i
-
-        if (!validFormatRegex.test(sizeExpression)) {
-            throw new InternalServerErrorException('Internal server error', {
-                cause: `Invalid size format(${sizeExpression})`
-            })
-        }
-
-        const normalized = sizeExpression.toUpperCase()
-        const sizeTokenRegex = /(-?\d+(?:\.\d+)?(?:E[+-]?\d+)?)(B|KB|MB|GB|TB)/g
-
         let totalBytes = 0
-        for (const [, amount, unit] of normalized.matchAll(sizeTokenRegex)) {
-            let unitValue: number
-            switch (ensure(unit)) {
-                case 'TB':
-                    unitValue = 1024 ** 4
-                    break
-                case 'GB':
-                    unitValue = 1024 ** 3
-                    break
-                case 'MB':
-                    unitValue = 1024 ** 2
-                    break
-                case 'KB':
-                    unitValue = 1024
-                    break
-                default:
-                    unitValue = 1
+        for (const part of sizeExpression.toUpperCase().split(/\s+/)) {
+            const match = sizeToken.exec(part)
+            if (!match) {
+                throw new InternalServerErrorException('Internal server error', {
+                    cause: `Invalid size format(${sizeExpression})`
+                })
             }
-            totalBytes += Number(amount) * unitValue
+            const [, amount, unit] = match
+            const unitBytes = bytesPerUnit[ensure(unit)]
+            totalBytes += Number(amount) * ensure(unitBytes)
         }
 
         return totalBytes
@@ -56,16 +39,9 @@ export class ByteUtil {
         const sign = bytes < 0 ? '-' : ''
         bytes = Math.abs(bytes)
 
-        const unitTable: [string, number][] = [
-            ['TB', 1024 ** 4],
-            ['GB', 1024 ** 3],
-            ['MB', 1024 ** 2],
-            ['KB', 1024]
-        ]
-
         const parts: string[] = []
 
-        for (const [unit, unitValue] of unitTable) {
+        for (const [unit, unitValue] of Object.entries(largerUnits)) {
             if (bytes >= unitValue) {
                 const unitAmount = Math.floor(bytes / unitValue)
                 bytes %= unitValue
