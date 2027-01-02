@@ -4,22 +4,18 @@ import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createServer } from 'node:http2'
 import { hostname } from 'node:os'
-import { join } from 'node:path'
 import test from 'node:test'
 import { promisify } from 'node:util'
 import * as restate from '@restatedev/restate-sdk'
 import { connect } from '@restatedev/restate-sdk-clients'
 
-const execFileAsync = promisify(execFile)
-const devcontainerDir = join(requiredEnvironment('WORKSPACE_ROOT'), '.devcontainer')
-const compose = ['compose', '-p', requiredEnvironment('WORKSPACE_NAME')]
-const ADMIN_URL = requiredEnvironment('RESTATE_ADMIN_URL').replace(/\/+$/, '')
-const INGRESS_URL = requiredEnvironment('RESTATE_INGRESS_URL')
+const run = promisify(execFile)
+const docker = (...args) => run('docker', args)
 
 test(
     'Restate 서버를 강제 종료하고 재시작하면 완료한 step의 결과를 재사용하고 중단된 step만 다시 실행한다',
     { timeout: 120_000 },
-    async () => {
+    async (t) => {
         const completedStepEntered = Promise.withResolvers()
         const interruptedStepEntered = Promise.withResolvers()
         const resumedStepEntered = Promise.withResolvers()
@@ -59,8 +55,8 @@ test(
         await using cleanup = new AsyncDisposableStack()
         const endpoint = await createEndpoint(definition)
         cleanup.defer(() => endpoint.close())
-        const deploymentUrl = await registerEndpoint(definition.name, endpoint.uri)
-        cleanup.defer(() => unregisterEndpoint(deploymentUrl))
+        const server = await startRestate(t, cleanup, runId)
+        await registerEndpoint(server.adminUrl, endpoint.uri)
 
         const ingress = connect({
             retry: {
@@ -69,7 +65,7 @@ test(
                 maxDuration: 60_000,
                 maxInterval: 3_000
             },
-            url: INGRESS_URL
+            url: server.ingressUrl
         })
         const client = ingress.workflowClient(definition, `recovery-${runId}`)
         const submission = await client.workflowSubmit()
@@ -81,14 +77,8 @@ test(
             'interruptible step did not start'
         )
 
-        await execFileAsync('docker', [...compose, 'kill', '-s', 'SIGKILL', 'restate'], {
-            cwd: devcontainerDir
-        })
-        await execFileAsync(
-            'docker',
-            [...compose, 'start', '--wait', '--wait-timeout', '60', 'restate'],
-            { cwd: devcontainerDir }
-        )
+        await docker('kill', '-s', 'SIGKILL', server.id)
+        await docker('start', server.id)
 
         await withTimeout(
             resumedStepEntered.promise,
@@ -106,6 +96,45 @@ test(
         assert.equal(interruptedStepCalls, 2, 'only the interrupted durable step must retry')
     }
 )
+
+async function startRestate(t, cleanup, runId) {
+    const name = `restate-${runId}`
+    const { stdout } = await docker(
+        'create',
+        '--name',
+        name,
+        '--network',
+        requiredEnvironment('WORKSPACE_NAME'),
+        '--volume',
+        '/restate-data',
+        '--memory',
+        '2g',
+        '--env',
+        'RESTATE_ROCKSDB_TOTAL_MEMORY_SIZE=1 GiB',
+        '--env',
+        'RESTATE_ADMIN__QUERY_ENGINE__MEMORY_SIZE=256 MiB',
+        '--env',
+        'RESTATE_BIFROST__RECORD_CACHE_MEMORY_SIZE=128 MiB',
+        requiredEnvironment('RESTATE_IMAGE')
+    )
+    const id = stdout.trim()
+    cleanup.defer(() => docker('rm', '--force', '--volumes', id))
+    await docker('start', id)
+
+    const adminUrl = `http://${name}:9070`
+    const ingressUrl = `http://${name}:8080`
+    await t.waitFor(
+        async () => {
+            for (const url of [`${adminUrl}/health`, `${ingressUrl}/restate/health`]) {
+                const response = await fetch(url, { signal: AbortSignal.timeout(3_000) })
+                await response.body?.cancel()
+                assert.ok(response.ok, `${url} returned ${response.status}`)
+            }
+        },
+        { timeout: 60_000 }
+    )
+    return { id, adminUrl, ingressUrl }
+}
 
 async function createEndpoint(definition) {
     const sessions = new Set()
@@ -136,30 +165,15 @@ async function createEndpoint(definition) {
     }
 }
 
-async function registerEndpoint(serviceName, uri) {
-    const deploymentsUrl = `${ADMIN_URL}/deployments`
-    const response = await fetch(deploymentsUrl, {
+async function registerEndpoint(adminUrl, uri) {
+    const response = await fetch(`${adminUrl}/deployments`, {
         body: JSON.stringify({ force: false, uri, use_http_11: false }),
         headers: { 'content-type': 'application/json' },
         method: 'POST',
         signal: AbortSignal.timeout(10_000)
     })
     if (!response.ok) throw new Error(`Restate registration failed: ${await response.text()}`)
-
-    const deployment = await response.json()
-    if (typeof deployment.id !== 'string') {
-        throw new Error(`Restate registration for ${serviceName} returned no deployment ID.`)
-    }
-    return new URL(`${deploymentsUrl}/${encodeURIComponent(deployment.id)}`)
-}
-
-async function unregisterEndpoint(deploymentUrl) {
-    deploymentUrl.searchParams.set('force', 'true')
-    const response = await fetch(deploymentUrl, {
-        method: 'DELETE',
-        signal: AbortSignal.timeout(10_000)
-    })
-    if (!response.ok) throw new Error(`Restate cleanup failed: ${await response.text()}`)
+    await response.body?.cancel()
 }
 
 async function rejectsWhenAborted(signal) {
