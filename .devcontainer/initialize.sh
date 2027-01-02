@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
-shopt -s extglob
 
-cd -- "$(dirname -- "$0")/.."
+cd -- "$(dirname -- "$0")"
+cd ..
 
 socketPath="${XDG_RUNTIME_DIR:?}/docker.sock"
 dockerHost=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
@@ -15,7 +15,9 @@ fi
 workspaceFolderName=${PWD##*/}
 projectName=${workspaceFolderName,,}
 projectName=${projectName//[^a-z0-9_-]/}
-projectName=${projectName##+([-_])}
+while [[ $projectName == [-_]* ]]; do
+    projectName=${projectName:1}
+done
 if [[ -z $projectName ]]; then
     echo "폴더명 '$workspaceFolderName'에 영문자나 숫자가 없어 Compose 프로젝트명을 만들 수 없습니다." >&2
     exit 1
