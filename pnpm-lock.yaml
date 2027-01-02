@@ -280,8 +280,8 @@ importers:
         specifier: 7.8.2
         version: 7.8.2
       testcontainers:
-        specifier: 12.2.3
-        version: 12.2.3(bare-buffer@3.7.3)(supports-color@8.1.1)
+        specifier: 12.2.4
+        version: 12.2.4(bare-buffer@3.7.3)(supports-color@8.1.1)
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -616,8 +616,8 @@ importers:
         specifier: 0.2.2
         version: 0.2.2
       testcontainers:
-        specifier: 12.2.3
-        version: 12.2.3(bare-buffer@3.7.3)(supports-color@8.1.1)
+        specifier: 12.2.4
+        version: 12.2.4(bare-buffer@3.7.3)(supports-color@8.1.1)
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
@@ -5630,8 +5630,8 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  testcontainers@12.2.3:
-    resolution: {integrity: sha512-Ajh9tYyO7NAV8b56YawJp5O8xW9YQ34oPyhe1z5IkR4XbWalwDB6MzjGyDNsGnk2cywDOp4VTES0WLjCZ1RA9w==}
+  testcontainers@12.2.4:
+    resolution: {integrity: sha512-rBurXxYGoE/WGaUKy1oPG3g2pmbQ2ompWxmJN/gOJV1enXi8m24mFoI1N+1PEqqYPx2vZgiCcteaiM7oxTvvKQ==}
     engines: {node: '>= 22.22'}
 
   testcontainers@12.2.4:
@@ -8174,7 +8174,7 @@ snapshots:
   '@testcontainers/mongodb@12.2.3(bare-buffer@3.7.3)(supports-color@8.1.1)':
     dependencies:
       compare-versions: 6.1.1
-      testcontainers: 12.2.3(bare-buffer@3.7.3)(supports-color@8.1.1)
+      testcontainers: 12.2.4(bare-buffer@3.7.3)(supports-color@8.1.1)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -11089,7 +11089,7 @@ snapshots:
       commander: 2.20.3
       source-map-support: 0.5.21
 
-  testcontainers@12.2.3(bare-buffer@3.7.3)(supports-color@8.1.1):
+  testcontainers@12.2.4(bare-buffer@3.7.3)(supports-color@8.1.1):
     dependencies:
       '@balena/dockerignore': 1.0.2
       '@types/dockerode': 4.0.2
