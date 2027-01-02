@@ -36,7 +36,7 @@
         "@nestjs/platform-express": "12.8.0",
         "@nestjs/testing": "12.8.0",
         "@testcontainers/mongodb": "12.2.3",
-        "@testcontainers/nats": "12.2.3",
+        "@testcontainers/nats": "12.2.4",
         "@types/express": "5.0.6",
         "@types/node": "26.6.12",
         "@vitest/coverage-v8": "5.1.2",

@@ -229,8 +229,8 @@ importers:
         specifier: 12.2.3
         version: 12.2.3(bare-buffer@3.7.3)(supports-color@8.1.1)
       '@testcontainers/nats':
-        specifier: 12.2.3
-        version: 12.2.3(bare-buffer@3.7.3)(supports-color@8.1.1)
+        specifier: 12.2.4
+        version: 12.2.4(bare-buffer@3.7.3)(supports-color@8.1.1)
       '@types/express':
         specifier: 5.0.6
         version: 5.0.6
@@ -598,8 +598,8 @@ importers:
         specifier: 12.2.3
         version: 12.2.3(bare-buffer@3.7.3)(supports-color@8.1.1)
       '@testcontainers/nats':
-        specifier: 12.2.3
-        version: 12.2.3(bare-buffer@3.7.3)(supports-color@8.1.1)
+        specifier: 12.2.4
+        version: 12.2.4(bare-buffer@3.7.3)(supports-color@8.1.1)
       argon2:
         specifier: 0.45.3
         version: 0.45.3
@@ -2778,8 +2778,8 @@ packages:
   '@testcontainers/mongodb@12.2.3':
     resolution: {integrity: sha512-lJP5+K8VGw0nhBBZPPz2K9qhzVBmZYWzKcA0ffysJH/yrwYwbi5uaEtgYFWLX30LhfRf8al1M9SqRUhBinosgQ==}
 
-  '@testcontainers/nats@12.2.3':
-    resolution: {integrity: sha512-4ORlpNwhdKrxscqepJKUWKSxGxW7uXKOEt3I/KqHEKctZ8T+z8Hwu+Bo2qvphsO+SEvrPqlD8f/S4dOlc8nCpg==}
+  '@testcontainers/nats@12.2.4':
+    resolution: {integrity: sha512-YXufeAmBdxgUbzPDmJh3E/4doLvS0WZoXf8OR5HVlzUM15kiQBWPQ2ouul9Y7X1p3Gdjb61tdlA4AjadAFat7Q==}
 
   '@tokenizer/inflate@0.6.1':
     resolution: {integrity: sha512-EuqSyHdOXN61cc5/rsW6uUn1TJZJGZr56jlkUbsLwVJ6uHgvwQyFkYfOCf+zzPFAYjftPk1WeJnEhpLVvzbm1A==}
@@ -5641,6 +5641,10 @@ packages:
     resolution: {integrity: sha512-Ajh9tYyO7NAV8b56YawJp5O8xW9YQ34oPyhe1z5IkR4XbWalwDB6MzjGyDNsGnk2cywDOp4VTES0WLjCZ1RA9w==}
     engines: {node: '>= 22.22'}
 
+  testcontainers@12.2.4:
+    resolution: {integrity: sha512-rBurXxYGoE/WGaUKy1oPG3g2pmbQ2ompWxmJN/gOJV1enXi8m24mFoI1N+1PEqqYPx2vZgiCcteaiM7oxTvvKQ==}
+    engines: {node: '>= 22.22'}
+
   text-decoder@1.2.7:
     resolution: {integrity: sha512-vlLytXkeP4xvEq2otHeJfSQIRyWxo/oZGEbXrtEEF9Hnmrdly59sUbzZ/QgyWuLYHctCHxFF4tRQZNQ9k60ExQ==}
 
@@ -8193,9 +8197,9 @@ snapshots:
       - react-native-b4a
       - supports-color
 
-  '@testcontainers/nats@12.2.3(bare-buffer@3.7.3)(supports-color@8.1.1)':
+  '@testcontainers/nats@12.2.4(bare-buffer@3.7.3)(supports-color@8.1.1)':
     dependencies:
-      testcontainers: 12.2.3(bare-buffer@3.7.3)(supports-color@8.1.1)
+      testcontainers: 12.2.4(bare-buffer@3.7.3)(supports-color@8.1.1)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -11102,6 +11106,29 @@ snapshots:
       source-map-support: 0.5.21
 
   testcontainers@12.2.3(bare-buffer@3.7.3)(supports-color@8.1.1):
+    dependencies:
+      '@balena/dockerignore': 1.0.2
+      '@types/dockerode': 4.0.2
+      async-lock: 1.5.0
+      byline: 5.0.0
+      debug: 4.4.3(supports-color@8.1.1)
+      docker-compose: 1.5.0
+      dockerode: 5.0.1(supports-color@8.1.1)
+      get-port: 5.1.1
+      proper-lockfile: 4.1.2
+      properties-reader: 3.0.1(supports-color@8.1.1)
+      ssh2: 1.17.0
+      tar-fs: 3.1.4(bare-buffer@3.7.3)
+      tar-stream: 3.3.0(bare-buffer@3.7.3)
+      tmp: 0.2.7
+      undici: 8.14.1
+    transitivePeerDependencies:
+      - bare-abort-controller
+      - bare-buffer
+      - react-native-b4a
+      - supports-color
+
+  testcontainers@12.2.4(bare-buffer@3.7.3)(supports-color@8.1.1):
     dependencies:
       '@balena/dockerignore': 1.0.2
       '@types/dockerode': 4.0.2
