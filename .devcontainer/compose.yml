@@ -19,8 +19,8 @@ services:
         env_file:
             - .env
             - ./infra/.env.infra
-            - ../apps/api/.env.api
-            - ../apps/web/.env.web
+            - ${WORKSPACE_ROOT:?}/apps/api/.env.api
+            - ${WORKSPACE_ROOT:?}/apps/web/.env.web
         environment:
             WORKSPACE_NAME: ${COMPOSE_PROJECT_NAME:?}
         depends_on:
