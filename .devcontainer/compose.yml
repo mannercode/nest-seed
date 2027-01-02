@@ -14,6 +14,7 @@ services:
             context: ..
             dockerfile: .devcontainer/Dockerfile
         container_name: ${COMPOSE_PROJECT_NAME:?}
+        working_dir: ${WORKSPACE_ROOT:?}
         env_file:
             - ./infra/.env.infra
             - ${WORKSPACE_ROOT:?}/apps/api/.env.api
@@ -22,7 +23,7 @@ services:
             WORKSPACE_ROOT: ${WORKSPACE_ROOT:?}
             WORKSPACE_NAME: ${COMPOSE_PROJECT_NAME:?}
         pre_stop:
-            - command: ['bash', '${WORKSPACE_ROOT:?}/.devcontainer/infra.sh', 'stop']
+            - command: ['bash', '.devcontainer/infra.sh', 'stop']
 
 networks:
     default:
