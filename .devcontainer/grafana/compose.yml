@@ -1,6 +1,6 @@
 services:
     grafana:
-        image: grafana/grafana:13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64
+        image: grafana/grafana:13.4.1@sha256:5733544633c2af3000acf7cb689848aaa9a87f8562d15e3f27b3f0f1341263a7
         deploy: { resources: { limits: { memory: 1g } } }
         environment:
             GF_ANALYTICS_REPORTING_ENABLED: 'false'
