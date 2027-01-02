@@ -1,6 +1,6 @@
 services:
     prometheus:
-        image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+        image: ${PROMETHEUS_IMAGE}
         deploy: { resources: { limits: { memory: 512m } } }
         configs:
             - source: prometheus_config

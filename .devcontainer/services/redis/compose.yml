@@ -1,5 +1,5 @@
 x-redis-base: &redis-base
-    image: $REDIS_IMAGE
+    image: ${REDIS_IMAGE}
     deploy: { resources: { limits: { memory: 256m } } }
     healthcheck:
         test: 'redis-cli -p "$$REDIS_PORT" ping | grep -qx PONG'
@@ -43,7 +43,7 @@ services:
             REDIS_PORT: ${REDIS_PORT3:?}
 
     redis-setup:
-        image: $REDIS_IMAGE
+        image: ${REDIS_IMAGE}
         depends_on:
             {
                 redis1: { condition: service_healthy },

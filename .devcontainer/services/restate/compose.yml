@@ -1,6 +1,6 @@
 services:
     restate:
-        image: docker.restate.dev/restatedev/restate:1.8.2@sha256:3877c26b8f9db2f294100dc0a251bb88c746401d706418490c48524bc250104d
+        image: ${RESTATE_IMAGE}
         environment:
             RESTATE_NODE_NAME: restate-1
             RESTATE_ROCKSDB_TOTAL_MEMORY_SIZE: 1 GiB

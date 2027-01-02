@@ -1,6 +1,6 @@
 services:
     nats:
-        image: $NATS_IMAGE
+        image: ${NATS_IMAGE}
         deploy: { resources: { limits: { memory: 6g } } }
         command: >
             --name nats

@@ -23,6 +23,10 @@ services:
             - ./services/nats/.env
             - ./services/restate/.env
             - ./services/collector/.env
+            - ./services/prometheus/.env
+            - ./services/loki/.env
+            - ./services/tempo/.env
+            - ./services/grafana/.env
             - ${WORKSPACE_ROOT:?}/apps/api/.env.api
             - ${WORKSPACE_ROOT:?}/apps/web/.env.web
         environment:
