@@ -15,6 +15,4 @@ mkdir -p "$HOME/.codex/$workspaceName" "$HOME/.codex/skills" "$HOME/.config/gh"
 {
     echo "WORKSPACE_ROOT=$PWD"
     echo "WORKSPACE_NAME=$workspaceName"
-    # Ryuk에 마운트할 소켓 경로는 Docker 호스트 기준이다.
-    echo "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=$socketPath"
 } >.devcontainer/.env

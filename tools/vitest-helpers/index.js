@@ -18,21 +18,45 @@ async function runDocker(...args) {
     return stdout.trim()
 }
 
-/** 루트리스 Docker에서 Testcontainers가 접속할 호스트를 지정하지 않았을 때만 IP를 조회한다. */
+/** Dev Container에서 Testcontainers의 소켓 경로와 루트리스 Docker의 호스트 IP 중 지정하지 않은 값만 설정한다. */
 async function configureTestcontainersHost() {
     const containerName = process.env.WORKSPACE_NAME
-    if (!containerName || process.env.TESTCONTAINERS_HOST_OVERRIDE !== undefined) return
+    if (!containerName) return
 
+    const needsSocketPath = process.env.TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE === undefined
+    const needsHostIp =
+        process.env.TESTCONTAINERS_HOST_OVERRIDE === undefined && (await isRootlessDocker())
+    if (!needsSocketPath && !needsHostIp) return
+
+    const [container] = JSON.parse(await runDocker('container', 'inspect', containerName))
+    const socketPath = needsSocketPath ? getDockerSocketPath(container.Mounts) : undefined
+    const hostIp = needsHostIp ? await getDockerHostIp(container.Image) : undefined
+
+    if (socketPath) process.env.TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE = socketPath
+    if (hostIp) process.env.TESTCONTAINERS_HOST_OVERRIDE = hostIp
+}
+
+async function isRootlessDocker() {
     const securityOptions = await runDocker('info', '--format', '{{json .SecurityOptions}}')
-    if (!JSON.parse(securityOptions)?.includes('name=rootless')) return
+    return JSON.parse(securityOptions)?.includes('name=rootless') === true
+}
 
+function getDockerSocketPath(mounts) {
+    // Ryuk은 Dev Container에 마운트된 소켓을 Docker 호스트 경로로 다시 마운트한다.
+    const socket = mounts.find(
+        (mount) => mount.Type === 'bind' && mount.Destination === '/var/run/docker-host.sock'
+    )
+    if (!socket?.Source) throw new Error('Dev Container의 Docker 소켓 마운트를 찾을 수 없습니다.')
+    return socket.Source
+}
+
+async function getDockerHostIp(imageId) {
     // 공개 포트에 브리지 게이트웨이로 접속할 수 없어 호스트에서 문서용 주소까지의 경로만 조회한다.
-    const imageId = await runDocker('container', 'inspect', '-f', '{{.Image}}', containerName)
     const ipCommand = ['run', '--rm', '--pull=never', '--network=host', '--entrypoint=ip', imageId]
     const routes = await runDocker(...ipCommand, '-4', '-j', 'route', 'get', '192.0.2.1')
     const hostIp = JSON.parse(routes)[0]?.prefsrc
     if (!isIPv4(hostIp)) throw new Error('Docker 호스트의 IPv4 주소를 찾을 수 없습니다.')
-    process.env.TESTCONTAINERS_HOST_OVERRIDE = hostIp
+    return hostIp
 }
 
 async function waitForCleanup(operations) {
