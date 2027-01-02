@@ -17,10 +17,7 @@ projectName=${projectName//[^a-z0-9_-]/}
 while [[ $projectName == [-_]* ]]; do
     projectName=${projectName:1}
 done
-if [[ -z $projectName ]]; then
-    echo "폴더명 '$workspaceFolderName'에 영문자나 숫자가 없어 Compose 프로젝트명을 만들 수 없습니다." >&2
-    exit 1
-fi
+
 if [[ $projectName != "$workspaceFolderName" ]]; then
     echo "[경고] Compose 프로젝트명을 정규화했습니다. '$workspaceFolderName' → '$projectName'" >&2
 fi
