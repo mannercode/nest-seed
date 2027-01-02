@@ -92,12 +92,6 @@ if ((${#specs[@]} == 0)); then
     echo '실행할 .spec 파일이 없습니다.' >&2
     exit 1
 fi
-for specPath in "${specs[@]}"; do
-    if [[ ! -f "$specPath" ]]; then
-        echo "실행할 수 없는 예제 파일: $specPath" >&2
-        exit 1
-    fi
-done
 
 # shellcheck source-path=SCRIPTDIR
 source ./common.fixture

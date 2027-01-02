@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process'
+import { randomInt } from 'node:crypto'
 import { test } from 'node:test'
 import { promisify } from 'node:util'
-import { readPositiveInt, request, secureRandomHex, secureRandomIndex } from '../race-common.js'
+import { readPositiveInt, request, secureRandomHex } from '../race-common.js'
 
 const KILL_AT_MS = readPositiveInt('CHAOS_KILL_AT_MS', 30_000)
 const RESTART_AFTER_MS = readPositiveInt('CHAOS_RESTART_AFTER_MS', 30_000)
@@ -109,7 +110,7 @@ test('복제본 하나를 재시작하는 동안에도 가입할 수 있다. 복
             `failover requires at least 2 replicas: configured ${expectedReplicas}, running ${replicas.length}`
         )
     }
-    const target = replicas[secureRandomIndex(replicas.length)]
+    const target = replicas[randomInt(replicas.length)]
     console.log(`[chaos] target=${target.slice(0, 12)} alive=${replicas.length}`)
 
     const state = { stop: false, byPhase: {} }
@@ -156,14 +157,13 @@ test('복제본 하나를 재시작하는 동안에도 가입할 수 있다. 복
     const phases = ['warmup', 'after-kill', 'after-restart', 'recovered']
     for (const p of phases) console.log(`[chaos] ${summarize(p, state.byPhase[p])}`)
 
-    if (!Object.keys(state.byPhase['after-kill']?.replicas ?? {}).length) {
+    if (!Object.keys(state.byPhase['after-kill'].replicas).length) {
         throw new Error('No replica completed a signup started during the outage')
     }
     const allByStatus = {}
     const allReplicas = new Set()
     for (const p of phases) {
         const b = state.byPhase[p]
-        if (!b) continue
         for (const [s, c] of Object.entries(b.byStatus)) allByStatus[s] = (allByStatus[s] || 0) + c
         for (const r of Object.keys(b.replicas)) allReplicas.add(r)
     }
@@ -175,7 +175,7 @@ test('복제본 하나를 재시작하는 동안에도 가입할 수 있다. 복
         throw new Error(`unexpected signup responses: ${JSON.stringify(unexpected)}`)
     }
     const errs = Object.entries(allByStatus)
-        .filter(([s]) => s === 'err' || (typeof s === 'string' && /^5\d\d$/.test(s)))
+        .filter(([s]) => s === 'err' || /^5\d\d$/.test(s))
         .reduce((a, [, c]) => a + c, 0)
     const rate = errs / total
     console.log(`[chaos] total=${total} 5xx-or-err=${errs} (${(rate * 100).toFixed(3)}%)`)
@@ -185,7 +185,7 @@ test('복제본 하나를 재시작하는 동안에도 가입할 수 있다. 복
             `error rate ${(rate * 100).toFixed(3)}% exceeds 1% — nginx failover may not be working`
         )
     }
-    const recoveredReplicas = Object.keys(state.byPhase.recovered?.replicas || {}).length
+    const recoveredReplicas = Object.keys(state.byPhase.recovered.replicas).length
     if (recoveredReplicas !== expectedReplicas) {
         throw new Error(
             `post-recovery: only ${recoveredReplicas} replicas served — restarted replica did not rejoin`

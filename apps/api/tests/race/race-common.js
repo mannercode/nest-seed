@@ -1,4 +1,4 @@
-import { randomBytes, randomInt } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import http from 'node:http'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -51,13 +51,6 @@ function responseDiagnostic({ replicaId, status, body }) {
 
 function secureRandomHex(byteLength = 16) {
     return randomBytes(byteLength).toString('hex')
-}
-
-function secureRandomIndex(length) {
-    if (!Number.isSafeInteger(length) || length <= 0) {
-        throw new Error('length must be a positive safe integer')
-    }
-    return randomInt(length)
 }
 
 /**
@@ -216,6 +209,5 @@ export {
     refreshAuthTokens,
     request,
     secureRandomHex,
-    secureRandomIndex,
     waitUntil
 }

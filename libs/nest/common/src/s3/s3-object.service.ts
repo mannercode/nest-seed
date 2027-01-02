@@ -64,10 +64,7 @@ export class S3ObjectService implements OnModuleDestroy {
             const expected = normalizeContentType(contentType)
             const actual = normalizeContentType(ContentType)
 
-            if (expected && actual && expected !== actual) return false
-            if (expected && !actual) return false
-
-            return true
+            return !expected || expected === actual
         } catch (error: unknown) {
             if (getByPath(error, '$metadata.httpStatusCode') === 404) {
                 return false
