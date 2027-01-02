@@ -13,7 +13,6 @@ COPY pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/api/package.json apps/api/
 COPY libs/nest/common/package.json libs/nest/common/
 COPY libs/nest/testing/package.json libs/nest/testing/
-COPY libs/telemetry/package.json libs/telemetry/
 COPY libs/utils/package.json libs/utils/
 COPY tools/ tools/
 
@@ -21,7 +20,6 @@ RUN --mount=type=cache,id=nest-seed-pnpm,target=$pnpm_config_store_dir,sharing=l
     HUSKY=0 pnpm install --frozen-lockfile --filter 'api...' --fail-if-no-match
 
 COPY libs/nest/common/ libs/nest/common/
-COPY libs/telemetry/ libs/telemetry/
 COPY libs/utils/ libs/utils/
 COPY apps/api/nest-cli.json apps/api/rspack.config.cjs apps/api/tsconfig*.json apps/api/
 COPY apps/api/src/ apps/api/src/

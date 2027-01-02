@@ -303,9 +303,6 @@ importers:
       '@mannercode/nest-common':
         specifier: workspace:*
         version: link:../../libs/nest/common
-      '@mannercode/telemetry':
-        specifier: workspace:*
-        version: link:../../libs/telemetry
       '@mannercode/utils':
         specifier: workspace:*
         version: link:../../libs/utils
@@ -336,9 +333,27 @@ importers:
       '@opentelemetry/api':
         specifier: 1.10.0
         version: 1.10.0
+      '@opentelemetry/core':
+        specifier: 3.2.0
+        version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-trace-otlp-proto':
+        specifier: 0.303.0
+        version: 0.303.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/instrumentation-http':
+        specifier: 0.303.0
+        version: 0.303.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
       '@opentelemetry/instrumentation-mongodb':
         specifier: 0.80.0
         version: 0.80.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
+      '@opentelemetry/instrumentation-undici':
+        specifier: 0.37.0
+        version: 0.37.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
+      '@opentelemetry/resources':
+        specifier: 3.2.0
+        version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-node':
+        specifier: 0.303.0
+        version: 0.303.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
       '@restatedev/restate-sdk':
         specifier: 1.19.1
         version: 1.19.1
@@ -433,12 +448,30 @@ importers:
 
   apps/web:
     dependencies:
-      '@mannercode/telemetry':
-        specifier: workspace:*
-        version: link:../../libs/telemetry
       '@mannercode/utils':
         specifier: workspace:*
         version: link:../../libs/utils
+      '@opentelemetry/api':
+        specifier: 1.10.0
+        version: 1.10.0
+      '@opentelemetry/core':
+        specifier: 3.2.0
+        version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/exporter-trace-otlp-proto':
+        specifier: 0.303.0
+        version: 0.303.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/instrumentation-http':
+        specifier: 0.303.0
+        version: 0.303.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
+      '@opentelemetry/instrumentation-undici':
+        specifier: 0.37.0
+        version: 0.37.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
+      '@opentelemetry/resources':
+        specifier: 3.2.0
+        version: 3.2.0(@opentelemetry/api@1.10.0)
+      '@opentelemetry/sdk-node':
+        specifier: 0.303.0
+        version: 0.303.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
       api:
         specifier: workspace:*
         version: link:../api
@@ -631,30 +664,6 @@ importers:
       vitest:
         specifier: 5.1.2
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(vite@8.4.0(@types/node@26.6.12)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-
-  libs/telemetry:
-    dependencies:
-      '@opentelemetry/api':
-        specifier: 1.10.0
-        version: 1.10.0
-      '@opentelemetry/core':
-        specifier: 3.2.0
-        version: 3.2.0(@opentelemetry/api@1.10.0)
-      '@opentelemetry/exporter-trace-otlp-proto':
-        specifier: 0.303.0
-        version: 0.303.0(@opentelemetry/api@1.10.0)
-      '@opentelemetry/instrumentation-http':
-        specifier: 0.303.0
-        version: 0.303.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
-      '@opentelemetry/instrumentation-undici':
-        specifier: 0.37.0
-        version: 0.37.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
-      '@opentelemetry/resources':
-        specifier: 3.2.0
-        version: 3.2.0(@opentelemetry/api@1.10.0)
-      '@opentelemetry/sdk-node':
-        specifier: 0.303.0
-        version: 0.303.0(@opentelemetry/api@1.10.0)(supports-color@8.1.1)
 
   libs/utils:
     devDependencies:

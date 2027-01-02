@@ -76,7 +76,7 @@ async function startServer(t, service, apiOrigin) {
 async function traceRequests(t) {
     const api = await startServer(t, 'api')
     const web = await startServer(t, 'web', api.origin)
-    const result = await fetch(web.origin + '/api/event-demo/event-stream')
+    const result = await fetch(web.origin + '/api/event-demo/event-stream?filter=private-query')
     assert.equal(result.status, 200)
     assert.equal(result.headers.get('x-nest-release'), 'build-test')
     const { record, incoming, outgoing } = await result.json()
@@ -98,6 +98,7 @@ async function traceRequests(t) {
 
     for (const data of [apiData, webData]) {
         assert.ok(data['/v1/traces'].includes(Buffer.from(record['trace.id'], 'hex')))
+        assert.equal(data['/v1/traces'].includes('private-query'), false)
         assert.ok(data['/v1/metrics'].includes('http.server.request.duration'))
         assert.ok(data['/v1/metrics'].includes('nest.process.cpu'))
         assert.ok(data['/v1/metrics'].includes('nest.process.memory'))
@@ -129,7 +130,7 @@ async function trackUploadFailure(t) {
 
 if (isMainThread) {
     test(
-        '웹과 API가 내부 요청까지 같은 추적 ID로 기록하고 각 호출을 부모 스팬에 연결한다',
+        '웹과 API가 내부 요청까지 하나의 트레이스로 연결하고 스팬에서 URL 쿼리를 제외한다',
         traceRequests
     )
     test('웹이 사진 업로드 실패를 기록하고 OTLP 전송 시 URL 쿼리를 제외한다', trackUploadFailure)

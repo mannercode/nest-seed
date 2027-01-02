@@ -9,8 +9,6 @@
 !/libs/nest/common/tsconfig.build.json
 !/libs/nest/common/src/
 !/libs/nest/testing/package.json
-!/libs/telemetry/package.json
-!/libs/telemetry/telemetry.mjs
 !/libs/utils/package.json
 !/libs/utils/tsconfig.json
 !/libs/utils/tsconfig.build.json
