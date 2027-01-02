@@ -474,6 +474,19 @@ describe('UsersService', () => {
         })
     })
 
+    describe('expireRegistrations', () => {
+        it('가입 만료 시각이 되면 계정 ID와 사진 ID만 반환한다', async () => {
+            const users = fix.module.get(UsersService)
+            const { assetId: photoAssetId, expiresAt } = await requestRegistrationPhotoUpload(fix)
+            const id = await users.beginRegistration(buildCreateUserDto(), {
+                photoAssetId,
+                expiresAt
+            })
+
+            expect(await users.expireRegistrations(expiresAt)).toStrictEqual([{ id, photoAssetId }])
+        })
+    })
+
     describe('getMany', () => {
         let user: UserDto
         beforeEach(async () => {

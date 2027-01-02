@@ -557,11 +557,34 @@ describe('UserRegistrationService', () => {
                 }
                 expect(await assets.findOwner(assetId)).toBeUndefined()
             })
-            it('탈퇴 후 S3 삭제에 실패하면 500을 반환하고 정리 작업이 남은 사진을 삭제한다', async () => {
+            it('탈퇴 요청이 겹칠 때 S3 삭제가 한 번 실패하면 두 요청 모두 500을 반환하고 정리 작업이 사진을 삭제한다', async () => {
                 const photoUrl = await getPhotoUrl(headers)
                 const storage = fix.module.get<S3ObjectService>(S3ObjectService.getInjectionToken())
                 vi.spyOn(storage, 'deleteObject').mockRejectedValueOnce(new Error('s3 down'))
-                await fix.httpClient.delete('/users/me').headers(headers).internalServerError()
+
+                // 두 요청 모두 계정이 비활성화되기 전에 사진 ID를 읽도록 한다.
+                const users = fix.module.get(UsersService)
+                const getMany = users.getMany.bind(users)
+                const accountRead = Promise.withResolvers<void>()
+                const resume = Promise.withResolvers<void>()
+                vi.spyOn(users, 'getMany').mockImplementationOnce(async (ids) => {
+                    const accounts = await getMany(ids)
+                    accountRead.resolve()
+                    await resume.promise
+                    return accounts
+                })
+
+                const withdraw = () =>
+                    fix.httpClient.delete('/users/me').headers(headers).internalServerError()
+                const first = withdraw()
+                try {
+                    await Promise.race([accountRead.promise, first])
+                    await withdraw()
+                } finally {
+                    resume.resolve()
+                    await first
+                }
+
                 await fix.httpClient.get('/users/me').headers(headers).notFound()
                 expect(await downloadStatus(photoUrl)).toBe(200)
 
