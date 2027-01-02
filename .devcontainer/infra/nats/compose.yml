@@ -1,6 +1,5 @@
 services:
     nats:
-        extends: { file: ./compose.common.yml, service: common-options }
         image: $NATS_IMAGE
         deploy: { resources: { limits: { memory: 6g } } }
         command: >
@@ -13,6 +12,9 @@ services:
         # JetStream 활성화 여부만 확인하고 스트림 복구 상태는 검사하지 않는다.
         healthcheck:
             test: 'wget -qO- "http://localhost:8222/healthz?js-enabled-only=true" || exit 1'
+            timeout: 3s
+            start_period: 10s
+            start_interval: 2s
 
 volumes:
     nats_data: {}

@@ -1,0 +1,29 @@
+services:
+    grafana:
+        image: grafana/grafana:13.3.3@sha256:0446304a3080a17bd1a795e37471547791d04ca3a72f40279013202e04a61e64
+        deploy: { resources: { limits: { memory: 1g } } }
+        environment:
+            GF_ANALYTICS_REPORTING_ENABLED: 'false'
+            GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+            GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+            GF_PLUGINS_PREINSTALL_DISABLED: 'true'
+        configs:
+            - source: grafana_datasources
+              target: /etc/grafana/provisioning/datasources/nest.yml
+            - source: grafana_dashboard_provider
+              target: /etc/grafana/provisioning/dashboards/nest.yml
+            - source: grafana_dashboard
+              target: /etc/grafana/dashboards/overview.json
+        volumes:
+            - grafana_data:/var/lib/grafana
+
+configs:
+    grafana_datasources:
+        file: ./datasources.yml
+    grafana_dashboard_provider:
+        file: ./dashboards.yml
+    grafana_dashboard:
+        file: ./dashboards/overview.json
+
+volumes:
+    grafana_data: {}

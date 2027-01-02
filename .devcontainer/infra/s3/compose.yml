@@ -1,6 +1,5 @@
 services:
     s3:
-        extends: { file: ./compose.common.yml, service: common-options }
         image: ${S3_IMAGE}
         deploy: { resources: { limits: { memory: 512m } } }
         # 앱과 테스트는 compose 네트워크 안에서 S3 API(7070)에 접근한다.
@@ -23,9 +22,11 @@ services:
         healthcheck:
             # VersityGW 상태 검사는 GET만 받는다.
             test: 'wget -q -O /dev/null http://localhost:7070/_/health'
+            timeout: 3s
+            start_period: 10s
+            start_interval: 2s
 
     s3-setup:
-        extends: { file: ./compose.common.yml, service: common-options }
         image: rclone/rclone:1.76.1@sha256:62dae32d3bf7a5d665b6bdb184ae8a154f94a4ef3481de0172d9f25768166134
         depends_on:
             s3:

@@ -64,10 +64,10 @@ updates:
               group-by: dependency-name
               patterns: ['*']
               update-types: ['minor', 'patch']
-    # Dependabot은 .env.infra의 *_IMAGE 변수를 해석하지 못하므로 이미지 digest는 직접 확인한다.
+    # 서비스별 .env에서 *_IMAGE로 지정한 이미지는 digest를 직접 확인한다.
     - package-ecosystem: docker-compose
       directories:
-          - '/.devcontainer/infra'
+          - '/.devcontainer/infra/*'
           - '/apps/web/tests'
           - '/apps/api'
           - '/apps/api/tests'

@@ -1,16 +1,14 @@
 include:
-    - path:
-          - ./infra/compose.mongo.yml
-          - ./infra/compose.redis.yml
-          - ./infra/compose.s3.yml
-          - ./infra/compose.nats.yml
-          - ./infra/compose.restate.yml
-          - ./infra/compose.collector.yml
-          - ./infra/compose.prometheus.yml
-          - ./infra/compose.loki.yml
-          - ./infra/compose.tempo.yml
-          - ./infra/compose.grafana.yml
-      env_file: ./infra/.env.infra
+    - ./infra/mongo/compose.yml
+    - ./infra/redis/compose.yml
+    - ./infra/s3/compose.yml
+    - ./infra/nats/compose.yml
+    - ./infra/restate/compose.yml
+    - ./infra/collector/compose.yml
+    - ./infra/prometheus/compose.yml
+    - ./infra/loki/compose.yml
+    - ./infra/tempo/compose.yml
+    - ./infra/grafana/compose.yml
 
 services:
     devcontainer:
@@ -19,7 +17,12 @@ services:
             dockerfile: .devcontainer/Dockerfile
         container_name: ${COMPOSE_PROJECT_NAME:?}
         env_file:
-            - ./infra/.env.infra
+            - ./infra/mongo/.env
+            - ./infra/redis/.env
+            - ./infra/s3/.env
+            - ./infra/nats/.env
+            - ./infra/restate/.env
+            - ./infra/collector/.env
             - ${WORKSPACE_ROOT:?}/apps/api/.env.api
             - ${WORKSPACE_ROOT:?}/apps/web/.env.web
         environment:

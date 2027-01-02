@@ -1,7 +1,6 @@
 services:
     restate:
-        extends: { file: ./compose.common.yml, service: common-options }
-        image: $RESTATE_IMAGE
+        image: docker.restate.dev/restatedev/restate:1.8.2@sha256:3877c26b8f9db2f294100dc0a251bb88c746401d706418490c48524bc250104d
         environment:
             RESTATE_NODE_NAME: restate-1
             RESTATE_ROCKSDB_TOTAL_MEMORY_SIZE: 1 GiB
@@ -16,7 +15,9 @@ services:
                     'curl -fsS http://localhost:9070/health >/dev/null && curl -fsS http://localhost:8080/restate/health >/dev/null'
                 ]
             interval: 5s
+            timeout: 3s
             start_period: 30s
+            start_interval: 2s
         deploy: { resources: { limits: { memory: 2g } } }
 
 volumes:

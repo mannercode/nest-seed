@@ -1,5 +1,4 @@
 x-mongo-base: &mongo-base
-    extends: { file: ./compose.common.yml, service: common-options }
     image: ${MONGO_IMAGE}
     stop_grace_period: 30s
     deploy: { resources: { limits: { memory: 2g } } }
@@ -14,6 +13,9 @@ x-mongo-base: &mongo-base
         test: >
             mongosh "mongodb://localhost:27017/?directConnection=true"
             --eval "db.adminCommand('ping')"
+        timeout: 3s
+        start_period: 10s
+        start_interval: 2s
 
 services:
     mongo1: *mongo-base
@@ -21,7 +23,6 @@ services:
     mongo3: *mongo-base
 
     mongo-setup:
-        extends: { file: ./compose.common.yml, service: common-options }
         image: ${MONGO_IMAGE}
         depends_on:
             {
