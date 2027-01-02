@@ -67,7 +67,7 @@ updates:
     # 서비스별 .env에서 *_IMAGE로 지정한 이미지는 digest를 직접 확인한다.
     - package-ecosystem: docker-compose
       directories:
-          - '/.devcontainer/*'
+          - '/.devcontainer/services/*'
           - '/apps/web/tests'
           - '/apps/api'
           - '/apps/api/tests'
