@@ -5,7 +5,11 @@ include:
           - ./infra/compose.s3.yml
           - ./infra/compose.nats.yml
           - ./infra/compose.restate.yml
-          - ./infra/compose.monitoring.yml
+          - ./infra/compose.collector.yml
+          - ./infra/compose.prometheus.yml
+          - ./infra/compose.loki.yml
+          - ./infra/compose.tempo.yml
+          - ./infra/compose.grafana.yml
       env_file: ./infra/.env.infra
 
 services:

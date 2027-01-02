@@ -1,0 +1,32 @@
+services:
+    prometheus:
+        extends: { file: ./compose.common.yml, service: common-options }
+        image: ${PROMETHEUS_IMAGE:?}
+        deploy: { resources: { limits: { memory: 512m } } }
+        configs:
+            - source: prometheus_config
+              target: /etc/prometheus/prometheus.yml
+        volumes:
+            - prometheus_data:/prometheus
+
+configs:
+    prometheus_config:
+        content: |
+            global:
+                scrape_interval: 15s
+            storage:
+                tsdb:
+                    retention:
+                        time: 7d
+                        size: 2GB
+            scrape_configs:
+                - job_name: collector
+                  honor_labels: true
+                  static_configs:
+                      - targets: ['collector:8889']
+                - job_name: pipeline
+                  static_configs:
+                      - targets: ['collector:8888']
+
+volumes:
+    prometheus_data: {}
