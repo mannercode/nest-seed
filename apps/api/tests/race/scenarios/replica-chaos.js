@@ -9,6 +9,7 @@ const RESTART_AFTER_MS = readPositiveInt('CHAOS_RESTART_AFTER_MS', 30_000)
 const POST_RECOVERY_MS = readPositiveInt('CHAOS_POST_RECOVERY_MS', 60_000)
 const HEALTH_TIMEOUT_MS = readPositiveInt('CHAOS_HEALTH_TIMEOUT_MS', 60_000)
 const PARALLELISM = readPositiveInt('CHAOS_PARALLELISM', 8)
+const MAX_SIGNUP_GAP_MS = 10_000
 const execFileAsync = promisify(execFile)
 
 function sleep(ms) {
@@ -42,11 +43,13 @@ async function inspectHealth(containerId) {
 
 function beginPhase(state, name) {
     const now = performance.now()
-    if (state.phase) state.byPhase[state.phase].end = now
+    const previous = state.byPhase[state.phase]
+    if (previous) previous.end = now
     state.phase = name
     state.byPhase[name] = {
         start: now,
-        lastSuccess: now,
+        // 구간이 바뀌어도 마지막 가입 성공 시각부터 잰다.
+        lastSuccess: previous?.lastSuccess ?? now,
         maxGap: 0,
         latencies: [],
         byStatus: {},
@@ -91,19 +94,22 @@ async function trafficWorker(workerId, state) {
     }
 }
 
+function getMaxSignupGapMs(bucket) {
+    return Math.max(bucket.maxGap, bucket.end - bucket.lastSuccess)
+}
+
 function summarize(label, bucket) {
     const seconds = (bucket.end - bucket.start) / 1000
-    const maxGap = Math.max(bucket.maxGap, bucket.end - bucket.lastSuccess)
     bucket.latencies.sort((a, b) => a - b)
     const p95 = bucket.latencies[Math.ceil(bucket.total * 0.95) - 1]
     const status = Object.entries(bucket.byStatus)
         .map(([s, c]) => `${s}=${c}`)
         .join(' ')
     const replicas = Object.keys(bucket.replicas).length
-    return `${label}: total=${bucket.total} replicas=${replicas} completed/s=${(bucket.total / seconds).toFixed(2)} p95_ms=${p95?.toFixed(1) ?? 'n/a'} max_signup_gap_ms=${maxGap.toFixed(1)} | ${status}`
+    return `${label}: total=${bucket.total} replicas=${replicas} completed/s=${(bucket.total / seconds).toFixed(2)} p95_ms=${p95?.toFixed(1) ?? 'n/a'} max_signup_gap_ms=${getMaxSignupGapMs(bucket).toFixed(1)} | ${status}`
 }
 
-test('복제본 하나를 재시작하는 동안에도 가입할 수 있다. 복구 후에는 모든 복제본이 응답하고 테스트 전체 오류율은 1% 이하다', async () => {
+test('복제본 하나를 재시작해도 가입 성공 간격은 10초 이내이고 전체 오류율은 1% 이하다. 복구 후에는 모든 복제본이 응답한다', async () => {
     const { expectedReplicas, replicas } = await dockerReplicas()
     if (expectedReplicas < 2 || replicas.length !== expectedReplicas) {
         throw new Error(
@@ -157,6 +163,10 @@ test('복제본 하나를 재시작하는 동안에도 가입할 수 있다. 복
     const phases = ['warmup', 'after-kill', 'after-restart', 'recovered']
     for (const p of phases) console.log(`[chaos] ${summarize(p, state.byPhase[p])}`)
 
+    const maxGapMs = Math.max(...phases.map((p) => getMaxSignupGapMs(state.byPhase[p])))
+    if (maxGapMs > MAX_SIGNUP_GAP_MS) {
+        throw new Error(`Signup gap ${maxGapMs.toFixed(1)}ms exceeded ${MAX_SIGNUP_GAP_MS}ms`)
+    }
     if (!Object.keys(state.byPhase['after-kill'].replicas).length) {
         throw new Error('No replica completed a signup started during the outage')
     }
