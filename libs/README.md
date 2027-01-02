@@ -1,6 +1,7 @@
 # 공유 라이브러리
 
 - `@mannercode/utils`는 브라우저와 서버에서 함께 쓴다. Node.js나 NestJS에 의존하는 코드는 여기에 두지 않는다.
+- `@mannercode/telemetry`는 Node.js의 HTTP 요청과 프로세스 자원 사용량을 계측한다. 경로 분류, 로그 형식, 추가 계측 대상은 각 앱에서 정한다.
 - `@mannercode/nest-common`은 외부 서비스 연결과 SDK 호출을 맡는다. 접속 설정과 쿼리, 이벤트 내용, 워크플로 단계는 앱에서 정한다.
 - `@mannercode/nest-testing`은 Nest 테스트 앱과 HTTP 클라이언트를 제공한다. 앱의 개발 의존성에 둔다.
 

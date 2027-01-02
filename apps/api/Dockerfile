@@ -13,18 +13,15 @@ COPY pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/api/package.json apps/api/
 COPY libs/nest/common/package.json libs/nest/common/
 COPY libs/nest/testing/package.json libs/nest/testing/
+COPY libs/telemetry/package.json libs/telemetry/
 COPY libs/utils/package.json libs/utils/
 COPY tools/ tools/
-COPY apps/libs/telemetry/package.json apps/libs/telemetry/
 
 RUN --mount=type=cache,id=nest-seed-pnpm,target=$pnpm_config_store_dir,sharing=locked \
-    HUSKY=0 pnpm install --frozen-lockfile --filter 'api...' --filter @mannercode/telemetry --fail-if-no-match
-
-COPY apps/libs/telemetry/telemetry.mjs apps/libs/telemetry/
-RUN --mount=type=cache,id=nest-seed-pnpm,target=$pnpm_config_store_dir,sharing=locked \
-    HUSKY=0 pnpm --filter @mannercode/telemetry --fail-if-no-match deploy --prod --legacy /telemetry
+    HUSKY=0 pnpm install --frozen-lockfile --filter 'api...' --fail-if-no-match
 
 COPY libs/nest/common/ libs/nest/common/
+COPY libs/telemetry/ libs/telemetry/
 COPY libs/utils/ libs/utils/
 COPY apps/api/nest-cli.json apps/api/rspack.config.cjs apps/api/tsconfig*.json apps/api/
 COPY apps/api/src/ apps/api/src/
@@ -45,8 +42,7 @@ COPY --from=build /workspace/deploy/api/package.json ./
 COPY --from=build /workspace/deploy/api/node_modules ./node_modules
 COPY --from=build /workspace/apps/api/_output/dist/ _output/dist/
 
-COPY --from=build /telemetry/ /telemetry/
-RUN ln -s /telemetry/telemetry.mjs telemetry.mjs
+COPY apps/api/telemetry.mjs ./
 USER node
 
 # npm start를 거치면 docker stop의 SIGTERM이 Node에 전달되지 않을 수 있다.

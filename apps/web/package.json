@@ -19,6 +19,7 @@
         "lint": "tsc --noEmit"
     },
     "dependencies": {
+        "@mannercode/telemetry": "workspace:*",
         "@mannercode/utils": "workspace:*",
         "api": "workspace:*",
         "next": "16.5.3",
@@ -27,7 +28,6 @@
         "temporal-polyfill": "1.0.9"
     },
     "devDependencies": {
-        "@mannercode/telemetry": "workspace:*",
         "@mannercode/tools": "workspace:*",
         "@playwright/test": "1.66.0",
         "@tailwindcss/postcss": "4.3.5",

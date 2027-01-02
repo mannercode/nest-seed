@@ -15,6 +15,6 @@ if (process.env.WEB_COVERAGE === '1') {
 }
 
 export default async function config(phase) {
-    if (phase === PHASE_DEVELOPMENT_SERVER) await import('@mannercode/telemetry/telemetry.mjs')
+    if (phase === PHASE_DEVELOPMENT_SERVER) await import('./telemetry.mjs')
     return nextConfig
 }

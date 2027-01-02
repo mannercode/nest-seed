@@ -16,7 +16,7 @@ VS Code의 Remote SSH로 Linux 호스트에 접속한다. [루트리스 Docker](
 - **웹** — `echo "$WEB_PORT"`로 포트 번호를 확인한다. VS Code 포트 패널에서 해당 포트를 전달한 뒤 브라우저로 연다.
 - **Grafana** — 같은 패널에서 `grafana:3000`을 전달한다. 초기 사용자 이름과 비밀번호는 모두 `admin`이다. `nest-seed` 대시보드에서 API와 웹 서버의 HTTP 응답 수와 로그를 확인한다.
 
-`pnpm dev`는 시작할 때만 공유 패키지를 빌드한다. `libs/`나 `apps/libs/`를 수정했다면 `pnpm dev`를 다시 시작한다.
+`libs/`나 각 앱의 `telemetry.mjs`를 수정했다면 `pnpm dev`를 다시 시작한다.
 
 ## 실행과 검증
 
@@ -30,6 +30,8 @@ Dev Container를 열면 [개발 인프라](.devcontainer/compose.yml)가 함께 
 
 `pnpm apps:up`으로 API와 웹을 실행한다. 두 앱이 준비되면 명령이 끝난다. Dev Container에서 `curl -ifsS "http://api:${API_PORT:?}/health"`로 API 상태를 확인한다. 두 앱을 종료하려면 `pnpm apps:down`을 실행한다.
 
+두 이미지 모두 기본 실행 시 OpenTelemetry를 시작하지 않는다. 계측하려면 `OTEL_SERVICE_NAME`과 `OTEL_EXPORTER_OTLP_ENDPOINT`를 지정하고 `NODE_OPTIONS=--import=./telemetry.mjs`로 실행한다.
+
 ### 검사
 
 Dev Container의 저장소 루트에서 `pnpm lint && pnpm test`로 CI와 같은 검사를 실행한다.
@@ -42,6 +44,7 @@ API 요청 예제, 웹 테스트, [경합 테스트와 벤치마크](apps/api/RE
 | `pnpm -C libs/utils test`        | 공용 유틸리티                                      |
 | `pnpm -C libs/nest/common test`  | NestJS 공통 라이브러리                             |
 | `pnpm -C libs/nest/testing test` | NestJS 테스트 도구                                 |
+| `pnpm test:telemetry`            | 웹과 API의 추적 연결, 로그와 메트릭 전송           |
 | `pnpm -C apps/web test`          | [브라우저와 웹 서버](apps/web/README.md#웹-테스트) |
 
 API, 웹, `nest-common`, `nest-testing`, `utils`의 전체 테스트는 구문·분기·함수·줄 커버리지가 모두 100%여야 통과한다.

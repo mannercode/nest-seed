@@ -9,17 +9,17 @@
 !/libs/nest/common/tsconfig.build.json
 !/libs/nest/common/src/
 !/libs/nest/testing/package.json
+!/libs/telemetry/package.json
+!/libs/telemetry/telemetry.mjs
 !/libs/utils/package.json
 !/libs/utils/tsconfig.json
 !/libs/utils/tsconfig.build.json
 !/libs/utils/src/
 
-!/apps/libs/telemetry/package.json
-!/apps/libs/telemetry/telemetry.mjs
-!/apps/api/scripts/data/
-
 !/apps/api/package.json
 !/apps/api/rspack.config.cjs
+!/apps/api/scripts/data/
+!/apps/api/telemetry.mjs
 !/apps/api/tsconfig.json
 !/apps/api/tsconfig.build.json
 !/apps/api/nest-cli.json
@@ -29,6 +29,7 @@
 !/apps/web/next-env.d.ts
 !/apps/web/next.config.mjs
 !/apps/web/postcss.config.mjs
+!/apps/web/telemetry.mjs
 !/apps/web/tsconfig.json
 !/apps/web/src/
 !/apps/web/tests/instrumentation/loader.cjs
