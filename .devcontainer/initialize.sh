@@ -2,8 +2,6 @@
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
 
-cd ..
-
 socketPath="${XDG_RUNTIME_DIR:?}/docker.sock"
 dockerHost=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
 # Dev Container와 그 안에서 실행한 Compose가 같은 Docker 데몬을 써야 한다.
@@ -12,7 +10,8 @@ if [[ $dockerHost != "unix://$socketPath" ]]; then
     exit 1
 fi
 
-workspaceFolderName=${PWD##*/}
+workspaceDir=${PWD%/*}
+workspaceFolderName=${workspaceDir##*/}
 projectName=${workspaceFolderName,,}
 projectName=${projectName//[^a-z0-9_-]/}
 while [[ $projectName == [-_]* ]]; do
@@ -29,10 +28,10 @@ fi
 mkdir -p "$HOME/.codex/$workspaceFolderName" "$HOME/.codex/skills" "$HOME/.config/gh"
 
 # Compose가 경로의 특수문자를 변수나 주석으로 해석하지 않도록 한다.
-escapedWorkspaceDir=${PWD//\\/\\\\}
+escapedWorkspaceDir=${workspaceDir//\\/\\\\}
 escapedWorkspaceDir=${escapedWorkspaceDir//\"/\\\"}
 escapedWorkspaceDir=${escapedWorkspaceDir//\$/\\\$}
 {
     printf 'WORKSPACE_ROOT="%s"\n' "$escapedWorkspaceDir"
     echo "COMPOSE_PROJECT_NAME=$projectName"
-} >.devcontainer/.env
+} >.env
