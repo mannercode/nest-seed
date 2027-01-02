@@ -64,7 +64,7 @@
         "@nestjs/testing": "12.8.0",
         "@restatedev/restate-sdk": "1.19.1",
         "@restatedev/restate-sdk-clients": "1.19.1",
-        "@testcontainers/mongodb": "12.2.3",
+        "@testcontainers/mongodb": "12.2.4",
         "@testcontainers/nats": "12.2.4",
         "argon2": "0.45.3",
         "ioredis": "6.2.0",

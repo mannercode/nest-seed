@@ -226,8 +226,8 @@ importers:
         specifier: 12.8.0
         version: 12.8.0(@nestjs/common@12.8.0(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.8.0)(@nestjs/platform-express@12.8.0)
       '@testcontainers/mongodb':
-        specifier: 12.2.3
-        version: 12.2.3(bare-buffer@3.7.4)(supports-color@8.1.1)
+        specifier: 12.2.4
+        version: 12.2.4(bare-buffer@3.7.4)(supports-color@8.1.1)
       '@testcontainers/nats':
         specifier: 12.2.4
         version: 12.2.4(bare-buffer@3.7.4)(supports-color@8.1.1)
@@ -595,8 +595,8 @@ importers:
         specifier: 1.19.1
         version: 1.19.1
       '@testcontainers/mongodb':
-        specifier: 12.2.3
-        version: 12.2.3(bare-buffer@3.7.4)(supports-color@8.1.1)
+        specifier: 12.2.4
+        version: 12.2.4(bare-buffer@3.7.4)(supports-color@8.1.1)
       '@testcontainers/nats':
         specifier: 12.2.4
         version: 12.2.4(bare-buffer@3.7.4)(supports-color@8.1.1)
@@ -2626,8 +2626,8 @@ packages:
   '@tailwindcss/postcss@4.3.5':
     resolution: {integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==}
 
-  '@testcontainers/mongodb@12.2.3':
-    resolution: {integrity: sha512-lJP5+K8VGw0nhBBZPPz2K9qhzVBmZYWzKcA0ffysJH/yrwYwbi5uaEtgYFWLX30LhfRf8al1M9SqRUhBinosgQ==}
+  '@testcontainers/mongodb@12.2.4':
+    resolution: {integrity: sha512-KmvJfVKexVHHpJ9d3lgTTyfIQF0Gyn/L58BC0sUYcpglFmDyNKRe+LkT9jWXkiv4tUJV92w8xdL3M/V3WHm+LA==}
 
   '@testcontainers/nats@12.2.4':
     resolution: {integrity: sha512-YXufeAmBdxgUbzPDmJh3E/4doLvS0WZoXf8OR5HVlzUM15kiQBWPQ2ouul9Y7X1p3Gdjb61tdlA4AjadAFat7Q==}
@@ -4640,10 +4640,6 @@ packages:
 
   minimatch@11.0.13:
     resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
-    engines: {node: 20 || >=22}
-
-  minimatch@11.0.33:
-    resolution: {integrity: sha512-c3tJtUdqWVMukGJK5Zuw5Ch4dWm3iUYV6+dnHEiAoXedMbXpXBJiP21ZOiUOlYQmsgvORlVZih5gVlDqGQ0ddw==}
     engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
@@ -6715,7 +6711,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(supports-color@8.1.1)
-      minimatch: 11.0.33
+      minimatch: 11.0.13
     transitivePeerDependencies:
       - supports-color
 
@@ -7918,7 +7914,7 @@ snapshots:
       postcss: 8.5.35
       tailwindcss: 4.3.5
 
-  '@testcontainers/mongodb@12.2.3(bare-buffer@3.7.4)(supports-color@8.1.1)':
+  '@testcontainers/mongodb@12.2.4(bare-buffer@3.7.4)(supports-color@8.1.1)':
     dependencies:
       compare-versions: 6.1.1
       testcontainers: 12.2.4(bare-buffer@3.7.4)(supports-color@8.1.1)
@@ -9109,7 +9105,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.33
+      minimatch: 11.0.13
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -9927,11 +9923,6 @@ snapshots:
       brace-expansion: 5.1.6
 
   minimatch@11.0.13:
-    dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.15
-      brace-expansion: 5.1.6
-
-  minimatch@11.0.33:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.15
       brace-expansion: 5.1.6
