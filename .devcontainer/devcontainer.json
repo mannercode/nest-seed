@@ -2,7 +2,6 @@
     "name": "${containerWorkspaceFolderBasename}",
     "dockerComposeFile": "compose.yml",
     "service": "devcontainer",
-    "runServices": ["devcontainer"],
     "overrideCommand": true,
     "shutdownAction": "stopCompose",
     "features": {
@@ -23,11 +22,17 @@
         "source=${localEnv:HOME}/.config/gh,target=${localEnv:DEVCONTAINER_HOME:/root}/.config/gh,type=bind"
     ],
     "postCreateCommand": {
-        "infra-reset": ["bash", ".devcontainer/infra.sh", "reset"],
+        "infra-reset": [
+            "bash",
+            "-o",
+            "pipefail",
+            "-c",
+            "cd .devcontainer && docker compose config --services | grep -vx devcontainer | xargs -r docker compose down --volumes && docker compose up -d --no-build --no-recreate"
+        ],
         "codex-install": "CODEX_HOME=$HOME/.local/share/codex CODEX_NON_INTERACTIVE=1 bash -o pipefail -c 'curl -fsSL https://chatgpt.com/codex/install.sh | sh'",
         "codex-config": "ln -sfn ~/.codex-shared/config.toml ~/.codex-shared/auth.json ~/.codex-shared/skills ~/.codex/"
     },
-    "postStartCommand": ["bash", ".devcontainer/infra.sh", "start"],
+    "postStartCommand": "docker compose -f .devcontainer/compose.yml rm -fv mongo-setup redis-setup s3-setup",
     "waitFor": "postStartCommand",
     "customizations": {
         "vscode": {

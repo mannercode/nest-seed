@@ -22,7 +22,8 @@ VS Code의 Remote SSH로 Linux 호스트에 접속한다. [루트리스 Docker](
 
 Dev Container를 열면 [개발 인프라](.devcontainer/compose.yml)가 함께 시작된다. VS Code에서 Dev Container를 닫으면 인프라도 정지한다. 같은 컨테이너를 다시 열면 데이터를 유지한다.
 
-> `Dev Containers: Rebuild Container`로 컨테이너를 새로 만들면 개발 인프라의 데이터를 모두 삭제한다. MongoDB, Redis, S3, NATS, Restate와 모니터링 도구가 초기화된다.
+> Dev Container를 처음 만들거나 `Dev Containers: Rebuild Container`로 다시 만들면 MongoDB, Redis, S3, NATS, Restate와 모니터링 도구의 데이터를 모두 삭제한다.
+> 기존 인프라가 시작되지 않으면 데이터 초기화 단계까지 진행하지 못한다.
 
 앱과 테스트는 별도 Compose 프로젝트에서 개발 인프라의 네트워크를 공유한다. 앱을 종료해도 인프라는 유지된다.
 
