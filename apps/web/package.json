@@ -23,7 +23,8 @@
         "api": "workspace:*",
         "next": "16.5.3",
         "react": "19.3.1",
-        "react-dom": "19.3.1"
+        "react-dom": "19.3.1",
+        "temporal-polyfill": "1.0.9"
     },
     "devDependencies": {
         "@mannercode/telemetry": "workspace:*",

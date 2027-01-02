@@ -225,6 +225,17 @@ function homeResponse(name: string, birthDate: string) {
     }
 }
 
+test('Temporal을 지원하지 않는 브라우저에서도 홈에 생년월일을 표시한다', async ({ page }) => {
+    await page.addInitScript(() => {
+        Reflect.deleteProperty(globalThis, 'Temporal')
+    })
+    await page.route('/api/views/web/home', (route) =>
+        route.fulfill({ json: homeResponse('테스트 사용자', '2000-02-29') })
+    )
+    await page.goto('/')
+    await expect(page.locator('dt:text-is("생년월일") + dd')).toHaveText('2000-02-29')
+})
+
 test('홈 응답의 생년월일이 유효하지 않으면 사용자 정보를 숨기고 오류를 표시한다', async ({
     page
 }) => {
