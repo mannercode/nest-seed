@@ -23,12 +23,8 @@ services:
             - ${WORKSPACE_ROOT:?}/apps/web/.env.web
         environment:
             WORKSPACE_NAME: ${COMPOSE_PROJECT_NAME:?}
-        depends_on:
-            mongo-setup: { condition: service_completed_successfully }
-            redis-setup: { condition: service_completed_successfully }
-            s3-setup: { condition: service_completed_successfully }
-            nats: { condition: service_healthy }
-            restate: { condition: service_healthy }
+        pre_stop:
+            - command: ['bash', '${WORKSPACE_ROOT:?}/.devcontainer/infra.sh', 'stop']
 
 networks:
     default:
