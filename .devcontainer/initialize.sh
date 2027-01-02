@@ -2,6 +2,8 @@
 set -euo pipefail
 shopt -s extglob
 
+cd -- "$(dirname -- "$0")/.."
+
 socketPath="${XDG_RUNTIME_DIR:?}/docker.sock"
 dockerHost=$(docker context inspect --format '{{.Endpoints.docker.Host}}')
 # Dev Container와 그 안에서 실행한 Compose가 같은 Docker 데몬을 써야 한다.
