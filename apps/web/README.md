@@ -58,4 +58,6 @@ Remote SSH에서는 VS Code의 `Remote: Auto Forward Ports`를 켜고 통합 터
 - 일반 웹 E2E — `pnpm -C apps/web test --ui`
 - 몽키 테스트 — `pnpm -C apps/web test:monkey --ui`
 
-터미널의 `Listening on`에 표시된 주소를 로컬 브라우저에서 연다. 타임라인이 보이지 않으면 터미널에서 `Trace Viewer` 포트를 확인한다. VS Code 포트 패널에서 같은 번호로 포트를 전달한 뒤 새로고침한다.
+UI 포트는 실행할 때마다 자동으로 정해진다. VS Code 포트 패널에서 터미널의 `Listening on`에 표시된 포트를 찾아 로컬 주소를 연다.
+
+타임라인이 보이지 않으면 터미널의 `Trace Viewer` 포트를 로컬에 같은 번호로 전달한 뒤 새로고침한다.

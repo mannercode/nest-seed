@@ -14,8 +14,6 @@
     },
     "initializeCommand": ["bash", ".devcontainer/initialize.sh"],
     "remoteUser": "${localEnv:DEVCONTAINER_USER:root}",
-    "forwardPorts": [9323],
-    "portsAttributes": { "9323": { "label": "Playwright UI", "requireLocalPort": true } },
     "workspaceFolder": "${localWorkspaceFolder}",
     "mounts": [
         "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",

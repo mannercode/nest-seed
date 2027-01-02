@@ -43,9 +43,7 @@ unset WEB_COVERAGE_DIR WEB_SERVER_COVERAGE_PATH
 if printf '%s\n' "$@" | grep -Fxq -- --ui; then
     mode=ui
     uiHost=127.0.0.1
-    uiPort=$(jq -er '.portsAttributes | to_entries[] | select(.value.label == "Playwright UI").key' \
-        "${WORKSPACE_ROOT:?}/.devcontainer/devcontainer.json")
-    "${run[@]}" e2e-ui "$@" --ui-host="$uiHost" --ui-port="$uiPort" | print_ui_urls || status=$?
+    "${run[@]}" e2e-ui "$@" --ui-host="$uiHost" --ui-port=0 | print_ui_urls || status=$?
 else
     if [[ $mode == e2e ]] && ! printf '%s\n' "$@" | grep -Exq -- '--list|--help|-h'; then
         mkdir -p _output
