@@ -75,7 +75,7 @@
         "@nestjs/testing": "12.8.0",
         "@opentelemetry/sdk-metrics": "3.2.0",
         "@rspack/core": "2.3.7",
-        "@stryker-mutator/core": "10.2.0",
+        "@stryker-mutator/core": "10.3.0",
         "@stryker-mutator/vitest-runner": "10.2.0",
         "@types/compression": "1.8.1",
         "@types/express": "5.0.6",
