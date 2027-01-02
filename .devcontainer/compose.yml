@@ -1,4 +1,4 @@
-name: ${WORKSPACE_NAME:?}
+name: ${WORKSPACE_FOLDER_NAME:?}
 
 include:
     - path:
@@ -17,11 +17,11 @@ services:
             dockerfile: .devcontainer/Dockerfile
         container_name: ${COMPOSE_PROJECT_NAME:?}
         env_file:
-            - .env
             - ./infra/.env.infra
             - ${WORKSPACE_ROOT:?}/apps/api/.env.api
             - ${WORKSPACE_ROOT:?}/apps/web/.env.web
         environment:
+            WORKSPACE_ROOT: ${WORKSPACE_ROOT:?}
             WORKSPACE_NAME: ${COMPOSE_PROJECT_NAME:?}
         pre_stop:
             - command: ['bash', '${WORKSPACE_ROOT:?}/.devcontainer/infra.sh', 'stop']

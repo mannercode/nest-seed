@@ -20,7 +20,8 @@ jobs:
                       repeat: 30
                       setup: |
                           cd apps/api
-                          test "${WORKSPACE_NAME:?}" = "${WORKSPACE_ROOT##*/}"
+                          infraProjectName=$(docker compose -f "${WORKSPACE_ROOT:?}/.devcontainer/compose.yml" config --format json | jq -r .name)
+                          test "${WORKSPACE_NAME:?}" = "$infraProjectName"
                           test "$(docker compose config --format json | jq -r .name)" = "${WORKSPACE_NAME}-app"
                           infra_state() {
                               docker ps -q -f "label=com.docker.compose.project=$WORKSPACE_NAME" -f health=healthy |
