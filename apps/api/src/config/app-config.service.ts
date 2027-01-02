@@ -11,10 +11,13 @@ const booleanFromEnvironment = z.union([
         .trim()
         .pipe(z.stringbool({ falsy: ['false'], truthy: ['true'] }))
 ])
-const decimalNumber = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i
 const numberFromEnvironment = z.union([
-    z.number().finite(),
-    z.string().trim().regex(decimalNumber).transform(Number).pipe(z.number().finite())
+    z.number(),
+    z
+        .string()
+        .trim()
+        .regex(/^[\d.e+-]+$/i)
+        .pipe(z.coerce.number())
 ])
 const requiredString = z.string().min(1)
 const httpUrl = z.url({ protocol: /^https?$/ })

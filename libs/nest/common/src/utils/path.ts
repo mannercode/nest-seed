@@ -103,10 +103,7 @@ export class PathUtil {
             Checksum.fromFile(secondFilePath)
         ])
 
-        return (
-            firstChecksum.algorithm === secondChecksum.algorithm &&
-            firstChecksum.base64 === secondChecksum.base64
-        )
+        return firstChecksum.base64 === secondChecksum.base64
     }
 
     /** @deprecated sameContents를 사용한다. */

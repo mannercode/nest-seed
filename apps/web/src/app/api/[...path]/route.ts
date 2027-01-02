@@ -7,10 +7,9 @@ import { isOriginAllowed, resolveForwardedClientIp } from '@/lib/bff-proxy'
 
 const ACCESS_COOKIE = 'nest-seed-user-access'
 const REFRESH_COOKIE = 'nest-seed-user-refresh'
-const AUTH_PREFIX = 'users'
+const REFRESH_PATH = 'users/refresh'
 const MAX_REQUEST_BODY_BYTES = 1024 * 1024
 const REFRESH_RESULT_GRACE_MS = 1000
-const AUTH_OPERATIONS = new Set(['login', 'logout', 'refresh'])
 const TRUST_PROXY_HEADERS = process.env.BFF_TRUST_PROXY_HEADERS === 'true'
 const PRIVATE_RESPONSE_HEADERS = { 'Cache-Control': 'private, no-store' }
 const COOKIE_OPTIONS = {
@@ -21,8 +20,9 @@ const COOKIE_OPTIONS = {
 }
 
 type RouteContext = { params: Promise<{ path: string[] }> }
+type AuthTokens = AuthTokensDto & { accessExpiresAt: Date; refreshExpiresAt: Date }
 type RefreshResult =
-    | { kind: 'success'; tokens: AuthTokensDto }
+    | { kind: 'success'; tokens: AuthTokens }
     | { kind: 'invalid' }
     | { kind: 'conflict'; error: { code: string; message: string } }
     | { kind: 'unavailable' }
@@ -45,13 +45,13 @@ async function proxy(request: NextRequest, context: RouteContext): Promise<NextR
     const { path } = await context.params
     const pathname = path.map(encodeURIComponent).join('/')
     const authPathname = pathname.toLowerCase()
-    if (isBlockedAuthEndpoint(authPathname.split('/'), request.method)) {
+    const isLogin = authPathname === 'users/login'
+    const isLogout = authPathname === 'users/logout'
+    // 토큰 갱신은 웹 서버 내부에서만 요청한다.
+    if (authPathname === REFRESH_PATH || ((isLogin || isLogout) && request.method !== 'POST')) {
         return jsonResponse({ message: 'Not found' }, 404)
     }
 
-    const authPath = `${AUTH_PREFIX}/`
-    const isLogin = request.method === 'POST' && authPathname === `${authPath}login`
-    const isLogout = request.method === 'POST' && authPathname === `${authPath}logout`
     const cookieStore = request.cookies
     const accessToken = cookieStore.get(ACCESS_COOKIE)?.value
     const refreshToken = cookieStore.get(REFRESH_COOKIE)?.value
@@ -102,7 +102,7 @@ async function proxy(request: NextRequest, context: RouteContext): Promise<NextR
 
     if (upstream.status !== 401 || !refreshToken) return copyResponse(upstream)
 
-    const refreshed = await refreshAuthTokens(authPath, refreshToken)
+    const refreshed = await refreshAuthTokens(refreshToken)
     if (refreshed.kind === 'invalid') {
         const response = await copyResponse(upstream)
         clearAuthCookies(response)
@@ -125,17 +125,6 @@ async function proxy(request: NextRequest, context: RouteContext): Promise<NextR
     }
     setAuthCookies(response, refreshed.tokens)
     return response
-}
-
-function isBlockedAuthEndpoint(path: string[], method: string): boolean {
-    if (path.length !== 2) return false
-
-    const [namespace, operation] = path
-    const isAuthEndpoint =
-        namespace === AUTH_PREFIX && operation !== undefined && AUTH_OPERATIONS.has(operation)
-
-    // 토큰 갱신은 웹 서버 내부에서만 요청한다.
-    return isAuthEndpoint && (operation === 'refresh' || method !== 'POST')
 }
 
 async function readBody(request: NextRequest): Promise<ArrayBuffer | undefined> {
@@ -211,12 +200,12 @@ async function callApi(
     })
 }
 
-async function refreshAuthTokens(authPath: string, refreshToken: string): Promise<RefreshResult> {
+async function refreshAuthTokens(refreshToken: string): Promise<RefreshResult> {
     const key = createHash('sha256').update(refreshToken).digest('base64url')
     const existing = refreshFlights.get(key)
     if (existing) return existing
 
-    const flight = performRefresh(authPath, refreshToken)
+    const flight = performRefresh(refreshToken)
     refreshFlights.set(key, flight)
     void flight.then((result) => {
         if (result.kind === 'success') {
@@ -229,9 +218,9 @@ async function refreshAuthTokens(authPath: string, refreshToken: string): Promis
     return flight
 }
 
-async function performRefresh(authPath: string, refreshToken: string): Promise<RefreshResult> {
+async function performRefresh(refreshToken: string): Promise<RefreshResult> {
     try {
-        const response = await fetch(apiUrl(`${authPath}refresh`), {
+        const response = await fetch(apiUrl(REFRESH_PATH), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ refreshToken }),
@@ -255,13 +244,14 @@ async function performRefresh(authPath: string, refreshToken: string): Promise<R
     }
 }
 
-async function parseTokens(response: Response): Promise<AuthTokensDto | null> {
-    const result = AuthTokensSchema.safeParse(await response.json().catch(() => null))
-    if (!result.success) return null
+async function parseTokens(response: Response): Promise<AuthTokens | null> {
     try {
-        tokenExpiresAtSec(result.data.accessToken)
-        tokenExpiresAtSec(result.data.refreshToken)
-        return result.data
+        const tokens = AuthTokensSchema.parse(await response.json())
+        return {
+            ...tokens,
+            accessExpiresAt: tokenExpiresAt(tokens.accessToken),
+            refreshExpiresAt: tokenExpiresAt(tokens.refreshToken)
+        }
     } catch {
         return null
     }
@@ -287,14 +277,14 @@ function jsonResponse(body: unknown, status: number): NextResponse {
     return NextResponse.json(body, { headers: PRIVATE_RESPONSE_HEADERS, status })
 }
 
-function setAuthCookies(response: NextResponse, tokens: AuthTokensDto): void {
+function setAuthCookies(response: NextResponse, tokens: AuthTokens): void {
     response.cookies.set(ACCESS_COOKIE, tokens.accessToken, {
         ...COOKIE_OPTIONS,
-        expires: new Date(tokenExpiresAtSec(tokens.accessToken) * 1000)
+        expires: tokens.accessExpiresAt
     })
     response.cookies.set(REFRESH_COOKIE, tokens.refreshToken, {
         ...COOKIE_OPTIONS,
-        expires: new Date(tokenExpiresAtSec(tokens.refreshToken) * 1000)
+        expires: tokens.refreshExpiresAt
     })
 }
 
@@ -303,13 +293,13 @@ function clearAuthCookies(response: NextResponse): void {
     response.cookies.set(REFRESH_COOKIE, '', { ...COOKIE_OPTIONS, expires: new Date(0) })
 }
 
-function tokenExpiresAtSec(token: string): number {
+function tokenExpiresAt(token: string): Date {
     const payload = JSON.parse(
         Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8')
     ) as { exp?: number }
     if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp))
         throw new Error('Token expiry is missing')
-    return payload.exp
+    return new Date(payload.exp * 1000)
 }
 
 export const GET = proxy

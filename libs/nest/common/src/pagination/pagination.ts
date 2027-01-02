@@ -22,53 +22,32 @@ export class OrderBy {
     name: string
 }
 
-function parseOrderBy(value: unknown): null | OrderBy | undefined {
-    if (value === undefined || value === null) {
-        return value
-    }
-
-    if (typeof value === 'object') {
-        const { direction, name } = value as Partial<OrderBy>
-        if (
-            Array.isArray(value) ||
-            typeof name !== 'string' ||
-            name.length === 0 ||
-            !Object.values(OrderDirection).includes(direction as OrderDirection)
-        ) {
-            throw new BadRequestException(PaginationErrors.FormatInvalid())
-        }
-        return { direction: direction as OrderDirection, name }
-    }
-
-    if (typeof value !== 'string') {
-        throw new BadRequestException(PaginationErrors.FormatInvalid())
-    }
-
-    const parts = value.split(':').map((part) => part.trim())
-
-    if (parts.length !== 2) {
-        throw new BadRequestException(PaginationErrors.FormatInvalid())
-    }
-
-    const [name, direction] = parts
-
-    if (!name || !direction) {
-        throw new BadRequestException(PaginationErrors.FormatInvalid())
-    }
-
-    const parsedDirection = direction as OrderDirection
-    if (!Object.values(OrderDirection).includes(parsedDirection)) {
-        throw new BadRequestException(PaginationErrors.DirectionInvalid())
-    }
-
-    return { direction: parsedDirection, name }
-}
-
-const OrderBySchema = z.object({ direction: z.enum(OrderDirection), name: z.string() })
+const OrderBySchema = z.object({ direction: z.enum(OrderDirection), name: z.string().min(1) })
 const PositiveIntegerSchema = z.coerce.number().int().positive().nullable().optional()
 
+function parseOrderBy(value: unknown): OrderBy {
+    let orderBy = value
+    if (typeof value === 'string') {
+        const parts = value.split(':').map((part) => part.trim())
+        const [name, direction] = parts
+        if (parts.length !== 2 || !name || !direction) {
+            throw new BadRequestException(PaginationErrors.FormatInvalid())
+        }
+        orderBy = { name, direction }
+    }
+
+    const result = OrderBySchema.safeParse(orderBy)
+    if (result.success) return result.data
+
+    throw new BadRequestException(
+        typeof value === 'string'
+            ? PaginationErrors.DirectionInvalid()
+            : PaginationErrors.FormatInvalid()
+    )
+}
+
 export const PaginationSchema = z.strictObject({
-    orderby: z.preprocess(parseOrderBy, OrderBySchema.nullable().optional()),
+    orderby: z.transform(parseOrderBy).nullish(),
     page: PositiveIntegerSchema,
     size: PositiveIntegerSchema
 })

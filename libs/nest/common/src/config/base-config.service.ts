@@ -35,23 +35,12 @@ export abstract class BaseConfigService {
             })
         }
 
-        // Number()는 빈 문자열과 공백만 있는 문자열도 0으로 변환한다.
-        if (
-            (typeof value !== 'number' && typeof value !== 'string') ||
-            (typeof value === 'string' && value.trim().length === 0)
-        ) {
-            throw new InternalServerErrorException('Internal server error', {
-                cause: `Key '${key}' is not a finite number: '${value}'`
-            })
-        }
+        const parsed = typeof value === 'string' && value.trim() ? Number(value) : value
+        if (typeof parsed === 'number' && Number.isFinite(parsed)) return parsed
 
-        const parsed = typeof value === 'number' ? value : Number(value)
-        if (!Number.isFinite(parsed)) {
-            throw new InternalServerErrorException('Internal server error', {
-                cause: `Key '${key}' is not a finite number: '${value}'`
-            })
-        }
-        return parsed
+        throw new InternalServerErrorException('Internal server error', {
+            cause: `Key '${key}' is not a finite number: '${value}'`
+        })
     }
 
     getString(key: string): string {
