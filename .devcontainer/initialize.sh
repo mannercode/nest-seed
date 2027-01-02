@@ -12,6 +12,8 @@ fi
 
 workspaceDir=${PWD%/*}
 workspaceFolderName=${workspaceDir##*/}
+mkdir -p "$HOME/.codex/$workspaceFolderName" "$HOME/.codex/skills" "$HOME/.config/gh"
+
 projectName=${workspaceFolderName,,}
 projectName=${projectName//[^a-z0-9_-]/}
 while [[ $projectName == [-_]* ]]; do
@@ -21,8 +23,6 @@ done
 if [[ $projectName != "$workspaceFolderName" ]]; then
     echo "[경고] Compose 프로젝트명을 정규화했습니다. '$workspaceFolderName' → '$projectName'" >&2
 fi
-
-mkdir -p "$HOME/.codex/$workspaceFolderName" "$HOME/.codex/skills" "$HOME/.config/gh"
 
 # Compose가 경로의 특수문자를 변수나 주석으로 해석하지 않도록 한다.
 escapedWorkspaceDir=${workspaceDir//\\/\\\\}
