@@ -12,16 +12,9 @@ fi
 
 mkdir -p "$HOME/.codex/$workspaceName" "$HOME/.codex/skills" "$HOME/.config/gh"
 
-# Ryuk에 마운트할 소켓 경로는 Docker 호스트 기준이다.
-securityOptions=$(docker info --format '{{json .SecurityOptions}}')
 {
     echo "WORKSPACE_ROOT=$PWD"
     echo "WORKSPACE_NAME=$workspaceName"
+    # Ryuk에 마운트할 소켓 경로는 Docker 호스트 기준이다.
     echo "TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=$socketPath"
-    if [[ $securityOptions == *'"name=rootless"'* ]]; then
-        # 루트리스 Docker의 공개 포트는 브리지 게이트웨이 대신 호스트 IP로 접속한다.
-        # 문서용 주소로 경로만 조회하며 패킷은 보내지 않는다.
-        hostIp=$(ip -4 route get 192.0.2.1 | sed -nE 's/.* src ([0-9.]+).*/\1/p')
-        echo "TESTCONTAINERS_HOST_OVERRIDE=${hostIp:?}"
-    fi
 } >.devcontainer/.env

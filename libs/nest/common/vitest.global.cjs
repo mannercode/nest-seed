@@ -1,3 +1,4 @@
+const { configureTestcontainersHost } = require('@mannercode/tools/vitest-helpers')
 const { GenericContainer, Wait } = require('testcontainers')
 const { MongoDBContainer } = require('@testcontainers/mongodb')
 const { NatsContainer } = require('@testcontainers/nats')
@@ -8,6 +9,8 @@ module.exports = async function globalSetup() {
         if (!value) throw new Error(`${name} is required`)
         return value
     }
+
+    await configureTestcontainersHost()
 
     const s3Port = 7070
     const storage = {

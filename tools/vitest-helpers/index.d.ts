@@ -12,6 +12,7 @@ export type VitestLifecycleOptions = {
     onBeforeEach?: (testId: string) => Promise<void> | void
 }
 
+export function configureTestcontainersHost(): Promise<void>
 export function setupVitestLifecycle(options: VitestLifecycleOptions): void
 export function createGlobalTeardown(options: {
     connectMongo: () => Promise<MongoClient>

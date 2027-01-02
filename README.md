@@ -57,7 +57,9 @@ API, 웹, `nest-common`, `nest-testing`, `utils`의 전체 테스트는 구문·
 
 Dev Container의 `WORKSPACE_NAME`은 Compose가 저장소 폴더명으로 정한 개발 인프라의 프로젝트 이름이다. API와 테스트는 이 이름에 `-app`을, 웹은 `-web`을 붙인다. `COMPOSE_PROJECT_NAME`은 이 이름들을 덮어쓰므로 설정하지 않는다.
 
-Dev Container를 열 때 폴더명과 Testcontainers 설정을 `.devcontainer/.env`에 다시 쓴다. 호스트 IP가 바뀌면 컨테이너를 다시 빌드한다.
+Dev Container를 열 때 저장소 경로와 폴더명, Docker 소켓 경로를 `.devcontainer/.env`에 다시 쓴다.
+
+루트리스 Docker에서 `nest-common`의 컨테이너 테스트를 실행하려면 [Docker Engine 29.5 이상](https://docs.docker.com/engine/release-notes/29/#2950)이 필요하다. 테스트를 시작할 때 `--network=host`로 호스트 IP를 조회한다.
 
 Compose는 다음 파일을 읽어 Dev Container에 전달한다. Dev Container 안의 모든 프로세스가 개발용 인증 키를 포함한 환경 변수를 읽을 수 있다. 인프라와 앱 컨테이너에는 각 서비스에 필요한 값만 전달한다.
 

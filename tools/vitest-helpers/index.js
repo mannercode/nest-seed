@@ -5,8 +5,35 @@ const {
     ListBucketsCommand,
     ListObjectsV2Command
 } = require('@aws-sdk/client-s3')
+const { execFile } = require('node:child_process')
 const { randomInt } = require('node:crypto')
 const { once } = require('node:events')
+const { isIPv4 } = require('node:net')
+const { promisify } = require('node:util')
+
+const execFileAsync = promisify(execFile)
+
+async function runDocker(...args) {
+    const { stdout } = await execFileAsync('docker', args)
+    return stdout.trim()
+}
+
+/** 루트리스 Docker에서 Testcontainers가 접속할 호스트를 지정하지 않았을 때만 IP를 조회한다. */
+async function configureTestcontainersHost() {
+    const containerName = process.env.WORKSPACE_NAME
+    if (!containerName || process.env.TESTCONTAINERS_HOST_OVERRIDE !== undefined) return
+
+    const securityOptions = await runDocker('info', '--format', '{{json .SecurityOptions}}')
+    if (!JSON.parse(securityOptions)?.includes('name=rootless')) return
+
+    // 공개 포트에 브리지 게이트웨이로 접속할 수 없어 호스트에서 문서용 주소까지의 경로만 조회한다.
+    const imageId = await runDocker('container', 'inspect', '-f', '{{.Image}}', containerName)
+    const ipCommand = ['run', '--rm', '--pull=never', '--network=host', '--entrypoint=ip', imageId]
+    const routes = await runDocker(...ipCommand, '-4', '-j', 'route', 'get', '192.0.2.1')
+    const hostIp = JSON.parse(routes)[0]?.prefsrc
+    if (!isIPv4(hostIp)) throw new Error('Docker 호스트의 IPv4 주소를 찾을 수 없습니다.')
+    process.env.TESTCONTAINERS_HOST_OVERRIDE = hostIp
+}
 
 async function waitForCleanup(operations) {
     const results = await Promise.allSettled(operations)
@@ -248,4 +275,10 @@ async function deleteMatchingRedisKeys(redis, keyPattern) {
     } while (cursor !== '0')
 }
 
-module.exports = { createGlobalTeardown, getVitestPoolId, setupVitestLifecycle, waitForCleanup }
+module.exports = {
+    configureTestcontainersHost,
+    createGlobalTeardown,
+    getVitestPoolId,
+    setupVitestLifecycle,
+    waitForCleanup
+}
