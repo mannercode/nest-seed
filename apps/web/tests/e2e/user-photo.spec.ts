@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext } from '@playwright/test'
+import { expect, type APIRequestContext, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -95,6 +95,50 @@ test.describe('가입 양식에 사진을 첨부한 뒤', () => {
         await page.getByRole('textbox', { name: '이메일' }).fill(email)
         await page.getByLabel('비밀번호').fill(password)
         await page.getByLabel('사진 (선택)').setInputFiles(imagePath)
+    })
+
+    async function submit(page: Page, status: number) {
+        const [response] = await Promise.all([
+            page.waitForResponse('/api/users'),
+            page.getByRole('button', { name: '회원가입' }).click()
+        ])
+        expect(response.status()).toBe(status)
+        return response.request().postDataJSON().photoAssetId
+    }
+
+    async function interruptSignup(page: Page, status: number, code: string) {
+        await page.route(
+            '/api/users',
+            (route) => route.fulfill({ status, json: { code, message: '가입 요청 중단' } }),
+            { times: 1 }
+        )
+        const id = await submit(page, status)
+        expect(id).toEqual(expect.any(String))
+        await expect(page.getByRole('main').getByRole('alert')).toHaveText('가입 요청 중단')
+        return id
+    }
+
+    test('업로드 뒤 가입 서버가 500을 반환하면 재제출할 때 같은 사진 ID를 보낸다', async ({
+        page
+    }) => {
+        const original = await interruptSignup(page, 500, 'UNAVAILABLE')
+        expect(await submit(page, 201)).toBe(original)
+        await expect(page).toHaveURL('/login')
+    })
+
+    test('사진이 만료되면 재제출할 때 다시 업로드한 사진 ID를 보낸다', async ({ page }) => {
+        const expired = await interruptSignup(page, 404, 'ERR_ASSET_UPLOAD_EXPIRED')
+        const replacement = await submit(page, 201)
+        expect(replacement).toEqual(expect.any(String))
+        expect(replacement).not.toBe(expired)
+    })
+
+    test('가입 요청이 실패한 뒤 사진을 제거하면 재제출할 때 사진 ID를 보내지 않는다', async ({
+        page
+    }) => {
+        await interruptSignup(page, 500, 'UNAVAILABLE')
+        await page.getByLabel('사진 (선택)').setInputFiles([])
+        expect(await submit(page, 201)).toBeUndefined()
     })
     test('이모지 15자로 가입하고 로그인하면 본인 정보와 업로드한 사진을 표시한다', async ({
         page

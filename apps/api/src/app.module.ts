@@ -7,7 +7,7 @@ import {
 } from '@mannercode/nest-common'
 import { Module } from '@nestjs/common'
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core'
-import { UserRegistrationModule } from '#application'
+import { UserRegistrationModule, UserRegistrationWorkflow } from '#application'
 import { AppConfigService } from '#config'
 import { UsersModule } from '#core'
 import {
@@ -48,12 +48,18 @@ import { AppConfigModule, GlobalModule, HealthModule } from './modules/index.js'
         UserAuthGuard,
         {
             provide: RestateEndpoint,
-            inject: [TextJobWorkflow, AppConfigService, AppLoggerService],
+            inject: [TextJobWorkflow, UserRegistrationWorkflow, AppConfigService, AppLoggerService],
             useFactory: (
                 workflow: TextJobWorkflow,
+                registration: UserRegistrationWorkflow,
                 config: AppConfigService,
                 logger: AppLoggerService
-            ) => new RestateEndpoint([workflow.definition], config.restate.servicePort, logger)
+            ) =>
+                new RestateEndpoint(
+                    [workflow.definition, registration.definition],
+                    config.restate.servicePort,
+                    logger
+                )
         },
         {
             provide: 'LOGGING_EXCLUDE_HTTP_PATHS',

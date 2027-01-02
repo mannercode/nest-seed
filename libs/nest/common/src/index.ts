@@ -13,7 +13,6 @@ export * from './pagination/index.js'
 export * from './redis/index.js'
 export * from './restate/index.js'
 export * from './s3/index.js'
-export type { TransactionContext } from './transaction.js'
 export * from './utils/index.js'
 
 // 기존 호출자가 사용하던 유틸리티도 계속 내보낸다.

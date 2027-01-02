@@ -34,17 +34,11 @@ flowchart LR
 
 [웹 홈](src/services/view/web/home/home-view.service.ts)에 필요한 사진 URL은 View에서 추가한다. 이렇게 하면 홈 화면이 바뀌어도 `UsersService`의 다른 호출자에게는 영향이 없다.
 
-### 트랜잭션 경계
-
-트랜잭션은 한 서비스 안에서 시작하고 끝낸다. 같은 서비스가 소유한 Repository끼리만 `TransactionContext`를 공유한다. 서비스의 공개 메서드는 `TransactionContext`를 인자로 받거나 반환하지 않는다.
-
-Application은 여러 서비스의 호출을 하나의 트랜잭션으로 묶지 않는다. 후속 호출이 실패해도 앞선 서비스가 커밋한 변경은 남는다. Application은 실패나 중단에 대비해 작업을 취소하거나 재개하는 방법을 정한다.
-
-S3 쓰기와 메시지 발행은 [트랜잭션 콜백](../../libs/README.md#저장소와-트랜잭션) 밖에서 처리한다. MongoDB 트랜잭션을 롤백해도 파일과 메시지는 남으므로 복구 방법을 따로 정한다.
-
 ## 도메인 모듈을 연결하는 방법
 
 한 도메인의 서비스, Repository, 모델, 내부 DTO를 한 모듈에 둔다. 각 모듈은 자신의 컬렉션만 직접 읽고 쓴다. 다른 모듈의 데이터가 필요하면 그 모듈의 공개 서비스를 호출한다.
+
+서비스 간에는 트랜잭션을 공유하지 않는다. Application은 여러 서비스에 걸친 작업이 중단됐을 때 어디서 재개하고 무엇을 취소할지 정한다.
 
 파일 소유권과 업로드 상태는 Infrastructure가 관리한다. S3 요청 서명과 SDK 호출은 [`@mannercode/nest-common`](../../libs/README.md)이 맡는다.
 

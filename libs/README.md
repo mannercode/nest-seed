@@ -8,16 +8,23 @@
 
 ## 저장소와 트랜잭션
 
-페이지 조회가 필요하면 `CrudRepository`를, 그 외에는 `MongoDocumentRepository`를 상속한다.
+삭제 방식에 맞춰 문서와 Repository를 선택한다. 공통 CRUD는 `protected`이므로 서비스에서 사용할 메서드만 도메인 Repository에 공개한다.
+
+| 삭제 방식                           | 문서                 | Repository                  |
+| ----------------------------------- | -------------------- | --------------------------- |
+| 삭제 시각을 기록하고 문서를 남긴다. | `SoftDeleteDocument` | `MongoSoftDeleteRepository` |
+| 문서를 영구 삭제한다.               | `BaseDocument`       | `MongoHardDeleteRepository` |
 
 - **조회** — `find`는 대상이 없으면 `null`을 반환하고 `findMany`는 찾은 문서만 반환한다. `get`과 `getMany`는 요청한 문서가 하나라도 없으면 `NotFoundException`을 던진다.
+- **삭제 범위** — 소프트 삭제 저장소의 ID 조회, 존재 확인, 페이지 조회는 기본적으로 활성 문서만 대상으로 한다. `scope: 'deleted'`는 삭제한 문서만, `scope: 'all'`은 두 종류를 모두 포함한다. 직접 필터를 지정하는 문서 연산은 삭제 상태도 필터에 명시한다.
+- **페이지 조회** — 두 저장소 모두 생성자 옵션에 `defaultSize`와 `maxSize`를 지정하면 페이지를 조회할 수 있다. 둘 다 생략하면 크기가 0이므로 페이지 조회를 거절한다.
 - **문서 ID** — CRUD에는 문자열 ID를 넘긴다. 문서 ID 필터는 `this.idFilter(id)`나 `this.idsFilter(ids)`로 만든다. 집계의 `_id`는 일반 문자열일 수도 있다.
 - **CRUD 결과** — `_id`는 `id`로 바뀐다. `projection`에서 `_id`를 제외하면 `id`도 없다.
 - **집계 결과** — `_id`를 포함한 필드 이름을 유지한다. 중첩된 필드에서도 `ObjectId`는 문자열로, BSON 날짜는 `Temporal.Instant`로 변환한다.
 
-트랜잭션 콜백 안에서만 `TransactionContext`를 사용한다. 각 저장소에 같은 값을 전달하고 작업을 하나씩 실행한다.
+여러 쓰기를 함께 커밋해야 하면 Repository 안에서 `this.withTransaction(async (session) => …)`을 호출한다. 각 연산에 `{ session }`을 넘기고 하나씩 기다린다. 세션을 생략한 연산에는 롤백이 적용되지 않는다.
 
-S3 쓰기와 메시지 발행은 콜백 밖에서 처리한다. 드라이버가 콜백을 다시 실행할 수 있기 때문이다. `wtimeout` 오류가 나도 데이터가 이미 저장됐을 수 있다.
+콜백이 정상적으로 끝나면 드라이버가 커밋하고 예외가 전파되면 롤백한다. Repository가 세션을 열고 닫으므로 콜백 안에서만 사용한다. 드라이버가 콜백을 다시 실행할 수 있으므로 S3 쓰기와 메시지 발행은 콜백 밖에서 처리한다. `wtimeout` 오류가 나도 데이터가 이미 저장됐을 수 있다.
 
 ## HTTP 인증
 

@@ -95,6 +95,6 @@ export async function registerRestateDeployment(app: INestApplication, deploymen
     await app.init()
     const endpoint = app.get(RestateEndpoint)
     const { adminUrl } = app.get(AppConfigService).restate
-    const uri = deploymentUri ?? `http://${hostname()}:${endpoint.port}`
+    const uri = deploymentUri ?? `http://${hostname()}:${endpoint.port}/v2/`
     return endpoint.register(adminUrl, uri)
 }

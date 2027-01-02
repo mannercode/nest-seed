@@ -44,7 +44,7 @@ services:
             RESTATE_INGRESS_URL: ${RESTATE_INGRESS_URL:?}
             RESTATE_ADMIN_URL: ${RESTATE_ADMIN_URL:?}
             RESTATE_SERVICE_PORT: ${RESTATE_SERVICE_PORT:?}
-            RESTATE_DEPLOYMENT_URI: http://api:${RESTATE_SERVICE_PORT:?}
+            RESTATE_DEPLOYMENT_URI: http://api:${RESTATE_SERVICE_PORT:?}/v2/
         logging: { driver: json-file, options: { max-size: '10m', max-file: '3' } }
         healthcheck:
             test: 'curl -fsS http://localhost:$${API_PORT:?}/health/ready'

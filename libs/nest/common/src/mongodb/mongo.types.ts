@@ -1,24 +1,19 @@
-import type { Document, ObjectId, Sort, UpdateFilter, UpdateResult } from 'mongodb'
-import type { TransactionContext } from '#common/transaction'
+import type { ClientSession, Document, ObjectId, Sort, UpdateFilter, UpdateResult } from 'mongodb'
 
 export type MongoDocument = Document
 export type MongoObjectId = ObjectId
 export type MongoUpdate = UpdateFilter<Document>
 export type MongoWriteResult = Omit<UpdateResult, 'upsertedId'> & { upsertedId: string | null }
-export type MongoReadOptions<Projection extends Document | undefined = Document | undefined> = {
-    projection?: Projection
-    sort?: Sort
-    limit?: number
-    transaction?: TransactionContext
-    signal?: AbortSignal
-}
-export type MongoWriteOptions<Projection extends Document | undefined = Document | undefined> = {
-    projection?: Projection
-    returnDocument?: 'after' | 'before'
-    upsert?: boolean
-    transaction?: TransactionContext
-    signal?: AbortSignal
-}
+export type MongoOperationOptions = { session?: ClientSession; signal?: AbortSignal }
+
+export type MongoReadOptions<Projection extends Document | undefined = Document | undefined> =
+    MongoOperationOptions & { projection?: Projection; sort?: Sort; limit?: number }
+export type MongoWriteOptions<Projection extends Document | undefined = Document | undefined> =
+    MongoOperationOptions & {
+        projection?: Projection
+        returnDocument?: 'after' | 'before'
+        upsert?: boolean
+    }
 
 type PublicField<Key> = Key extends '_id' ? 'id' : Key
 type IncludedFields<Doc, P> =

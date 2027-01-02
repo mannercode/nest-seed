@@ -8,7 +8,7 @@ services:
         extends: api
         environment:
             PROJECT_ID: ${PROJECT_ID:?}-replicas
-            RESTATE_DEPLOYMENT_URI: http://replica-nginx:${NGINX_RESTATE_PORT:?}
+            RESTATE_DEPLOYMENT_URI: http://replica-nginx:${NGINX_RESTATE_PORT:?}/v2/
             # 비밀번호 해싱과 파일 작업이 같은 스레드 풀을 쓴다.
             UV_THREADPOOL_SIZE: '16'
         deploy: { replicas: 4 }

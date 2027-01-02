@@ -4,10 +4,17 @@ import { REGISTRATION_PHOTO, UserSchema } from 'api/dtos'
 import { errorMessageOr } from '@mannercode/utils'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
-import { postJson } from '@/lib/api-client'
+import { useRef, useState } from 'react'
+import { ApiError, postJson } from '@/lib/api-client'
 import { passwordInput } from '@/lib/password-input'
 import { uploadRegistrationPhoto } from '@/lib/photos'
+
+const invalidPhotoCodes = new Set([
+    'ERR_ASSET_UPLOAD_EXPIRED',
+    'ERR_ASSET_ALREADY_OWNED',
+    'ERR_MONGO_DOCUMENT_NOT_FOUND',
+    'ERR_REGISTRATION_PHOTO_INCOMPLETE'
+])
 
 export default function SignupPage() {
     const router = useRouter()
@@ -16,6 +23,7 @@ export default function SignupPage() {
     const [password, setPassword] = useState('')
     const [birthDate, setBirthDate] = useState('2000-01-01')
     const [photo, setPhoto] = useState<File | null>(null)
+    const photoAssetId = useRef<string | undefined>(undefined)
     const [error, setError] = useState<string | null>(null)
     const [busy, setBusy] = useState(false)
 
@@ -24,10 +32,18 @@ export default function SignupPage() {
         setError(null)
         setBusy(true)
         try {
-            const photoAssetId = photo ? await uploadRegistrationPhoto(photo) : undefined
-            await postJson('/users', { name, email, password, birthDate, photoAssetId }, UserSchema)
+            // 대기 중인 가입은 같은 사진 ID로 다시 제출해야 이어서 처리할 수 있다.
+            if (photo) photoAssetId.current ??= await uploadRegistrationPhoto(photo)
+            await postJson(
+                '/users',
+                { name, email, password, birthDate, photoAssetId: photoAssetId.current },
+                UserSchema
+            )
             router.push('/login')
         } catch (err) {
+            if (err instanceof ApiError && err.code && invalidPhotoCodes.has(err.code)) {
+                photoAssetId.current = undefined
+            }
             setError(errorMessageOr(err, '회원가입 실패'))
         } finally {
             setBusy(false)
@@ -87,7 +103,10 @@ export default function SignupPage() {
                         type="file"
                         accept={REGISTRATION_PHOTO.mimeTypes.join(',')}
                         disabled={busy}
-                        onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+                        onChange={(e) => {
+                            photoAssetId.current = undefined
+                            setPhoto(e.target.files?.[0] ?? null)
+                        }}
                         className={inputCls}
                     />
                     <span className="mt-1 block text-xs text-slate-500">

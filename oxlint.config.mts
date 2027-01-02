@@ -213,7 +213,8 @@ export default defineConfig({
                                 group: ['@mannercode/nest-common'],
                                 importNames: [
                                     'isDuplicateKeyError',
-                                    'MongoTransactionRepository',
+                                    'MongoHardDeleteRepository',
+                                    'MongoSoftDeleteRepository',
                                     'MongoConnection'
                                 ],
                                 message:

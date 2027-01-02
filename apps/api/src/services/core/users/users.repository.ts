@@ -1,11 +1,12 @@
 import {
     assignIfDefined,
-    MongoDocumentRepository,
+    DateUtil,
+    MongoSoftDeleteRepository,
     isDuplicateKeyError,
     MongoErrors,
     plainDateFromMongo,
     MongoConnection,
-    type TransactionContext
+    type MongoDocument
 } from '@mannercode/nest-common'
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
 import { z } from 'zod'
@@ -23,25 +24,47 @@ type UserWriteDto = z.infer<typeof UserWriteSchema>
 export type UserPatchDto = z.infer<typeof UserPatchSchema>
 
 const userProjection = { passwordHash: 0 } as const
+export type PendingRegistration = { photoAssetId: string; expiresAt: Temporal.Instant }
 
 @Injectable()
-export class UsersRepository extends MongoDocumentRepository<User, typeof userProjection> {
+export class UsersRepository extends MongoSoftDeleteRepository<User, typeof userProjection> {
     constructor(connection: MongoConnection) {
         super(connection, 'users', {
-            indexes: [{ key: { email: 1, deletedAt: 1 }, unique: true }],
+            indexes: [
+                { key: { email: 1, deletedAt: 1 }, unique: true },
+                { key: { registrationExpiresAt: 1 } }
+            ],
             projection: userProjection
         })
     }
 
-    async create(
-        input: UserWriteDto,
-        photoAssetId: string | null,
-        transaction?: TransactionContext
-    ): Promise<User> {
+    protected override activeFilter(filter: MongoDocument) {
+        return super.activeFilter({ ...filter, registrationExpiresAt: null })
+    }
+
+    findById(id: string) {
+        return this.find({ id })
+    }
+
+    getByIds(ids: string[]) {
+        return this.getMany({ ids })
+    }
+
+    deactivate(ids: string[]) {
+        return this.deleteMany({ ids })
+    }
+
+    async create(input: UserWriteDto, registration?: PendingRegistration): Promise<User> {
         const fields = UserWriteSchema.parse(input)
-        const user = { ...this.newDocument(), ...fields, authVersion: 0, photoAssetId }
+        const user = {
+            ...this.newDocument(),
+            ...fields,
+            authVersion: 0,
+            photoAssetId: registration?.photoAssetId ?? null,
+            registrationExpiresAt: registration?.expiresAt ?? null
+        }
         try {
-            await this.insertOne(user, transaction)
+            await this.insertOne(user)
         } catch (error) {
             if (isDuplicateKeyError(error)) {
                 throw new ConflictException(UserErrors.EmailAlreadyExists(user.email))
@@ -50,6 +73,49 @@ export class UsersRepository extends MongoDocumentRepository<User, typeof userPr
         }
 
         return user
+    }
+
+    async findPendingRegistration(email: string) {
+        const user = await this.findDocument({
+            email: { $eq: email },
+            deletedAt: null,
+            registrationExpiresAt: { $ne: null }
+        })
+        return user && this.toDomainDocument(user)
+    }
+
+    async activate(userId: string) {
+        const user = await this.findAndUpdateDocument(
+            {
+                ...this.idFilter(userId),
+                deletedAt: null,
+                registrationExpiresAt: { $gt: DateUtil.now() }
+            },
+            this.timestamped({ $set: { registrationExpiresAt: null } }),
+            { projection: this.projection, returnDocument: 'after' }
+        )
+        return user && this.toDomainDocument(user)
+    }
+
+    async expireRegistrations(now: Temporal.Instant) {
+        // 활성화와 만료 중 하나만 성공한다. 사진 정리 도중 중단되면 다음 실행에서 다시 조회한다.
+        const expired = { registrationExpiresAt: { $ne: null, $lte: now } }
+        await this.updateDocuments(
+            { ...expired, deletedAt: null },
+            this.timestamped({ $set: { deletedAt: now } })
+        )
+        return this.findDocuments(
+            { ...expired, deletedAt: { $ne: null } },
+            { projection: { photoAssetId: 1 } }
+        )
+    }
+
+    async cancelRegistration(userId: string) {
+        // 가입이 완료되지 않은 신청 정보와 비밀번호 해시만 지운다.
+        await this.collection.deleteOne({
+            ...this.idFilter(userId),
+            registrationExpiresAt: { $ne: null }
+        })
     }
 
     async findForAuthentication({ email }: { email: string }) {

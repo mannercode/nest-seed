@@ -199,7 +199,7 @@ describe('API 시작', () => {
         try {
             const port = fix.app.get(RestateEndpoint).port
             expect(port).toBeGreaterThan(0)
-            expect(await registeredUri(fix.deploymentUrl)).toBe(`http://${hostname()}:${port}/`)
+            expect(await registeredUri(fix.deploymentUrl)).toBe(`http://${hostname()}:${port}/v2/`)
         } finally {
             await fix.teardown()
         }

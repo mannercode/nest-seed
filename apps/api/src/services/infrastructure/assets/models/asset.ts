@@ -1,6 +1,6 @@
-import { type Checksum, CrudDocument } from '@mannercode/nest-common'
+import { type Checksum, SoftDeleteDocument } from '@mannercode/nest-common'
 
-export class Asset extends CrudDocument {
+export class Asset extends SoftDeleteDocument {
     checksum: Checksum
 
     claimExpiresAt: Temporal.Instant

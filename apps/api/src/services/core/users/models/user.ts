@@ -1,6 +1,6 @@
-import { CrudDocument } from '@mannercode/nest-common'
+import { SoftDeleteDocument } from '@mannercode/nest-common'
 
-export class User extends CrudDocument {
+export class User extends SoftDeleteDocument {
     authVersion: number
 
     birthDate: Temporal.PlainDate
@@ -12,4 +12,6 @@ export class User extends CrudDocument {
     passwordHash: string
 
     photoAssetId: string | null
+
+    registrationExpiresAt: Temporal.Instant | null
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { copyFile, mkdtemp, rm, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -11,6 +11,7 @@ import {
     DeleteBucketCommand,
     DeleteObjectCommand,
     GetObjectCommand,
+    ListObjectsV2Command,
     PutObjectCommand,
     S3Client
 } from '@aws-sdk/client-s3'
@@ -155,8 +156,7 @@ test('API를 아직 시작하지 않은 빈 DB도 마이그레이션 직후 백�
     assert.equal(JSON.parse(stdout).counts.users, 0)
 })
 
-test('사진 ID의 대소문자와 관계없이 사진을 백업·복원하고 손상된 사진은 거부한다', async () => {
-    await using cleanup = new AsyncDisposableStack()
+async function createPhotoData(cleanup) {
     const source = await startMongo(cleanup, true)
     const s3 = new S3Client({
         region: process.env.S3_REGION,
@@ -203,12 +203,17 @@ test('사진 ID의 대소문자와 관계없이 사진을 백업·복원하고 �
             })
     }
 
+    return { source, s3, sourceBucket, targetBucket, photos, ContentType }
+}
+
+async function replayPhotoData(cleanup, { source, sourceBucket, targetBucket }) {
     const { target, backupDir } = await backupAndReplay(cleanup, source)
     const recover = (operation, dir = backupDir) =>
         command(
             'recovery.js',
             {
                 BACKUP_DIR: dir,
+                MONGO_URI: source.uri,
                 RECOVERY_MONGO_URI: target.uri,
                 S3_BUCKET: sourceBucket,
                 S3_FORCE_PATH_STYLE: 'true',
@@ -221,6 +226,14 @@ test('사진 ID의 대소문자와 관계없이 사진을 백업·복원하고 �
             },
             operation
         )
+    return { target, backupDir, recover }
+}
+
+test('사진 ID의 대소문자와 관계없이 사진을 백업·복원하고 손상된 사진은 거부한다', async () => {
+    await using cleanup = new AsyncDisposableStack()
+    const data = await createPhotoData(cleanup)
+    const { s3, sourceBucket, targetBucket, photos, ContentType } = data
+    const { backupDir, recover } = await replayPhotoData(cleanup, data)
     await recover('backup')
     for (const { Key } of photos) {
         await s3.send(new DeleteObjectCommand({ Bucket: sourceBucket, Key }))
@@ -242,4 +255,127 @@ test('사진 ID의 대소문자와 관계없이 사진을 백업·복원하고 �
     await assert.rejects(recover('restore-photos'), /Recovery bucket is not empty/)
     await writeFile(join(backupDir, 'photos', photos[0].Key), Buffer.alloc(photos[0].Body.length))
     await assert.rejects(recover('verify'), /Photo checksum mismatch/)
+})
+
+test('복원 대상에서만 대기 신청과 전용 사진을 지우고 가입을 마친 회원의 사진은 보존한다', async () => {
+    await using cleanup = new AsyncDisposableStack()
+    const data = await createPhotoData(cleanup)
+    const { source, s3, sourceBucket, targetBucket, photos, ContentType } = data
+    const users = source.db.collection('users')
+    const assets = source.db.collection('assets')
+    const registrationExpiresAt = new Date('2030-01-01T00:00:00Z')
+    const pendingKeys = [new ObjectId(), new ObjectId()]
+    for (const [index, _id] of pendingKeys.entries()) {
+        const Key = _id.toHexString()
+        const { insertedId } = await users.insertOne({
+            email: Key + '@example.invalid',
+            photoAssetId: Key,
+            registrationExpiresAt
+        })
+        // 소유권 확정 직전과 직후에 중단된 신청을 모두 복원 대상에서 제외한다.
+        const owner =
+            index === 0
+                ? { ownerService: null, ownerEntityId: null }
+                : { ownerService: 'users', ownerEntityId: insertedId.toHexString() }
+        await assets.insertOne({ _id, ...owner })
+        await s3.send(
+            new PutObjectCommand({ Bucket: sourceBucket, Key, Body: 'pending', ContentType })
+        )
+        for (const Bucket of [sourceBucket, targetBucket]) {
+            cleanup.defer(() => s3.send(new DeleteObjectCommand({ Bucket, Key })))
+        }
+    }
+    await users.insertOne({
+        email: 'competing@example.invalid',
+        photoAssetId: photos[0].Key,
+        registrationExpiresAt
+    })
+    const { target, backupDir, recover } = await replayPhotoData(cleanup, data)
+    const archivePath = join(backupDir, 'mongo.archive.gz')
+    const archive = await readFile(archivePath)
+    const keys = async (Bucket) => {
+        const { Contents } = await s3.send(new ListObjectsV2Command({ Bucket }))
+        return Contents.map(({ Key }) => Key).sort()
+    }
+    const registeredKeys = photos.map(({ Key }) => Key).sort()
+    const originalKeys = await keys(sourceBucket)
+    const { stdout } = await recover('backup')
+    assert.equal(JSON.parse(stdout).photos, registeredKeys.length)
+    await recover('verify')
+    assert.equal(await target.db.collection('users').countDocuments(), 5)
+    assert.equal(await target.db.collection('assets').countDocuments(), 4)
+    await recover('restore-photos')
+    await recover('verify')
+
+    assert.equal(await target.db.collection('users').countDocuments(), 2)
+    assert.equal(
+        await target.db
+            .collection('users')
+            .countDocuments({ registrationExpiresAt: { $ne: null } }),
+        0
+    )
+    assert.deepEqual(
+        (await target.db.collection('assets').distinct('_id')).map((id) => id.toHexString()).sort(),
+        registeredKeys
+    )
+    assert.deepEqual(await keys(targetBucket), registeredKeys)
+    assert.equal(await users.countDocuments(), 5)
+    assert.equal(await assets.countDocuments(), 4)
+    assert.deepEqual(await keys(sourceBucket), originalKeys)
+    assert.deepEqual(await readFile(archivePath), archive)
+})
+
+test('원본 MongoDB 주소를 복원 대상으로 지정하면 사진 복원을 거절한다', async () => {
+    await using cleanup = new AsyncDisposableStack()
+    const { uri } = await startMongo(cleanup)
+    await assert.rejects(
+        command(
+            'recovery.js',
+            { MONGO_URI: uri, RECOVERY_MONGO_URI: uri, BACKUP_DIR: tmpdir() },
+            'restore-photos'
+        ),
+        /A separate recovery database is required/
+    )
+})
+
+test('탈퇴 후 사진 삭제 요청을 기록하기 전의 백업은 복원 DB에만 삭제 요청을 남긴다', async () => {
+    await using cleanup = new AsyncDisposableStack()
+    const data = await createPhotoData(cleanup)
+    const { source, s3, targetBucket, photos } = data
+    const withdrawnAt = new Date('2026-07-24T10:00:00Z')
+    const asset = { _id: new ObjectId(photos[0].Key) }
+    await source.db
+        .collection('users')
+        .updateOne({ photoAssetId: photos[0].photoAssetId }, { $set: { deletedAt: withdrawnAt } })
+    const { target, recover } = await replayPhotoData(cleanup, data)
+    await recover('backup')
+    await recover('restore-photos')
+    await recover('verify')
+    const { Contents } = await s3.send(new ListObjectsV2Command({ Bucket: targetBucket }))
+    assert.deepEqual(
+        Contents.map(({ Key }) => Key),
+        [photos[1].Key]
+    )
+    assert.deepEqual(
+        (await target.db.collection('assets').findOne(asset)).deletionRequestedAt,
+        withdrawnAt
+    )
+    assert.equal(
+        (await source.db.collection('assets').findOne(asset)).deletionRequestedAt,
+        undefined
+    )
+})
+
+test('활성 계정이 참조하는 사진의 소유권이 없으면 백업을 완료하지 않는다', async () => {
+    await using cleanup = new AsyncDisposableStack()
+    const data = await createPhotoData(cleanup)
+    await data.source.db
+        .collection('assets')
+        .updateOne(
+            { _id: new ObjectId(data.photos[0].Key) },
+            { $set: { ownerService: null, ownerEntityId: null } }
+        )
+    const { backupDir, recover } = await replayPhotoData(cleanup, data)
+    await assert.rejects(recover('backup'), /Unresolved user photo references/)
+    await assert.rejects(stat(join(backupDir, 'manifest.json')), { code: 'ENOENT' })
 })

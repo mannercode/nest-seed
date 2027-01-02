@@ -1,17 +1,17 @@
 import {
-    CrudDocument,
+    SoftDeleteDocument,
     MongoConnection,
-    MongoDocumentRepository,
+    MongoSoftDeleteRepository,
     MongoErrors
 } from '@mannercode/nest-common'
 import { Injectable, NotFoundException } from '@nestjs/common'
 import type { TextJobResult } from './dtos.js'
-class TextJob extends CrudDocument {
+class TextJob extends SoftDeleteDocument {
     userId: string
     result: TextJobResult | null
 }
 @Injectable()
-export class JobDemoRepository extends MongoDocumentRepository<TextJob> {
+export class JobDemoRepository extends MongoSoftDeleteRepository<TextJob> {
     constructor(connection: MongoConnection) {
         super(connection, 'textjobs')
     }

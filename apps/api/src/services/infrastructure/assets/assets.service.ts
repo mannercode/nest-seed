@@ -6,8 +6,7 @@ import {
     mapDocToDto,
     pickIds,
     S3ObjectService,
-    MongoErrors,
-    type TransactionContext
+    MongoErrors
 } from '@mannercode/nest-common'
 import { getByPath } from '@mannercode/utils'
 import { metrics } from '@opentelemetry/api'
@@ -19,6 +18,7 @@ import {
     CreateAssetDto,
     ClaimAssetSchema,
     type ClaimAssetDto,
+    type AssetOwnerDto,
     AssetDto,
     AssetSchema
 } from './dtos/index.js'
@@ -107,9 +107,9 @@ export class AssetsService {
         await deleteFiles()
     }
 
-    /** 삭제 요청을 저장한다. 트랜잭션을 사용하면 커밋한 뒤 반환된 함수를 실행한다. */
-    async requestDeletion(assetIds: string[], transaction?: TransactionContext) {
-        const storedIds = await this.repository.requestDeletion(assetIds, transaction)
+    /** 요청을 먼저 저장한다. 반환된 함수를 실행하다 중단되면 정기 작업이 파일을 삭제한다. */
+    async requestDeletion(assetIds: string[]) {
+        const storedIds = await this.repository.requestDeletion(assetIds)
         return () => this.deleteStoredAssets(storedIds)
     }
 
@@ -131,25 +131,16 @@ export class AssetsService {
             throw new AggregateError(errors, 'Failed to delete S3 objects')
         }
 
-        await this.repository.deleteMany({ ids: assetIds })
+        await this.repository.markDeleted(assetIds)
     }
 
-    async claim(
-        assetId: string,
-        input: ClaimAssetDto,
-        transaction?: TransactionContext
-    ): Promise<void> {
+    async claim(assetId: string, input: ClaimAssetDto): Promise<void> {
         const { owner } = ClaimAssetSchema.parse(input)
         // 만료 확인과 소유권 부여를 나누면 그사이 정리 작업이 S3 객체를 지울 수 있다.
-        const updatedAsset = await this.repository.assignOwner(
-            assetId,
-            owner,
-            DateUtil.now(),
-            transaction
-        )
+        const updatedAsset = await this.repository.assignOwner(assetId, owner, DateUtil.now())
 
         if (!updatedAsset) {
-            const asset = await this.repository.get({ id: assetId, transaction })
+            const asset = await this.repository.getById(assetId)
             if (asset.deletionRequestedAt) {
                 throw new NotFoundException(MongoErrors.DocumentNotFound(assetId))
             }
@@ -162,14 +153,18 @@ export class AssetsService {
         }
     }
 
+    async abandonExpiredClaim(assetId: string, owner: AssetOwnerDto, now: Temporal.Instant) {
+        await this.repository.abandonClaim(assetId, owner, now)
+    }
+
     async findMany(assetIds: string[]) {
-        const assets = await this.repository.findMany({ ids: assetIds })
+        const assets = await this.repository.findByIds(assetIds)
 
         return this.toDtos(assets)
     }
 
     async getMany(assetIds: string[]) {
-        const assets = await this.repository.getMany({ ids: assetIds })
+        const assets = await this.repository.getByIds(assetIds)
 
         return this.toDtos(assets)
     }
@@ -181,7 +176,7 @@ export class AssetsService {
     async findOwner(
         assetId: string
     ): Promise<{ entityId: string; service: string } | null | undefined> {
-        const asset = await this.repository.find({ id: assetId })
+        const asset = await this.repository.findById(assetId)
 
         if (!asset) return undefined
 
@@ -189,18 +184,22 @@ export class AssetsService {
     }
 
     async isUploadComplete(assetId: string): Promise<boolean> {
-        const { id, mimeType, size, deletionRequestedAt } = await this.repository.get({
-            id: assetId
-        })
+        return (await this.findCompletedUpload(assetId)) !== null
+    }
+
+    async findCompletedUpload(assetId: string) {
+        const { id, mimeType, size, deletionRequestedAt, claimExpiresAt } =
+            await this.repository.getById(assetId)
         if (deletionRequestedAt) {
             throw new NotFoundException(MongoErrors.DocumentNotFound(assetId))
         }
 
-        return this.s3Service.isUploadComplete({
+        const uploaded = await this.s3Service.isUploadComplete({
             contentLength: size,
             contentType: mimeType,
             key: id
         })
+        return uploaded ? { id, claimExpiresAt } : null
     }
 
     private toDtos(assets: Asset[]): Promise<AssetDto[]> {

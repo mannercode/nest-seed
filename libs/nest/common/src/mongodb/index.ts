@@ -1,6 +1,5 @@
-export * from './crud.repository.js'
+export * from './mongo.repository.js'
 export * from './errors.js'
-export * from './mongo-transaction.repository.js'
 export * from './mongo-connection.js'
 export * from './mongo.module.js'
 export * from './mongo.types.js'

@@ -34,7 +34,7 @@ export class UserAuthenticationService {
         return this.jwtAuthService.refreshAuthTokens(
             refreshToken,
             async (userId, { authVersion }) => {
-                const user = await this.repository.find({ id: userId })
+                const user = await this.repository.findById(userId)
                 if (typeof authVersion !== 'number' || !user || user.authVersion !== authVersion) {
                     throw new UnauthorizedException(JwtAuthErrors.RefreshTokenInvalid())
                 }

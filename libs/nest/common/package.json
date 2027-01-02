@@ -20,10 +20,6 @@
         "#common/connection-registry": {
             "nest-seed-source": "./src/connection-registry.ts",
             "default": "./_output/dist/connection-registry.js"
-        },
-        "#common/transaction": {
-            "nest-seed-source": "./src/transaction.ts",
-            "default": "./_output/dist/transaction.js"
         }
     },
     "scripts": {

@@ -1,5 +1,7 @@
 import {
     Collection,
+    type ClientSession,
+    MongoExpiredSessionError,
     type Db,
     type IndexDescription,
     MongoClient,
@@ -7,23 +9,24 @@ import {
 } from 'mongodb'
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common'
 import { omit } from '@mannercode/utils'
-import type { TransactionContext } from '#common'
 import type { MockInstance } from 'vitest'
 import { OrderDirection } from '#common/pagination'
 import { z } from 'zod'
 import { InstantFromInputSchema, JsonUtil, paginationResultSchema } from '#common'
 import {
     MongoConnection,
-    MongoDocumentRepository,
+    MongoHardDeleteRepository,
     newObjectIdString,
     objectId
 } from '#common/mongodb'
 import {
     createMongoRepositoryFixture,
     SamplesRepository,
+    HardSamplesRepository,
+    type HardSample,
     type Sample,
     type MongoRepositoryFixture
-} from './crud.repository.fixture.js'
+} from './mongo.repository.fixture.js'
 
 describe('createMongoRepositoryFixture', () => {
     let failure: Error
@@ -89,7 +92,7 @@ describe('createMongoRepositoryFixture', () => {
     })
 })
 
-describe('CrudRepository', () => {
+describe('MongoDB Repository', () => {
     let fix: MongoRepositoryFixture
     const documentNotFound = (notFoundId: string) => ({
         code: 'ERR_MONGO_DOCUMENT_NOT_FOUND',
@@ -261,35 +264,29 @@ describe('CrudRepository', () => {
 
             it('트랜잭션 안에서 여러 문서를 수정·조회한 뒤 실패하면 변경을 모두 되돌린다', async () => {
                 await expect(
-                    fix.soft.withTransaction(async (transaction) => {
+                    fix.soft.withTransaction(async (session) => {
                         const signal = new AbortController().signal
                         await fix.soft.updateDocument(
                             { name: 'a' },
                             { $set: { name: 'changed' } },
-                            { transaction, signal }
+                            { session, signal }
                         )
                         await fix.soft.updateDocuments(
                             {},
                             { $set: { secret: 'inside' } },
-                            { transaction, signal }
+                            { session, signal }
                         )
                         expect(
-                            await fix.soft.findDocuments(
-                                { secret: 'inside' },
-                                { transaction, signal }
-                            )
+                            await fix.soft.findDocuments({ secret: 'inside' }, { session, signal })
                         ).toHaveLength(2)
                         expect(
-                            await fix.soft.findDocument(
-                                { name: 'changed' },
-                                { transaction, signal }
-                            )
+                            await fix.soft.findDocument({ name: 'changed' }, { session, signal })
                         ).toMatchObject({ secret: 'inside' })
                         expect(
                             await fix.soft.findAndUpdateDocument(
                                 { name: 'b' },
                                 { $set: { name: 'inside' } },
-                                { transaction, signal, returnDocument: 'after' }
+                                { session, signal, returnDocument: 'after' }
                             )
                         ).toMatchObject({ name: 'inside' })
                         throw new Error('rollback')
@@ -327,14 +324,14 @@ describe('CrudRepository', () => {
     describe('onModuleInit', () => {
         let sequence = 0
 
-        const harness = (options: { hardDelete?: boolean; indexes?: IndexDescription[] } = {}) => {
+        const harness = (indexes?: IndexDescription[]) => {
             const createIndexes = vi.fn(async () => [] as string[])
             const collection = {
                 createIndexes,
                 namespace: `test.initialization${sequence++}`
             } as unknown as Collection
             const client = {} as MongoClient
-            const repository = new RepositoryHarness(collection, client, options)
+            const repository = new RepositoryHarness(collection, client, indexes)
             return { createIndexes, repository }
         }
 
@@ -406,13 +403,12 @@ describe('CrudRepository', () => {
         })
 
         describe('복합 인덱스의 필드 순서가 다르면', () => {
-            let first: SamplesRepository
-            let second: SamplesRepository
+            let first: HardSamplesRepository
+            let second: HardSamplesRepository
 
             beforeEach(() => {
                 const collectionName = 'nativeCrudOrderedIndexes'
-                first = new SamplesRepository(fix.client, collectionName, {
-                    hardDelete: true,
+                first = new HardSamplesRepository(fix.client, collectionName, {
                     indexes: [
                         {
                             key: new Map([
@@ -422,8 +418,7 @@ describe('CrudRepository', () => {
                         }
                     ]
                 })
-                second = new SamplesRepository(fix.client, collectionName, {
-                    hardDelete: true,
+                second = new HardSamplesRepository(fix.client, collectionName, {
                     indexes: [
                         {
                             key: new Map([
@@ -465,7 +460,7 @@ describe('CrudRepository', () => {
             let createIndexes: ReturnType<typeof harness>['createIndexes']
             let repository: RepositoryHarness
             beforeEach(() => {
-                ;({ createIndexes, repository } = harness({ hardDelete: true }))
+                ;({ createIndexes, repository } = harness([]))
             })
             it('인덱스를 생성하지 않는다', async () => {
                 await repository.onModuleInit()
@@ -480,10 +475,7 @@ describe('CrudRepository', () => {
             let repository: RepositoryHarness
             beforeEach(() => {
                 sagaIndex = { key: { sagaId: 1 }, unique: true }
-                ;({ createIndexes, repository } = harness({
-                    hardDelete: true,
-                    indexes: [sagaIndex]
-                }))
+                ;({ createIndexes, repository } = harness([sagaIndex]))
             })
             it('선언한 인덱스를 생성한다', async () => {
                 await repository.onModuleInit()
@@ -533,7 +525,7 @@ describe('CrudRepository', () => {
             const drafts = ['a', 'b', 'c'].map((name) => fix.soft.draft(name))
             const expected = drafts.map((doc) => ({ ...doc }))
 
-            await fix.soft.insertDrafts(drafts, undefined, controller.signal)
+            await fix.soft.insertDrafts(drafts, { signal: controller.signal })
 
             const stored = await fix.soft.findMany({ ids: expected.map(({ id }) => id) })
             expect(stored).toHaveLength(expected.length)
@@ -606,7 +598,7 @@ describe('CrudRepository', () => {
         })
 
         describe('hard delete 저장소이면', () => {
-            let repository: SamplesRepository
+            let repository: HardSamplesRepository
             beforeEach(() => {
                 repository = fix.hard
             })
@@ -831,6 +823,103 @@ describe('CrudRepository', () => {
         })
     })
 
+    describe('활성 문서와 삭제한 문서가 함께 있으면', () => {
+        let activeId: string
+        let deletedId: string
+        let ids: string[]
+
+        beforeEach(async () => {
+            activeId = (await fix.soft.create('active')).id
+            deletedId = (await fix.soft.create('deleted')).id
+            ids = [activeId, deletedId]
+            await fix.soft.delete({ id: deletedId })
+        })
+
+        it('단건 조회는 지정한 범위에 문서가 있을 때만 반환한다', async () => {
+            expect(await fix.soft.find({ id: activeId, scope: 'deleted' })).toBeNull()
+            expect(await fix.soft.get({ id: deletedId, scope: 'all' })).toMatchObject({
+                id: deletedId,
+                deletedAt: expect.any(Temporal.Instant)
+            })
+            await expect(fix.soft.get({ id: deletedId, scope: 'active' })).rejects.toMatchObject({
+                response: documentNotFound(deletedId)
+            })
+        })
+
+        it('여러 ID의 존재 여부와 누락된 ID를 같은 범위에서 판정한다', async () => {
+            expect(await fix.soft.allExist(ids)).toBe(false)
+            expect(await fix.soft.allExist(ids, { scope: 'all' })).toBe(true)
+            expect(await fix.soft.allExist([deletedId], { scope: 'deleted' })).toBe(true)
+            expect(await fix.soft.findMany({ ids, scope: 'deleted' })).toEqual([
+                expect.objectContaining({ id: deletedId })
+            ])
+            await expectMissingDocuments(fix.soft.getMany({ ids, scope: 'deleted' }), [activeId])
+        })
+
+        it('삭제한 문서도 기본 projection을 지키고 누락 검사를 위해 조회한 ID를 숨긴다', async () => {
+            const names = new SamplesRepository(fix.client, fix.soft.collection.collectionName, {
+                projection: { _id: 0, name: 1 }
+            })
+            expect(await names.getMany({ ids: [deletedId], scope: 'deleted' })).toEqual([
+                { name: 'deleted' }
+            ])
+            await expectMissingDocuments(names.getMany({ ids, scope: 'deleted' }), [activeId])
+            expect(await names.findWithPagination({ pagination: {}, scope: 'deleted' })).toEqual({
+                items: [{ name: 'deleted' }],
+                page: 1,
+                size: 3,
+                total: 1
+            })
+        })
+
+        it('페이지 목록과 전체 개수에 조회 조건과 삭제 범위를 함께 적용한다', async () => {
+            const extra = await fix.soft.create('other')
+            await fix.soft.delete({ id: extra.id })
+            const filter = fix.soft.idsFilter(ids)
+            const pagination = { size: 1, orderby: { name: 'name', direction: OrderDirection.Asc } }
+            expect(await fix.soft.findWithPagination({ filter, pagination })).toMatchObject({
+                items: [{ id: activeId }],
+                total: 1
+            })
+            expect(
+                await fix.soft.findWithPagination({ filter, pagination, scope: 'deleted' })
+            ).toMatchObject({ items: [{ id: deletedId }], total: 1 })
+            expect(
+                await fix.soft.findWithPagination({ filter, pagination, scope: 'all' })
+            ).toMatchObject({ items: [{ id: activeId }], total: 2 })
+        })
+    })
+
+    it('페이지 크기를 설정하지 않은 저장소는 크기를 직접 지정해도 페이지 조회를 거절한다', async () => {
+        await expect(fix.hard.findWithPagination({ pagination: {} })).rejects.toMatchObject({
+            response: { code: 'ERR_MONGO_SIZE_INVALID', size: 0 }
+        })
+        await expect(
+            fix.hard.findWithPagination({ pagination: { size: 1 } })
+        ).rejects.toMatchObject({
+            response: { code: 'ERR_MONGO_MAX_SIZE_EXCEEDED', maxSize: 0, size: 1 }
+        })
+    })
+
+    it('hard delete 저장소도 페이지 크기를 설정하면 남은 문서를 조회한다', async () => {
+        const repository = new HardSamplesRepository(fix.client, 'pagedHardSamples', {
+            defaultSize: 1,
+            maxSize: 2
+        })
+        const removed = await repository.create('removed')
+        const kept = await repository.create('kept')
+        await repository.delete({ id: removed.id })
+        expect(await repository.findWithPagination({ pagination: {} })).toEqual({
+            items: [kept],
+            page: 1,
+            size: 1,
+            total: 1
+        })
+        expectTypeOf<{ id: string; scope: 'deleted' }>().not.toExtend<
+            Parameters<typeof repository.find>[0]
+        >()
+    })
+
     describe('delete, deleteMany', () => {
         describe('soft delete 저장소에 문서가 존재하면', () => {
             let created: Sample
@@ -929,14 +1018,14 @@ describe('CrudRepository', () => {
             })
             it('트랜잭션에서 페이지를 조회하면 미커밋 변경을 반영하고 롤백 후에는 기존 문서를 반환한다', async () => {
                 await expect(
-                    fix.soft.withTransaction(async (transaction) => {
-                        const created = await fix.soft.create('uncommitted', { transaction })
-                        const second = await fix.soft.create('also-uncommitted', { transaction })
-                        await fix.soft.delete({ id: committed.id, transaction })
+                    fix.soft.withTransaction(async (session) => {
+                        const created = await fix.soft.create('uncommitted', { session })
+                        const second = await fix.soft.create('also-uncommitted', { session })
+                        await fix.soft.delete({ id: committed.id, session })
 
                         const result = await fix.soft.findWithPagination({
                             pagination: {},
-                            transaction
+                            session
                         })
 
                         expect(result.items).toHaveLength(2)
@@ -1096,7 +1185,7 @@ describe('CrudRepository', () => {
         })
 
         describe('hard delete 저장소이면', () => {
-            let repository: SamplesRepository
+            let repository: HardSamplesRepository
             let filter: { name: string }
             beforeEach(() => {
                 repository = fix.hard
@@ -1138,15 +1227,57 @@ describe('CrudRepository', () => {
     })
 
     describe('withTransaction', () => {
-        it('여러 Repository의 쓰기를 함께 커밋하고 세션을 종료한다', async () => {
-            const started = vi.spyOn(fix.client, 'startSession')
-            const { soft, hard, transaction } = await fix.soft.withTransaction(
-                async (transaction) => ({
-                    soft: await fix.soft.create('committed', { transaction }),
-                    hard: await fix.hard.create('also-committed', { transaction }),
-                    transaction
+        it('트랜잭션에서 삭제한 문서는 같은 세션에서만 삭제로 보이고 롤백하면 원본이 남는다', async () => {
+            const original = await fix.soft.create('visible')
+            const { id } = original
+            const rollback = new Error('rollback')
+            await expect(
+                fix.soft.withTransaction(async (session) => {
+                    await fix.soft.delete({ id, session })
+                    expect(await fix.soft.find({ id, session })).toBeNull()
+                    expect(await fix.soft.get({ id, session, scope: 'deleted' })).toMatchObject({
+                        id,
+                        deletedAt: expect.any(Temporal.Instant)
+                    })
+                    expect(await fix.soft.findMany({ ids: [id], session })).toEqual([])
+                    expect(await fix.soft.find({ id })).toEqual(original)
+                    throw rollback
                 })
-            )
+            ).rejects.toBe(rollback)
+            expect(await fix.soft.get({ id })).toEqual(original)
+        })
+
+        it('일괄 삽입한 문서는 같은 세션의 조회와 집계에만 보이고 롤백하면 사라진다', async () => {
+            const rollback = new Error('rollback')
+            await expect(
+                fix.soft.withTransaction(async (session) => {
+                    const docs = await fix.soft.createMany(['a', 'b'], { session })
+                    const ids = docs.map(({ id }) => id)
+                    const filter = fix.soft.idsFilter(ids)
+                    expect(await fix.soft.allExist(ids, { session })).toBe(true)
+                    expect(await fix.soft.countDocuments(filter, { session })).toBe(2)
+                    expect(
+                        (await fix.soft.distinctValues<string>('name', filter, { session })).sort()
+                    ).toEqual(['a', 'b'])
+                    expect(
+                        await fix.soft.aggregateDocuments([{ $count: 'total' }], { session })
+                    ).toEqual([{ total: 2 }])
+                    expect(await fix.soft.getMany({ ids, session })).toEqual(
+                        expect.arrayContaining(docs)
+                    )
+                    expect(await fix.soft.findMany({ ids })).toEqual([])
+                    throw rollback
+                })
+            ).rejects.toBe(rollback)
+            expect(await fix.soft.countDocuments({})).toBe(0)
+        })
+
+        it('여러 Repository의 쓰기를 함께 커밋하고 세션을 종료한다', async () => {
+            const { soft, hard, session } = await fix.soft.withTransaction(async (session) => ({
+                soft: await fix.soft.create('committed', { session }),
+                hard: await fix.hard.create('also-committed', { session }),
+                session
+            }))
 
             await expect(fix.soft.find({ id: soft.id })).resolves.toMatchObject({
                 name: 'committed'
@@ -1154,34 +1285,26 @@ describe('CrudRepository', () => {
             await expect(fix.hard.find({ id: hard.id })).resolves.toMatchObject({
                 name: 'also-committed'
             })
-            expect(started.mock.results[0]?.value).toMatchObject({ hasEnded: true })
-            await expect(fix.soft.find({ id: soft.id, transaction })).rejects.toThrow(
-                expect.objectContaining({
-                    status: 500,
-                    cause: 'Transaction context is no longer active.'
-                })
+            expect(session.hasEnded).toBe(true)
+            await expect(fix.soft.find({ id: soft.id, session })).rejects.toThrow(
+                MongoExpiredSessionError
             )
-            await expect(fix.hard.create('late-write', { transaction })).rejects.toThrow(
-                expect.objectContaining({
-                    status: 500,
-                    cause: 'Transaction context is no longer active.'
-                })
+            await expect(fix.hard.create('late-write', { session })).rejects.toThrow(
+                MongoExpiredSessionError
             )
         })
 
         describe('콜백이 여러 저장소에 쓴 뒤 실패했을 때', () => {
             const callbackError = new Error('boom')
-            let started: MockInstance<MongoClient['startSession']>
-            let created: { soft: Sample; hard: Sample; transaction: TransactionContext } | undefined
+            let created: { soft: Sample; hard: HardSample; session: ClientSession } | undefined
             let callback: Parameters<typeof fix.soft.withTransaction>[0]
             beforeEach(async () => {
-                started = vi.spyOn(fix.client, 'startSession')
                 created = undefined
-                callback = async (transaction) => {
+                callback = async (session) => {
                     created = {
-                        soft: await fix.soft.create('rolled-back', { transaction }),
-                        hard: await fix.hard.create('also-rolled-back', { transaction }),
-                        transaction
+                        soft: await fix.soft.create('rolled-back', { session }),
+                        hard: await fix.hard.create('also-rolled-back', { session }),
+                        session
                     }
                     throw callbackError
                 }
@@ -1190,18 +1313,13 @@ describe('CrudRepository', () => {
                 const result = fix.soft.withTransaction(callback)
 
                 await expect(result).rejects.toBe(callbackError)
-                if (!created) throw new Error('transaction should create draft documents')
+                if (!created) throw new Error('session should create draft documents')
                 await expect(fix.soft.find({ id: created.soft.id })).resolves.toBeNull()
                 await expect(fix.hard.find({ id: created.hard.id })).resolves.toBeNull()
-                expect(started.mock.results[0]?.value).toMatchObject({ hasEnded: true })
+                expect(created.session.hasEnded).toBe(true)
                 await expect(
-                    fix.hard.find({ id: created.hard.id, transaction: created.transaction })
-                ).rejects.toThrow(
-                    expect.objectContaining({
-                        status: 500,
-                        cause: 'Transaction context is no longer active.'
-                    })
-                )
+                    fix.hard.find({ id: created.hard.id, session: created.session })
+                ).rejects.toThrow(MongoExpiredSessionError)
             })
 
             describe('세션 종료도 실패하면', () => {
@@ -1211,7 +1329,7 @@ describe('CrudRepository', () => {
                     session.once('ended', () => {
                         throw closeError
                     })
-                    started.mockReturnValueOnce(session)
+                    vi.spyOn(fix.client, 'startSession').mockReturnValueOnce(session)
                 })
                 it('두 오류를 함께 던지고 모든 쓰기를 롤백한다', async () => {
                     await expect(fix.soft.withTransaction(callback)).rejects.toMatchObject({
@@ -1219,7 +1337,7 @@ describe('CrudRepository', () => {
                         error: closeError,
                         suppressed: callbackError
                     })
-                    if (!created) throw new Error('transaction should create draft documents')
+                    if (!created) throw new Error('session should create draft documents')
                     await expect(fix.soft.find({ id: created.soft.id })).resolves.toBeNull()
                     await expect(fix.hard.find({ id: created.hard.id })).resolves.toBeNull()
                 })
@@ -1232,8 +1350,8 @@ describe('CrudRepository', () => {
             let firstWriteDone!: () => void
             const firstWrote = new Promise<void>((resolve) => (firstWriteDone = resolve))
             let rolledBackId: string | undefined
-            const first = fix.soft.withTransaction(async (transaction) => {
-                const created = await fix.hard.create('rolled-back', { transaction })
+            const first = fix.soft.withTransaction(async (session) => {
+                const created = await fix.hard.create('rolled-back', { session })
                 rolledBackId = created.id
                 firstWriteDone()
                 await firstMayFinish
@@ -1243,8 +1361,8 @@ describe('CrudRepository', () => {
             await Promise.race([firstWrote, first])
 
             try {
-                const committed = await fix.hard.withTransaction(async (transaction) =>
-                    fix.soft.create('committed', { transaction })
+                const committed = await fix.hard.withTransaction(async (session) =>
+                    fix.soft.create('committed', { session })
                 )
                 await expect(fix.soft.find({ id: committed.id })).resolves.toMatchObject({
                     name: 'committed'
@@ -1254,7 +1372,7 @@ describe('CrudRepository', () => {
                 await expect(first).rejects.toThrow('abort first')
             }
 
-            if (!rolledBackId) throw new Error('first transaction should create a draft id')
+            if (!rolledBackId) throw new Error('first session should create a draft id')
             await expect(fix.hard.find({ id: rolledBackId })).resolves.toBeNull()
         })
 
@@ -1285,25 +1403,25 @@ describe('CrudRepository', () => {
                 let firstWriteDone!: () => void
                 const firstWrote = new Promise<void>((resolve) => (firstWriteDone = resolve))
 
-                const first = fix.soft.withTransaction(async (transaction) => {
-                    await fix.soft.rename(created.id, 'first', transaction)
+                const first = fix.soft.withTransaction(async (session) => {
+                    await fix.soft.rename(created.id, 'first', session)
                     firstWriteDone()
                     await firstMayFinish
                 })
                 await firstWrote
 
                 let attempts = 0
-                const transactions: TransactionContext[] = []
+                const sessions: ClientSession[] = []
                 try {
                     await fix.soft.withTransaction(
-                        async (transaction) => {
-                            transactions.push(transaction)
+                        async (session) => {
+                            sessions.push(session)
                             attempts++
                             if (attempts === 2) {
                                 releaseFirst()
                                 await first
                             }
-                            await fix.soft.rename(created.id, 'second', transaction)
+                            await fix.soft.rename(created.id, 'second', session)
                         },
                         { snapshot: { commitTimeoutMs: 10_000, timeoutMs: 45_000 } }
                     )
@@ -1313,15 +1431,10 @@ describe('CrudRepository', () => {
                 }
 
                 expect(attempts).toBe(2)
-                expect(transactions[0]).not.toBe(transactions[1])
+                expect(sessions.every((session) => session.hasEnded)).toBe(true)
                 await expect(
-                    fix.soft.find({ id: created.id, transaction: transactions[0] })
-                ).rejects.toThrow(
-                    expect.objectContaining({
-                        status: 500,
-                        cause: 'Transaction context is no longer active.'
-                    })
-                )
+                    fix.soft.find({ id: created.id, session: sessions[0] })
+                ).rejects.toThrow(MongoExpiredSessionError)
                 await expect(fix.soft.find({ id: created.id })).resolves.toMatchObject({
                     name: 'second'
                 })
@@ -1330,16 +1443,16 @@ describe('CrudRepository', () => {
     })
 })
 
-class RepositoryHarness extends MongoDocumentRepository<Sample> {
+class RepositoryHarness extends MongoHardDeleteRepository<HardSample> {
     constructor(
         collection: Collection,
         client: MongoClient,
-        options: { hardDelete?: boolean; indexes?: IndexDescription[] } = {}
+        indexes: IndexDescription[] = [{ key: { name: 1 } }]
     ) {
         super(
             new MongoConnection(client, { collection: () => collection } as unknown as Db, false),
             'sample',
-            options
+            { indexes }
         )
     }
 }
