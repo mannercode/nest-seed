@@ -12,14 +12,13 @@
         "ghcr.io/devcontainers/features/github-cli": {}
     },
     "initializeCommand": "bash .devcontainer/initialize.sh && docker compose -f .devcontainer/compose.yml down --volumes",
-    "remoteUser": "${localEnv:DEVCONTAINER_USER:root}",
     "workspaceFolder": "${localWorkspaceFolder}",
     "mounts": [
         "source=${localWorkspaceFolder},target=${localWorkspaceFolder},type=bind",
         "source=${localEnv:XDG_RUNTIME_DIR}/docker.sock,target=/var/run/docker-host.sock,type=bind",
-        "source=${localEnv:HOME}/.codex/${localWorkspaceFolderBasename},target=${localEnv:DEVCONTAINER_HOME:/root}/.codex,type=bind",
-        "source=${localEnv:HOME}/.codex,target=${localEnv:DEVCONTAINER_HOME:/root}/.codex-shared,type=bind",
-        "source=${localEnv:HOME}/.config/gh,target=${localEnv:DEVCONTAINER_HOME:/root}/.config/gh,type=bind"
+        "source=${localEnv:HOME}/.codex/${localWorkspaceFolderBasename},target=/root/.codex,type=bind",
+        "source=${localEnv:HOME}/.codex,target=/root/.codex-shared,type=bind",
+        "source=${localEnv:HOME}/.config/gh,target=/root/.config/gh,type=bind"
     ],
     "postCreateCommand": {
         "codex-install": "CODEX_HOME=$HOME/.local/share/codex CODEX_NON_INTERACTIVE=1 bash -o pipefail -c 'curl -fsSL https://chatgpt.com/codex/install.sh | sh'",

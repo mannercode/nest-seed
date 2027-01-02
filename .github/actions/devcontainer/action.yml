@@ -13,8 +13,8 @@ runs:
         - uses: devcontainers/ci@v0.3.1900000450
           env:
               XDG_RUNTIME_DIR: /var/run
-              DEVCONTAINER_USER: node
-              DEVCONTAINER_HOME: /home/node
           with:
               push: never
-              runCmd: ${{ inputs.runCmd }}
+              runCmd: |
+                  git config --global --add safe.directory "${WORKSPACE_ROOT:?}" || exit 1
+                  ${{ inputs.runCmd }}
