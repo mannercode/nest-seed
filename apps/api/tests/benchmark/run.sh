@@ -15,13 +15,6 @@ changes=$(git status --porcelain)
 dirty=false
 if [[ -n $changes ]]; then dirty=true; fi
 engine=$(docker info -f '{{.OSType}}/{{.Architecture}} {{.NCPU}} CPUs {{.MemTotal}} bytes, Docker {{.ServerVersion}}')
-images=$({
-    docker compose ps -q
-    docker compose -p "${WORKSPACE_NAME:?}" -f "${WORKSPACE_ROOT:?}/.devcontainer/compose.yml" ps --format json |
-        jq -r 'select(.Service != "devcontainer") | .ID'
-} |
-    xargs docker inspect -f '{{index .Config.Labels "com.docker.compose.service"}} {{.Image}}' | sort)
-k6_image=$(docker compose config --images k6)
 
 docker compose run -w "$PWD" -u "$(id -u):$(id -g)" \
     -e K6_WEB_DASHBOARD=true -e K6_WEB_DASHBOARD_PORT=-1 \
@@ -29,8 +22,7 @@ docker compose run -w "$PWD" -u "$(id -u):$(id -g)" \
     -e SERVER_URL=http://nginx -e "SUMMARY_PATH=$summaryPath" \
     -e DURATION_MS -e WARMUP_MS \
     -e "BENCHMARK_COMMIT=$commit" -e "BENCHMARK_DIRTY=$dirty" \
-    -e "BENCHMARK_ENGINE=$engine" -e "BENCHMARK_IMAGES=$images" \
-    -e "BENCHMARK_K6_IMAGE=$k6_image" \
+    -e "BENCHMARK_ENGINE=$engine" \
     k6 run user-profile.js
 
 echo "HTML: $PWD/$htmlPath"

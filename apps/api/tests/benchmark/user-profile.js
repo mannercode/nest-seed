@@ -288,8 +288,6 @@ function benchmarkSummary(data) {
         commit: __ENV.BENCHMARK_COMMIT,
         dirty: __ENV.BENCHMARK_DIRTY === 'true',
         dockerEngine: __ENV.BENCHMARK_ENGINE,
-        images: __ENV.BENCHMARK_IMAGES.split('\n'),
-        k6Image: __ENV.BENCHMARK_K6_IMAGE,
         serverUrl: SERVER_URL,
         durationMs: DURATION_MS,
         warmupMs: WARMUP_MS,
