@@ -1,5 +1,6 @@
 x-monitoring: &monitoring
     extends: { file: ./compose.common.yml, service: common-options }
+    deploy: { resources: { limits: { memory: 512m } } }
 
 services:
     collector:
@@ -36,6 +37,7 @@ services:
     grafana:
         <<: *monitoring
         image: ${GRAFANA_IMAGE:?}
+        deploy: { resources: { limits: { memory: 1g } } }
         environment:
             GF_ANALYTICS_REPORTING_ENABLED: 'false'
             GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'

@@ -2,6 +2,7 @@ services:
     s3:
         extends: { file: ./compose.common.yml, service: common-options }
         image: ${S3_IMAGE}
+        deploy: { resources: { limits: { memory: 512m } } }
         # 앱과 테스트는 compose 네트워크 안에서 S3 API(7070)에 접근한다.
         # VersityGW의 관리 API와 웹 화면을 끄고 호스트에 포트를 열지 않는다.
         environment:

@@ -2,6 +2,7 @@ services:
     nats:
         extends: { file: ./compose.common.yml, service: common-options }
         image: $NATS_IMAGE
+        deploy: { resources: { limits: { memory: 6g } } }
         command: >
             --name nats
             -js
