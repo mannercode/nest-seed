@@ -59,7 +59,6 @@ jobs:
                           echo "--- ${resource} pressure ---"
                           cat "/proc/pressure/${resource}"
                       done
-                      # DB 복제 지연과 호스트의 장치 오류·백그라운드 작업을 대조한다.
                       echo "--- runner system journal ---"
                       sudo journalctl -S "$(cat "${RUNNER_TEMP}/api-race-started-at")" \
                           --no-pager -o short-iso -n 300
