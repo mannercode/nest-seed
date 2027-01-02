@@ -1,6 +1,7 @@
 #!/bin/bash
-# shellcheck source-path=SCRIPTDIR
 set -euo pipefail
+cd -- "$(dirname -- "$0")"
+
 shopt -s inherit_errexit
 
 if (($# == 0)); then
@@ -12,7 +13,6 @@ if (($# > 1)) || [[ -z $base_url || $base_url == -* ]]; then
     echo '사용법: bash run.sh [서버 주소]' >&2
     exit 2
 fi
-cd -- "$(dirname -- "$0")"
 
 PASS='[PASS]'
 FAIL='[FAIL]'
@@ -99,6 +99,7 @@ for specPath in "${specs[@]}"; do
     fi
 done
 
+# shellcheck source-path=SCRIPTDIR
 source ./common.fixture
 PASSED_TESTS=0
 FAILED_TESTS=0

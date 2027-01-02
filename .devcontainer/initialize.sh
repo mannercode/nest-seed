@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
-
 cd -- "$(dirname -- "$0")"
+
 cd ..
 
 socketPath="${XDG_RUNTIME_DIR:?}/docker.sock"

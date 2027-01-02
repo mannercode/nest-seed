@@ -1,6 +1,5 @@
 #!/bin/bash
 set -euo pipefail
-
 cd -- "$(dirname -- "$0")"
 
 list_scenarios() {
