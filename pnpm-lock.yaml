@@ -244,8 +244,8 @@ importers:
         specifier: 4.4.6
         version: 4.4.6(eslint@10.17.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
       eslint-plugin-allowed-dependencies:
-        specifier: 3.1.0
-        version: 3.1.0(eslint@10.17.0(jiti@2.7.0)(supports-color@8.1.1))(oxlint@1.100.0)
+        specifier: 3.1.1
+        version: 3.1.1(eslint@10.17.0(jiti@2.7.0)(supports-color@8.1.1))(oxlint@1.100.0)
       eslint-plugin-boundaries:
         specifier: 7.4.5
         version: 7.4.5(eslint-import-resolver-typescript@4.4.6(eslint@10.17.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1))(eslint@10.17.0(jiti@2.7.0)(supports-color@8.1.1))(supports-color@8.1.1)
@@ -3789,8 +3789,8 @@ packages:
       eslint-import-resolver-webpack:
         optional: true
 
-  eslint-plugin-allowed-dependencies@3.1.0:
-    resolution: {integrity: sha512-2COyhfhAiB86Sx4nU5zWeXkQG6v4iivosCbJw81velgdgGtN88HzBTVeBNU3f12CzADUSnmsBHmIMiMTy6BSgg==}
+  eslint-plugin-allowed-dependencies@3.1.1:
+    resolution: {integrity: sha512-u2Bw631abmtePYC9lXzJESO4VJ8ytHt2N/xXzMRMn5rtoFuZqlvaZxuHzTll7SLX7bbf4WUB8ZhQMPLbjxEoXg==}
     engines: {node: ^22.19.0 || ^24.11.0 || ^26.0.0}
     peerDependencies:
       eslint: ^9.0.0 || ^10.0.0
@@ -5075,8 +5075,8 @@ packages:
     resolution: {integrity: sha512-bvpC1/FAyCs9N4zOou5SfKHfyzEnDadNuspMmBKFU7enxU6Mx2DMtDhXavBs2G3SC1SpyDhJkOk5InIIMMEksw==}
     engines: {node: '>=0.6'}
 
-  ramda@0.32.0:
-    resolution: {integrity: sha512-GQWAHhxhxWBWA8oIBr1XahFVjQ9Fic6MK9ikijfd4TZHfE2+urfk+irVlR5VOn48uwMgM+loRRBJd6Yjsbc0zQ==}
+  ramda@0.33.0:
+    resolution: {integrity: sha512-WultcBY4h+p2kYkFL7Ls6aWvJQHbS7jgU7bAqoVZcw0wkt3UaYsnBTJGu4HCAi38h0Qn9g3zP3kor3YnqazanA==}
 
   range-parser@1.3.0:
     resolution: {integrity: sha512-hek2mFQpPuI4E1BBKrSto+BU3e3x4xuarsbiwr3+lf7p44juvFMV0XFWQAP3xUyqXA4RrXLIoaSUGbSt056ZMw==}
@@ -9044,10 +9044,10 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-allowed-dependencies@3.1.0(eslint@10.17.0(jiti@2.7.0)(supports-color@8.1.1))(oxlint@1.100.0):
+  eslint-plugin-allowed-dependencies@3.1.1(eslint@10.17.0(jiti@2.7.0)(supports-color@8.1.1))(oxlint@1.100.0):
     dependencies:
       '@oxlint/plugins': 1.100.0
-      ramda: 0.32.0
+      ramda: 0.33.0
     optionalDependencies:
       eslint: 10.17.0(jiti@2.7.0)(supports-color@8.1.1)
       oxlint: 1.100.0
@@ -10307,7 +10307,7 @@ snapshots:
       es-define-property: 1.0.1
       side-channel: 1.1.1
 
-  ramda@0.32.0: {}
+  ramda@0.33.0: {}
 
   range-parser@1.3.0: {}
 
