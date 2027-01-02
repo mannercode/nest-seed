@@ -4,7 +4,9 @@ NestJS API와 Next.js 웹 앱을 위한 템플릿이다. 사진을 첨부하는 
 
 ## 시작하기
 
-> 같은 Docker 데몬에서 여러 복사본을 쓸 때는 [Compose 프로젝트명](#환경-설정)이 겹치지 않도록 폴더 이름을 정한다. 예를 들어 `Nest-Seed`와 `nest-seed`는 같은 [Dev Container](.devcontainer/devcontainer.json)와 개발 데이터를 공유한다.
+> 저장소 폴더명은 영문 소문자나 숫자로 시작한다. 두 번째 문자부터는 `-`와 `_`도 쓸 수 있다.
+>
+> 같은 Docker 데몬에서 여러 복사본을 쓸 때는 [Compose 프로젝트명](#환경-설정)이 겹치지 않도록 한다. 폴더명이 같으면 [Dev Container](.devcontainer/devcontainer.json)와 개발 데이터를 공유한다.
 >
 > 컨테이너는 Docker 호스트의 Codex(`~/.codex`)와 GitHub CLI(`~/.config/gh`) 인증 정보에 접근할 수 있다.
 
@@ -57,9 +59,11 @@ API, 웹, `nest-common`, `nest-testing`, `utils`의 전체 테스트는 구문·
 
 ## 환경 설정
 
-Dev Container를 열 때 저장소 경로(`WORKSPACE_ROOT`)와 폴더명(`WORKSPACE_FOLDER_NAME`)을 `.devcontainer/.env`에 다시 쓴다.
+Dev Container를 열 때 저장소 경로(`WORKSPACE_ROOT`)와 폴더명(`COMPOSE_PROJECT_NAME`)을 `.devcontainer/.env`에 다시 쓴다.
 
-Compose는 폴더명으로 개발 인프라의 프로젝트명을 정한다. Dev Container에서는 이 이름을 `WORKSPACE_NAME`으로 받는다. API와 테스트의 프로젝트명에는 `-app`을, 웹의 프로젝트명에는 `-web`을 붙인다. `COMPOSE_PROJECT_NAME`은 이 이름들을 덮어쓰므로 설정하지 않는다.
+개발 인프라는 폴더명을 그대로 프로젝트명으로 쓴다. Dev Container는 이 이름을 `WORKSPACE_NAME`으로 받는다. API와 테스트의 프로젝트명에는 `-app`을, 웹의 프로젝트명에는 `-web`을 붙인다.
+
+호스트나 Dev Container의 셸에서 `COMPOSE_PROJECT_NAME`을 따로 설정하지 않는다. 이 값은 `.env`와 Compose 파일의 `name`보다 우선한다.
 
 `nest-common`의 컨테이너 테스트는 Dev Container에 마운트된 Docker 소켓의 호스트 경로를 사용한다. 루트리스 Docker에서는 `--network=host`로 호스트 IP도 조회하므로 [Docker Engine 29.5 이상](https://docs.docker.com/engine/release-notes/29/#2950)이 필요하다.
 

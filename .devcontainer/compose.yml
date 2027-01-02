@@ -1,6 +1,3 @@
-# Compose는 폴더명의 대문자를 소문자로 바꾸고 허용되지 않는 문자를 제거해 프로젝트명을 정한다.
-name: ${WORKSPACE_FOLDER_NAME:?}
-
 include:
     - path:
           - ./infra/compose.mongo.yml

@@ -14,5 +14,5 @@ mkdir -p "$HOME/.codex/$workspaceFolderName" "$HOME/.codex/skills" "$HOME/.confi
 
 {
     echo "WORKSPACE_ROOT=$PWD"
-    echo "WORKSPACE_FOLDER_NAME=$workspaceFolderName"
+    echo "COMPOSE_PROJECT_NAME=$workspaceFolderName"
 } >.devcontainer/.env
